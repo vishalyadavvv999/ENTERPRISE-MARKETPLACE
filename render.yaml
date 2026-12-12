@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: global-e-marketplace
+    runtime: node
+    plan: free
+    buildCommand: npm install && npm run build
+    startCommand: npx tsx server.ts
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FREE_MARKETPLACE_LAUNCH
+        value: "true"
+      - key: ALLOW_DEMO_AUTH
+        value: "false"
+      - key: VITE_COMPANY_WEBSITE
+        value: https://www.globaleauctions.in
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false

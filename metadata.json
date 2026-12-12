@@ -1,0 +1,8 @@
+{
+  "name": "GLOBAL E-AUCTION — Enterprise Industrial Marketplace",
+  "description": "Enterprise B2B industrial auction and surplus asset marketplace for scrap, plant & machinery, electrical equipment, vehicles, and bank auctions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
