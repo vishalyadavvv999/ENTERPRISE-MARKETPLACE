@@ -44,10 +44,26 @@ import { AdminDashboard } from './pages/admin/AdminDashboard';
 import { STAFF_ROLES } from './utils/rbac';
 
 const ScrollToTop: React.FC = () => {
-  const { pathname } = useLocation();
+  const { pathname, hash } = useLocation();
   useEffect(() => {
+    if (hash) {
+      const targetId = hash.slice(1);
+      const tryScroll = () => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          return true;
+        }
+        return false;
+      };
+      if (!tryScroll()) {
+        const timer = window.setTimeout(tryScroll, 80);
+        return () => window.clearTimeout(timer);
+      }
+      return;
+    }
     window.scrollTo(0, 0);
-  }, [pathname]);
+  }, [pathname, hash]);
   return null;
 };
 

@@ -19,11 +19,11 @@ export const Pagination: React.FC<PaginationProps> = ({
   return (
     <nav
       aria-label="Pagination"
-      className="flex items-center justify-between border-t border-[#E5EAF0] pt-6"
+      className="flex items-center justify-between border-t border-[#E2E8F0] pt-6"
     >
-      <p className="text-sm text-[#667085] tabular-nums">
-        Page <span className="font-semibold text-[#10243A]">{currentPage}</span> of{' '}
-        <span className="font-semibold text-[#10243A]">{totalPages}</span>
+      <p className="text-sm text-[#64748B] tabular-nums">
+        Page <span className="font-semibold text-[#0F233C]">{currentPage}</span> of{' '}
+        <span className="font-semibold text-[#0F233C]">{totalPages}</span>
       </p>
 
       <div className="flex items-center gap-1.5">
@@ -31,7 +31,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(Math.max(1, currentPage - 1))}
           disabled={currentPage === 1}
-          className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E5EAF0] bg-white px-3 text-sm font-medium text-[#172B43] transition-colors hover:bg-[#F5F7FA] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F4F6F9] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <ChevronLeft className="h-4 w-4" />
           <span>Previous</span>
@@ -44,8 +44,8 @@ export const Pagination: React.FC<PaginationProps> = ({
             onClick={() => onPageChange(p)}
             className={`inline-flex h-10 w-10 items-center justify-center rounded-lg text-sm font-semibold tabular-nums transition-colors ${
               p === currentPage
-                ? 'bg-[#2457C5] text-white'
-                : 'border border-[#E5EAF0] bg-white text-[#172B43] hover:bg-[#F5F7FA]'
+                ? 'bg-[#1E4FD6] text-white'
+                : 'border border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
             }`}
           >
             {p}
@@ -56,7 +56,7 @@ export const Pagination: React.FC<PaginationProps> = ({
           type="button"
           onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
           disabled={currentPage === totalPages}
-          className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E5EAF0] bg-white px-3 text-sm font-medium text-[#172B43] transition-colors hover:bg-[#F5F7FA] disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex h-10 items-center gap-1 rounded-lg border border-[#E2E8F0] bg-white px-3 text-sm font-medium text-[#0F172A] transition-colors hover:bg-[#F4F6F9] disabled:cursor-not-allowed disabled:opacity-40"
         >
           <span>Next</span>
           <ChevronRight className="h-4 w-4" />

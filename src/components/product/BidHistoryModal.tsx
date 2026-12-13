@@ -58,10 +58,10 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
         aria-modal="true"
         aria-labelledby="bid-history-modal-title"
         onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#E5EAF0] bg-white shadow-xl"
+        className="flex max-h-[85vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-xl"
       >
         {/* Modal Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-white/10 bg-[#10243A] px-6 py-4 text-white">
+        <div className="flex items-start justify-between gap-4 border-b border-white/10 bg-[#0F233C] px-6 py-4 text-white">
           <div className="min-w-0">
             <div className="flex items-center gap-2 font-mono text-xs text-[#F29D38]">
               <History className="h-3.5 w-3.5 shrink-0" />
@@ -89,23 +89,23 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
         </div>
 
         {/* Summary KPI Strip */}
-        <div className="grid grid-cols-1 gap-3 border-b border-[#E5EAF0] bg-[#F5F7FA] px-6 py-3.5 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 border-b border-[#E2E8F0] bg-[#F4F6F9] px-6 py-3.5 sm:grid-cols-3">
           <div>
-            <p className="text-[11px] font-medium text-[#667085]">Starting Reserve Price</p>
-            <p className="mt-0.5 font-mono text-sm font-semibold text-[#172B43] tabular-nums">
+            <p className="text-[11px] font-medium text-[#64748B]">Starting Reserve Price</p>
+            <p className="mt-0.5 font-mono text-sm font-semibold text-[#0F172A] tabular-nums">
               {formatINR(lot.startingPrice)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-[#667085]">Current Highest Bid (H1)</p>
-            <p className="mt-0.5 font-mono text-sm font-bold text-[#2457C5] tabular-nums">
+            <p className="text-[11px] font-medium text-[#64748B]">Current Highest Bid (H1)</p>
+            <p className="mt-0.5 font-mono text-sm font-bold text-[#1E4FD6] tabular-nums">
               {formatINR(lot.currentBid)}
             </p>
           </div>
           <div className="flex items-center justify-between sm:block">
             <div>
-              <p className="text-[11px] font-medium text-[#667085]">Recorded Bids</p>
-              <p className="mt-0.5 font-mono text-sm font-semibold text-[#10243A] tabular-nums">
+              <p className="text-[11px] font-medium text-[#64748B]">Recorded Bids</p>
+              <p className="mt-0.5 font-mono text-sm font-semibold text-[#0F233C] tabular-nums">
                 {lot.bidHistory.length} entries
               </p>
             </div>
@@ -113,9 +113,9 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
         </div>
 
         {/* Controls Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5EAF0] px-6 py-3">
-          <div className="flex items-center gap-1.5 text-xs text-[#667085]">
-            <Clock className="h-3.5 w-3.5 text-[#667085]" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] px-6 py-3">
+          <div className="flex items-center gap-1.5 text-xs text-[#64748B]">
+            <Clock className="h-3.5 w-3.5 text-[#64748B]" />
             <span>
               Showing {orderedBids.length} recorded{' '}
               {orderedBids.length === 1 ? 'bid' : 'bids'} with exact timestamps
@@ -127,9 +127,9 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
             onClick={() =>
               setSortOrder((prev) => (prev === 'chronological' ? 'newest' : 'chronological'))
             }
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#172B43] hover:bg-[#F5F7FA]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
           >
-            <ArrowDownUp className="h-3.5 w-3.5 text-[#2457C5]" />
+            <ArrowDownUp className="h-3.5 w-3.5 text-[#1E4FD6]" />
             <span>
               {sortOrder === 'chronological'
                 ? 'Order: Chronological (Oldest → Latest)'
@@ -142,11 +142,11 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
         <div className="flex-1 overflow-y-auto px-6 py-4">
           {orderedBids.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <Gavel className="h-8 w-8 text-[#667085]" />
-              <p className="mt-3 text-sm font-semibold text-[#10243A]">
+              <Gavel className="h-8 w-8 text-[#64748B]" />
+              <p className="mt-3 text-sm font-semibold text-[#0F233C]">
                 No Bids Placed Yet
               </p>
-              <p className="mt-1 max-w-sm text-xs text-[#667085]">
+              <p className="mt-1 max-w-sm text-xs text-[#64748B]">
                 Opening reserve price is set at {formatINR(lot.startingPrice)}. Place the first demo bid to start the bidding log.
               </p>
             </div>
@@ -154,7 +154,7 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead>
-                  <tr className="border-b border-[#E5EAF0] text-xs text-[#667085]">
+                  <tr className="border-b border-[#E2E8F0] text-xs text-[#64748B]">
                     <th className="pb-2.5 pr-3 font-semibold">Seq</th>
                     <th className="pb-2.5 pr-3 font-semibold">Bidder Code &amp; Entity</th>
                     <th className="pb-2.5 pr-3 font-semibold">Timestamp</th>
@@ -162,30 +162,30 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
                     <th className="pb-2.5 text-right font-semibold">Bid Amount</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5EAF0]">
+                <tbody className="divide-y divide-[#E2E8F0]">
                   {orderedBids.map((b) => (
                     <tr
                       key={b.id}
-                      className={b.isHighest ? 'bg-[#2457C5]/5' : 'hover:bg-[#F5F7FA]'}
+                      className={b.isHighest ? 'bg-[#1E4FD6]/5' : 'hover:bg-[#F4F6F9]'}
                     >
-                      <td className="py-3 pr-3 font-mono text-xs font-semibold text-[#667085] tabular-nums">
+                      <td className="py-3 pr-3 font-mono text-xs font-semibold text-[#64748B] tabular-nums">
                         #{b.sequence}
                       </td>
                       <td className="py-3 pr-3">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-mono text-xs font-semibold text-[#10243A]">
+                          <span className="font-mono text-xs font-semibold text-[#0F233C]">
                             {b.bidderCode}
                           </span>
                           {b.isHighest && (
-                            <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#2457C5]">
+                            <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-[#1E4FD6]">
                               <CheckCircle2 className="h-3 w-3" />
                               <span>H1 Highest</span>
                             </span>
                           )}
                         </div>
-                        <p className="mt-0.5 text-xs text-[#667085]">{b.bidderCompany}</p>
+                        <p className="mt-0.5 text-xs text-[#64748B]">{b.bidderCompany}</p>
                       </td>
-                      <td className="py-3 pr-3 font-mono text-xs text-[#667085] tabular-nums whitespace-nowrap">
+                      <td className="py-3 pr-3 font-mono text-xs text-[#64748B] tabular-nums whitespace-nowrap">
                         {formatDateTime(b.timestamp)}
                       </td>
                       <td className="py-3 pr-3 text-right font-mono text-xs font-semibold text-emerald-700 tabular-nums whitespace-nowrap">
@@ -193,7 +193,7 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
                           ? `+${formatINR(b.incrementDelta)}`
                           : formatINR(b.incrementDelta)}
                       </td>
-                      <td className="py-3 text-right font-mono text-sm font-bold text-[#10243A] tabular-nums whitespace-nowrap">
+                      <td className="py-3 text-right font-mono text-sm font-bold text-[#0F233C] tabular-nums whitespace-nowrap">
                         {formatINR(b.amount)}
                       </td>
                     </tr>
@@ -205,8 +205,8 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between gap-4 border-t border-[#E5EAF0] bg-[#F5F7FA] px-6 py-3.5">
-          <p className="text-[11px] text-[#667085]">
+        <div className="flex items-center justify-between gap-4 border-t border-[#E2E8F0] bg-[#F4F6F9] px-6 py-3.5">
+          <p className="text-[11px] text-[#64748B]">
             {lot.isSampleData
               ? 'Sample demonstration bid log · Timestamps and bidder codes reflect simulated session entries.'
               : 'Verified bid audit trail recorded on Global E-Auction.'}
@@ -214,7 +214,7 @@ export const BidHistoryModal: React.FC<BidHistoryModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg bg-[#2457C5] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1D46A3]"
+            className="rounded-lg bg-[#1E4FD6] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3]"
           >
             Close
           </button>

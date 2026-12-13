@@ -53,10 +53,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
 
   if (layout === 'list') {
     return (
-      <article className="group flex flex-col overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,35,60,0.04)] transition-all duration-200 hover:border-[#2563EB]/45 hover:shadow-[0_12px_28px_-12px_rgba(15,35,60,0.14)] sm:flex-row">
+      <article className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.04)] transition-all duration-200 hover:border-[#B68A2D]/60 hover:shadow-[0_12px_28px_-12px_rgba(9,23,41,0.14)] sm:flex-row">
         <Link
           to={`/listing/${listing.id}`}
-          className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden border-b border-[#E2E8F0] bg-[#F8FAFC] sm:aspect-auto sm:w-64 sm:border-b-0 sm:border-r"
+          className="relative block aspect-[4/3] w-full shrink-0 overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB] sm:aspect-auto sm:w-64 sm:border-b-0 sm:border-r"
         >
           <AssetVisual
             imageUrl={listing.images[0]}
@@ -68,8 +68,10 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
           />
           {promoBadge && (
             <span
-              className={`absolute left-3 top-3 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold text-white ${
-                isSponsored ? 'bg-[#1E4FD6]' : 'bg-[#0F233C]'
+              className={`absolute left-3 top-3 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+                isSponsored
+                  ? 'bg-[#1E4FD6] text-white'
+                  : 'border border-[#C9972C]/50 bg-[#091729] text-[#E5D1A4]'
               }`}
             >
               {promoBadge}
@@ -87,8 +89,8 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             title={watched ? 'Saved in Wishlist' : 'Add to Wishlist'}
             className={`absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors duration-150 ${
               watched
-                ? 'border-[#2563EB]/30 bg-[#EFF6FF] text-[#1E4FD6]'
-                : 'border-white/70 bg-white/95 text-[#64748B] hover:border-[#2563EB] hover:text-[#1E4FD6]'
+                ? 'border-[#C9972C] bg-[#FBF6EA] text-[#B68A2D]'
+                : 'border-white/70 bg-white/95 text-[#64748B] hover:border-[#1E4FD6] hover:text-[#1E4FD6]'
             }`}
           >
             <Heart className={`h-4 w-4 ${watched ? 'fill-current' : ''}`} />
@@ -103,10 +105,13 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
                 <span className="text-[#CBD5E1]">·</span>
                 <span className="font-mono text-[11px] text-[#64748B]">{listing.listingCode}</span>
                 {isExportReady && (
-                  <span className="inline-flex items-center gap-1 rounded bg-[#EFF6FF] px-1.5 py-0.5 text-[10px] font-semibold text-[#1E4FD6]">
-                    <Globe className="h-3 w-3" />
-                    <span>{listing.tradeTerms && listing.tradeTerms !== 'Local' ? listing.tradeTerms : 'Export'}</span>
-                  </span>
+                  <>
+                    <span className="text-[#CBD5E1]">·</span>
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1E4FD6]">
+                      <Globe className="h-3 w-3" />
+                      <span>{listing.tradeTerms && listing.tradeTerms !== 'Local' ? listing.tradeTerms : 'Export'}</span>
+                    </span>
+                  </>
                 )}
               </div>
               <button
@@ -126,7 +131,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             </div>
 
             <Link to={`/listing/${listing.id}`} className="mt-2 block">
-              <h3 className="font-display text-base font-bold leading-snug text-[#0F233C] transition-colors group-hover:text-[#1E4FD6] line-clamp-2">
+              <h3 className="font-display text-base font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-2">
                 {listing.title}
               </h3>
             </Link>
@@ -167,7 +172,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
           <div className="mt-4 flex flex-col justify-between gap-3 border-t border-[#E2E8F0] pt-3 sm:flex-row sm:items-center">
             <div>
               <div className="flex items-baseline gap-2">
-                <p className="font-mono text-lg font-bold text-[#0F233C] tabular-nums">
+                <p className="font-mono text-lg font-bold text-[#091729] tabular-nums">
                   {hasNumericPrice ? displayPrice : 'Price on Request'}
                 </p>
                 <span className="text-[11px] font-medium text-[#64748B]">
@@ -182,13 +187,13 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
               >
                 {listing.sellerVerified && (
                   <ShieldCheck
-                    className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]"
+                    className="h-3.5 w-3.5 shrink-0 text-[#B68A2D]"
                     aria-label="Verified Seller"
                   />
                 )}
                 <span className="truncate">{listing.sellerCompany}</span>
                 {listing.sellerVerified && (
-                  <span className="text-[11px] font-semibold text-[#1E4FD6]">· Verified</span>
+                  <span className="text-[11px] font-semibold text-[#B68A2D]">· Verified</span>
                 )}
               </Link>
             </div>
@@ -196,7 +201,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Link
                 to={`/listing/${listing.id}`}
-                className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#2563EB] hover:text-[#1E4FD6] whitespace-nowrap"
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
               >
                 View Details
               </Link>
@@ -215,9 +220,9 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
   }
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,35,60,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:shadow-[0_14px_28px_-12px_rgba(15,35,60,0.14)]">
+    <article className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B68A2D]/60 hover:shadow-[0_14px_28px_-12px_rgba(9,23,41,0.14)]">
       {/* 4:3 Photo Frame */}
-      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F8FAFC]">
+      <div className="relative aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB]">
         <Link to={`/listing/${listing.id}`} className="block h-full w-full">
           <AssetVisual
             imageUrl={listing.images[0]}
@@ -231,15 +236,17 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
 
         {promoBadge ? (
           <span
-            className={`pointer-events-none absolute left-3 top-3 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold text-white ${
-              isSponsored ? 'bg-[#1E4FD6]' : 'bg-[#0F233C]'
+            className={`pointer-events-none absolute left-3 top-3 inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
+              isSponsored
+                ? 'bg-[#1E4FD6] text-white'
+                : 'border border-[#C9972C]/50 bg-[#091729] text-[#E5D1A4]'
             }`}
           >
             {promoBadge}
           </span>
         ) : isExportReady ? (
-          <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1 rounded-md bg-[#0F233C]/90 px-2 py-0.5 text-[10.5px] font-semibold text-white">
-            <Globe className="h-3 w-3 text-[#93C5FD]" />
+          <span className="pointer-events-none absolute left-3 top-3 inline-flex items-center gap-1 rounded-md border border-[#C9972C]/40 bg-[#091729]/90 px-2 py-0.5 text-[10.5px] font-semibold text-[#E5D1A4]">
+            <Globe className="h-3 w-3 text-[#C9972C]" />
             <span>{listing.tradeTerms && listing.tradeTerms !== 'Local' ? listing.tradeTerms : 'Export'}</span>
           </span>
         ) : null}
@@ -252,15 +259,15 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
           title={watched ? 'Saved in Wishlist' : 'Add to Wishlist'}
           className={`absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors duration-150 ${
             watched
-              ? 'border-[#2563EB]/35 bg-[#EFF6FF] text-[#1E4FD6]'
-              : 'border-white/75 bg-white/95 text-[#64748B] hover:border-[#2563EB] hover:text-[#1E4FD6]'
+              ? 'border-[#C9972C] bg-[#FBF6EA] text-[#B68A2D]'
+              : 'border-white/75 bg-white/95 text-[#64748B] hover:border-[#1E4FD6] hover:text-[#1E4FD6]'
           }`}
         >
           <Heart className={`h-4 w-4 ${watched ? 'fill-current' : ''}`} />
         </button>
 
         {photoCount > 1 && (
-          <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-md bg-[#0F233C]/85 px-2 py-0.5 font-mono text-[10px] font-medium text-white">
+          <span className="pointer-events-none absolute bottom-2.5 right-2.5 inline-flex items-center gap-1 rounded-md bg-[#091729]/85 px-2 py-0.5 font-mono text-[10px] font-medium text-white">
             <ImageIcon className="h-3 w-3" />
             <span>{photoCount}</span>
           </span>
@@ -292,14 +299,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
 
         {/* Product Title */}
         <Link to={`/listing/${listing.id}`} className="mt-2 block">
-          <h3 className="font-display text-[15px] font-bold leading-snug text-[#0F233C] transition-colors group-hover:text-[#1E4FD6] line-clamp-2">
+          <h3 className="font-display text-[15px] font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-2">
             {listing.title}
           </h3>
         </Link>
 
         {/* Price Baseline */}
         <div className="mt-2.5 flex items-baseline justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
-          <p className="font-mono text-[17px] font-bold leading-tight text-[#0F233C] tabular-nums">
+          <p className="font-mono text-[17px] font-bold leading-tight text-[#091729] tabular-nums">
             {hasNumericPrice ? displayPrice : 'Price on Request'}
           </p>
           <p className="truncate text-[11px] font-medium text-[#64748B]">
@@ -352,14 +359,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             >
               {listing.sellerVerified && (
                 <ShieldCheck
-                  className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#B68A2D]"
                   aria-label="Verified Supplier"
                 />
               )}
               <span className="truncate">{listing.sellerCompany}</span>
             </Link>
             {listing.sellerVerified && (
-              <span className="shrink-0 text-[11px] font-semibold text-[#1E4FD6]">
+              <span className="shrink-0 text-[11px] font-semibold text-[#B68A2D]">
                 Verified
               </span>
             )}
@@ -371,7 +378,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
           <div className="grid grid-cols-2 gap-2 border-t border-[#E2E8F0] pt-3">
             <Link
               to={`/listing/${listing.id}`}
-              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#2563EB] hover:text-[#1E4FD6] whitespace-nowrap"
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
             >
               View Details
             </Link>

@@ -1035,8 +1035,8 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
                   Disabled during free launch phase while preserving historical code &amp; records.
                 </p>
               </div>
-              <span className="rounded bg-slate-200 px-2 py-0.5 font-mono text-[10px] font-bold text-slate-700">
-                HIDDEN &amp; LOCKED
+              <span className="rounded bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                Hidden &amp; Locked
               </span>
             </div>
           </div>

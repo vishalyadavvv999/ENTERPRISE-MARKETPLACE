@@ -50,22 +50,22 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
   const activeItem = navItems.find((i) => i.id === activeTab);
 
   return (
-    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#F4F6F9] text-[#0F172A]">
+    <div className="flex min-h-screen w-full overflow-x-hidden bg-[#F6F8FB] text-[#0F172A]">
       {/* Desktop Sidebar */}
-      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#0B1B30] bg-[#0F233C] text-slate-200 lg:flex">
-        <div className="flex h-16 items-center justify-between border-b border-white/10 px-4">
+      <aside className="hidden w-64 shrink-0 flex-col border-r border-[#1B3554] bg-[#091729] text-slate-200 lg:flex">
+        <div className="flex h-16 items-center justify-between border-b border-[#B68A2D]/35 px-4">
           <Link to="/" aria-label="GLOBAL E-MARKETPLACE Home" className="min-w-0">
             <BrandLogo variant="dark" compact />
           </Link>
         </div>
 
-        <div className="border-b border-white/10 px-5 py-4 bg-[#091729]/45">
+        <div className="border-b border-white/10 bg-[#0D1E35] px-5 py-4">
           <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <p className="truncate text-xs font-semibold text-[#E5D1A4]">
               {portalTitle}
             </p>
             {user && (
-              <span className="shrink-0 rounded border border-[#60A5FA]/30 bg-[#1E4FD6]/25 px-1.5 py-0.5 text-[10px] font-semibold text-[#93C5FD]">
+              <span className="shrink-0 rounded border border-[#C9972C]/45 bg-[#B68A2D]/20 px-1.5 py-0.5 text-[10px] font-semibold text-[#E5D1A4]">
                 {ROLE_LABELS[user.role]}
               </span>
             )}
@@ -87,7 +87,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
               <React.Fragment key={item.id}>
                 {showSection && (
                   <p
-                    className={`px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/80 ${
+                    className={`px-3 text-[11px] font-semibold tracking-wide text-slate-400/90 ${
                       idx === 0 ? 'pb-1.5 pt-0.5' : 'pb-1.5 pt-5'
                     }`}
                   >
@@ -99,7 +99,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   onClick={() => onTabChange(item.id)}
                   className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-[13px] font-medium transition-colors ${
                     active
-                      ? 'bg-[#1E4FD6] text-white shadow-xs'
+                      ? 'bg-[#1E4FD6] text-white shadow-xs ring-1 ring-[#C9972C]/45'
                       : 'text-slate-300 hover:bg-white/10 hover:text-white'
                   }`}
                 >
@@ -112,7 +112,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                       className={`ml-2 rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
                         active
                           ? 'bg-white/20 text-white'
-                          : 'bg-white/5 text-slate-300'
+                          : 'bg-white/5 text-[#E5D1A4]'
                       }`}
                     >
                       {item.badge}
@@ -124,7 +124,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
           })}
         </nav>
 
-        <div className="border-t border-white/10 bg-[#091729]/50 p-4">
+        <div className="border-t border-white/10 bg-[#071120] p-4">
+          <p className="mb-2.5 text-[10px] font-medium tracking-wide text-[#E5D1A4]/80">
+            An Initiative of Global E-Auction Pvt. Ltd.
+          </p>
           <div className="flex items-center justify-between">
             <Link
               to="/marketplace"
@@ -155,9 +158,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             className="fixed inset-0 bg-[#091729]/70 backdrop-blur-[2px]"
             onClick={() => setSidebarOpen(false)}
           />
-          <aside className="relative z-10 flex w-72 flex-col bg-[#0F233C] text-slate-200">
-            <div className="flex h-16 items-center justify-between border-b border-white/10 px-5">
-              <span className="font-display text-sm font-bold text-white">
+          <aside className="relative z-10 flex w-72 flex-col bg-[#091729] text-slate-200">
+            <div className="flex h-16 items-center justify-between border-b border-[#B68A2D]/35 px-5">
+              <span className="font-display text-sm font-bold text-[#E5D1A4]">
                 {portalTitle}
               </span>
               <button
@@ -169,7 +172,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="border-b border-white/10 px-5 py-3 bg-[#091729]/45">
+            <div className="border-b border-white/10 bg-[#0D1E35] px-5 py-3">
               <p className="truncate text-xs font-bold text-white">{user?.companyName}</p>
               <p className="truncate text-[11px] text-slate-400">
                 {user?.name} · {user?.city}
@@ -184,7 +187,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                   <React.Fragment key={item.id}>
                     {showSection && (
                       <p
-                        className={`px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400/80 ${
+                        className={`px-3 text-[11px] font-semibold tracking-wide text-slate-400/90 ${
                           idx === 0 ? 'pb-1.5 pt-0.5' : 'pb-1.5 pt-4'
                         }`}
                       >
@@ -247,7 +250,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#0F233C] hover:bg-[#F4F6F9] lg:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] text-[#091729] hover:bg-[#F6F8FB] lg:hidden"
               aria-label="Open portal navigation"
             >
               <Menu className="h-5 w-5" />
@@ -256,7 +259,7 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             <div className="flex items-center gap-2 text-sm text-[#64748B] min-w-0">
               <span className="hidden sm:inline whitespace-nowrap">{portalTitle}</span>
               <ChevronRight className="hidden h-4 w-4 shrink-0 text-slate-400 sm:inline" />
-              <span className="truncate font-semibold text-[#0F233C]">
+              <span className="truncate font-semibold text-[#091729]">
                 {activeItem?.label || 'Overview'}
               </span>
             </div>
@@ -318,12 +321,12 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                           <div className="flex items-center justify-between gap-2">
                             <p className="font-semibold">{n.title}</p>
                             {n.type === 'outbid' && (
-                              <span className="shrink-0 text-[10px] font-bold uppercase text-amber-800">
+                              <span className="shrink-0 text-[11px] font-semibold text-amber-800">
                                 Outbid
                               </span>
                             )}
                             {n.type === 'price_alert' && (
-                              <span className="shrink-0 text-[10px] font-bold uppercase text-[#1E4FD6]">
+                              <span className="shrink-0 text-[11px] font-semibold text-[#1E4FD6]">
                                 Price Alert
                               </span>
                             )}

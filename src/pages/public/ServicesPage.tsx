@@ -6,17 +6,17 @@ import { AdminContactCard } from '../../components/common/AdminContactCard';
 
 export const ServicesPage: React.FC = () => {
   return (
-    <div className="bg-[#F5F7FA] py-12">
+    <div className="bg-[#F4F6F9] py-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col justify-between gap-4 border-b border-[#E5EAF0] pb-6 md:flex-row md:items-end">
+        <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-6 md:flex-row md:items-end">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#2457C5]">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1E4FD6]">
               Global E-Auction Pvt. Ltd. · globaleauctions.in
             </p>
-            <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#10243A]">
+            <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
               Enterprise E-Auction, E-SCM &amp; E-Procurement Services
             </h1>
-            <p className="mt-2 max-w-2xl text-sm text-[#667085]">
+            <p className="mt-2 max-w-2xl text-sm text-[#64748B]">
               Complete suite of regulated e-Auction, e-SCM, bank disposal, and catalogue solutions
               alongside GLOBAL E-MARKETPLACE — India&apos;s Industrial Marketplace for Smarter Trade.
             </p>
@@ -25,10 +25,10 @@ export const ServicesPage: React.FC = () => {
             href="https://www.globaleauctions.in"
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#E5EAF0] bg-white px-4 text-xs font-semibold text-[#172B43] transition-colors hover:border-[#2457C5] hover:text-[#2457C5] whitespace-nowrap"
+            className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
           >
             <span>Visit globaleauctions.in</span>
-            <ExternalLink className="h-3.5 w-3.5 text-[#2457C5]" />
+            <ExternalLink className="h-3.5 w-3.5 text-[#1E4FD6]" />
           </a>
         </div>
 
@@ -36,23 +36,23 @@ export const ServicesPage: React.FC = () => {
           {OFFICIAL_AUCTION_SERVICES.map((srv) => (
             <div
               key={srv.id}
-              className="flex flex-col justify-between rounded-lg border border-[#E5EAF0] bg-white p-6 transition-all hover:border-[#2457C5]/40 hover:shadow-md"
+              className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-white p-6 transition-all hover:border-[#1E4FD6]/40 hover:shadow-md"
             >
               <div>
-                <span className="font-mono text-[11px] font-semibold text-[#2457C5]">
+                <span className="font-mono text-[11px] font-semibold text-[#1E4FD6]">
                   {srv.code}
                 </span>
-                <h2 className="mt-2 font-display text-lg font-bold text-[#10243A]">
+                <h2 className="mt-2 font-display text-lg font-bold text-[#0F233C]">
                   {srv.title}
                 </h2>
-                <p className="mt-0.5 text-xs font-medium text-[#667085]">{srv.subtitle}</p>
-                <p className="mt-3 text-sm leading-relaxed text-[#667085]">
+                <p className="mt-0.5 text-xs font-medium text-[#64748B]">{srv.subtitle}</p>
+                <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
                   {srv.description}
                 </p>
-                <ul className="mt-4 space-y-2 border-t border-[#E5EAF0] pt-4 text-xs text-[#172B43]">
+                <ul className="mt-4 space-y-2 border-t border-[#E2E8F0] pt-4 text-xs text-[#0F172A]">
                   {srv.features.map((feat) => (
                     <li key={feat} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                       <span>{feat}</span>
                     </li>
                   ))}
@@ -60,7 +60,7 @@ export const ServicesPage: React.FC = () => {
               </div>
               <Link
                 to={srv.targetRoute}
-                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#2457C5] hover:underline"
+                className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4FD6] hover:underline"
               >
                 <span>{srv.ctaLabel}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -70,7 +70,7 @@ export const ServicesPage: React.FC = () => {
         </div>
 
         <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12">
-          <div className="flex flex-col justify-between rounded-lg bg-[#10243A] p-8 text-white lg:col-span-7">
+          <div className="flex flex-col justify-between rounded-lg bg-[#0F233C] p-8 text-white lg:col-span-7">
             <div>
               <h2 className="font-display text-2xl font-bold">
                 Two Complementary Ways to Trade Industrial Assets
@@ -105,7 +105,7 @@ export const ServicesPage: React.FC = () => {
             <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 to="/post-ad"
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#2457C5] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3]"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#1E4FD6] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3]"
               >
                 <span>Post Free Marketplace Ad</span>
                 <ArrowRight className="h-4 w-4" />

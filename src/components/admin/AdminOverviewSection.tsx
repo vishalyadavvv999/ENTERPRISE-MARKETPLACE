@@ -111,13 +111,13 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
   return (
     <div className="space-y-6">
       {/* Header Banner */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1E4FD6]">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B68A2D]">
             <ShieldCheck className="h-4 w-4" />
             <span>GLOBAL E-MARKETPLACE · Operations Command</span>
           </div>
-          <h1 className="mt-1 font-display text-xl font-bold text-[#0F233C]">
+          <h1 className="mt-1 font-display text-xl font-bold text-[#091729]">
             Real-Time Platform Overview
           </h1>
           <p className="mt-0.5 text-xs text-[#64748B]">
@@ -130,7 +130,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
             type="button"
             disabled={loading}
             onClick={() => onRefresh()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6] disabled:opacity-60"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F6F8FB] px-3.5 text-xs font-semibold text-[#091729] hover:border-[#1E4FD6] disabled:opacity-60"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
@@ -138,7 +138,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
           <button
             type="button"
             onClick={() => onNavigate('website_settings', 'banners')}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0F233C] px-3.5 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#091729] px-3.5 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
           >
             <span>Manage Banners &amp; Site</span>
             <ArrowUpRight className="h-3.5 w-3.5" />
@@ -153,15 +153,15 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
             key={card.label}
             type="button"
             onClick={card.onClick}
-            className="group rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-all hover:border-[#1E4FD6]/50 hover:shadow-sm"
+            className="group rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-all hover:border-[#B68A2D]/60 hover:shadow-sm"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-semibold text-[#64748B]">{card.label}</span>
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] group-hover:border-[#1E4FD6]/30">
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F6F8FB] transition-colors group-hover:bg-[#EFF6FF]">
                 {card.icon}
               </span>
             </div>
-            <p className="mt-2 font-display text-2xl font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-2 font-display text-2xl font-bold text-[#091729] tabular-nums">
               {card.value.toLocaleString('en-IN')}
             </p>
             <p className="mt-1 truncate text-[11px] text-[#64748B]">{card.sub}</p>
@@ -227,7 +227,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                     <div
                       key={pt.date}
                       title={`${pt.label}: ${pt.count} registration(s)`}
-                      className="flex flex-1 flex-col items-center justify-end gap-1"
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-1"
                     >
                       <div
                         style={{ height: `${pt.count === 0 ? 4 : pct}%` }}
@@ -260,7 +260,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                     <div
                       key={pt.date}
                       title={`${pt.label}: ${pt.count} listing(s)`}
-                      className="flex flex-1 flex-col items-center justify-end gap-1"
+                      className="flex h-full flex-1 flex-col items-center justify-end gap-1"
                     >
                       <div
                         style={{ height: `${pt.count === 0 ? 4 : pct}%` }}
@@ -338,9 +338,9 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                         {cat.count}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-[#F1F5F9]">
+                    <div className="h-2 w-full overflow-hidden rounded-xs bg-[#F1F5F9]">
                       <div
-                        className="h-full rounded-full bg-[#1E4FD6]"
+                        className="h-full rounded-xs bg-[#1E4FD6]"
                         style={{ width: `${widthPct}%` }}
                       />
                     </div>

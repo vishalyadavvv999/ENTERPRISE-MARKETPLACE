@@ -449,6 +449,20 @@ authRouter.post('/auth/logout', async (req, res) => {
   res.json({ ok: true });
 });
 
+authRouter.get('/auth/session', optionalAuth, async (req: AuthenticatedRequest, res) => {
+  if (!req.authUser) {
+    res.json({ authenticated: false, user: null });
+    return;
+  }
+  const user = await store.findUserById(req.authUser.sub);
+  if (!user) {
+    clearSessionCookie(req, res);
+    res.json({ authenticated: false, user: null });
+    return;
+  }
+  res.json({ authenticated: true, user: sanitizeUser(user) });
+});
+
 authRouter.get('/auth/me', requireAuth, async (req: AuthenticatedRequest, res) => {
   if (!req.authUser) {
     res.status(401).json({ message: 'Not authenticated.' });

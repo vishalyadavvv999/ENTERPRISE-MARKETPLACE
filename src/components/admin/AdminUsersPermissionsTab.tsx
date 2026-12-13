@@ -100,18 +100,18 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
   };
 
   return (
-    <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#10243A]">
+          <h2 className="font-display text-lg font-bold text-[#0F233C]">
             User Management, Departmental Staff &amp; Permissions ({filtered.length})
           </h2>
-          <p className="text-xs text-[#667085]">
+          <p className="text-xs text-[#64748B]">
             Approve KYC accounts, assign Buyer/Seller/Departmental Staff roles, and configure granular 9-permission RBAC access.
           </p>
         </div>
         <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#667085]" />
+          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
           <input
             type="text"
             value={search}
@@ -120,7 +120,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
               setPage(1);
             }}
             placeholder="Search company, name, role, GSTIN..."
-            className="h-9 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] pl-9 pr-3 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] pl-9 pr-3 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           />
         </div>
       </div>
@@ -145,8 +145,8 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
             }}
             className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
               roleFilter === tab.id
-                ? 'border-[#10243A] bg-[#10243A] text-white'
-                : 'border-[#E5EAF0] bg-white text-[#172B43] hover:bg-[#F5F7FA]'
+                ? 'border-[#0F233C] bg-[#0F233C] text-white'
+                : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
             }`}
           >
             {tab.label}
@@ -157,7 +157,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
           <thead>
-            <tr className="border-b border-[#E5EAF0] text-xs text-[#667085]">
+            <tr className="border-b border-[#E2E8F0] text-xs text-[#64748B]">
               <th className="pb-3 font-medium">Company &amp; Contact</th>
               <th className="pb-3 font-medium">Role &amp; Permissions</th>
               <th className="pb-3 font-medium">GSTIN</th>
@@ -165,10 +165,10 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
               <th className="pb-3 text-right font-medium">Actions</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-[#E5EAF0]">
+          <tbody className="divide-y divide-[#E2E8F0]">
             {paginated.length === 0 ? (
               <tr>
-                <td colSpan={5} className="py-8 text-center text-xs text-[#667085]">
+                <td colSpan={5} className="py-8 text-center text-xs text-[#64748B]">
                   No user accounts match the current filter.
                 </td>
               </tr>
@@ -179,8 +179,8 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                   <React.Fragment key={u.id}>
                     <tr>
                       <td className="py-3 pr-4">
-                        <p className="text-xs font-semibold text-[#10243A]">{u.companyName}</p>
-                        <p className="text-xs text-[#667085]">
+                        <p className="text-xs font-semibold text-[#0F233C]">{u.companyName}</p>
+                        <p className="text-xs text-[#64748B]">
                           {u.name} · {u.email}
                         </p>
                       </td>
@@ -188,19 +188,19 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                         <span
                           className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${
                             isStaffRole(u.role)
-                              ? 'bg-[#10243A] text-white'
-                              : 'bg-[#F5F7FA] text-[#10243A]'
+                              ? 'bg-[#0F233C] text-white'
+                              : 'bg-[#F4F6F9] text-[#0F233C]'
                           }`}
                         >
                           {ROLE_LABELS[u.role]}
                         </span>
                         {u.permissions && u.permissions.length > 0 && (
-                          <p className="mt-1 text-[11px] text-[#667085]">
+                          <p className="mt-1 text-[11px] text-[#64748B]">
                             {u.permissions.length} permission(s)
                           </p>
                         )}
                       </td>
-                      <td className="py-3 font-mono text-xs text-[#667085]">{u.gstin || '—'}</td>
+                      <td className="py-3 font-mono text-xs text-[#64748B]">{u.gstin || '—'}</td>
                       <td className="py-3 text-xs font-semibold capitalize">
                         <span
                           className={
@@ -220,9 +220,9 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                             <button
                               type="button"
                               onClick={() => (isEditing ? setEditingUserId(null) : startEdit(u))}
-                              className="inline-flex items-center gap-1 rounded-lg border border-[#E5EAF0] px-2.5 py-1 text-xs font-medium text-[#172B43] hover:bg-[#F5F7FA]"
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-[#F4F6F9]"
                             >
-                              <ShieldCheck className="h-3.5 w-3.5 text-[#2457C5]" />
+                              <ShieldCheck className="h-3.5 w-3.5 text-[#1E4FD6]" />
                               <span>{isEditing ? 'Cancel' : 'Role / Perms'}</span>
                             </button>
                           )}
@@ -237,7 +237,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                   onError((err as { message?: string }).message || 'Update failed.');
                                 }
                               }}
-                              className="rounded-lg bg-[#2457C5] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#1D46A3]"
+                              className="rounded-lg bg-[#1E4FD6] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#183FA8]"
                             >
                               Approve
                             </button>
@@ -262,18 +262,18 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                       </td>
                     </tr>
                     {isSuperAdmin && isEditing && (
-                      <tr className="bg-[#F5F7FA]/70">
+                      <tr className="bg-[#F4F6F9]/70">
                         <td colSpan={5} className="p-4">
                           <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
                             <div className="space-y-3">
                               <div>
-                                <label className="block text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+                                <label className="block text-xs font-semibold text-[#64748B]">
                                   Account Role
                                 </label>
                                 <select
                                   value={roleDraft}
                                   onChange={(e) => handleRoleChange(e.target.value as UserRole)}
-                                  className="mt-1 h-9 rounded-lg border border-[#E5EAF0] bg-white px-3 text-xs font-semibold text-[#10243A]"
+                                  className="mt-1 h-9 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F233C]"
                                 >
                                   <optgroup label="Marketplace Participants">
                                     <option value="buyer">Buyer</option>
@@ -291,7 +291,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                 </select>
                               </div>
                               <div>
-                                <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+                                <p className="mb-1.5 text-xs font-semibold text-[#64748B]">
                                   Granular Permissions (9 Departmental Capabilities)
                                 </p>
                                 <div className="flex flex-wrap gap-2">
@@ -303,15 +303,15 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                         title={perm.desc}
                                         className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium ${
                                           checked
-                                            ? 'border-[#2457C5] bg-blue-50 text-[#10243A]'
-                                            : 'border-[#E5EAF0] bg-white text-[#667085]'
+                                            ? 'border-[#1E4FD6] bg-blue-50 text-[#0F233C]'
+                                            : 'border-[#E2E8F0] bg-white text-[#64748B]'
                                         }`}
                                       >
                                         <input
                                           type="checkbox"
                                           checked={checked}
                                           onChange={() => togglePerm(perm.id)}
-                                          className="h-3.5 w-3.5 accent-[#2457C5]"
+                                          className="h-3.5 w-3.5 accent-[#1E4FD6]"
                                         />
                                         <span>{perm.label}</span>
                                       </label>
@@ -325,7 +325,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                 type="button"
                                 disabled={savingId === u.id}
                                 onClick={() => handleSaveRole(u)}
-                                className="h-9 rounded-lg bg-[#10243A] px-4 text-xs font-semibold text-white hover:bg-[#2457C5] disabled:opacity-60"
+                                className="h-9 rounded-lg bg-[#0F233C] px-4 text-xs font-semibold text-white hover:bg-[#1E4FD6] disabled:opacity-60"
                               >
                                 {savingId === u.id ? 'Saving...' : 'Save Role & Permissions'}
                               </button>
@@ -343,7 +343,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
       </div>
 
       {totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-between border-t border-[#E5EAF0] pt-4 text-xs text-[#667085]">
+        <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-4 text-xs text-[#64748B]">
           <span className="tabular-nums">
             Page {safePage} of {totalPages}
           </span>
@@ -352,7 +352,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
               type="button"
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5EAF0] px-2.5 font-medium text-[#172B43] disabled:opacity-40"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 font-medium text-[#0F172A] disabled:opacity-40"
             >
               <ChevronLeft className="h-3.5 w-3.5" /> Prev
             </button>
@@ -360,7 +360,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
               type="button"
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E5EAF0] px-2.5 font-medium text-[#172B43] disabled:opacity-40"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 font-medium text-[#0F172A] disabled:opacity-40"
             >
               Next <ChevronRight className="h-3.5 w-3.5" />
             </button>

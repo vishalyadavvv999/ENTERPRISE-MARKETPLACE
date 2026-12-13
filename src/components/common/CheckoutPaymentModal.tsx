@@ -216,7 +216,7 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-xs">
-      <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E5EAF0] bg-white shadow-2xl">
+      <div className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[#E2E8F0] bg-white shadow-2xl">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-[#0B1B30] bg-[#0F233C] px-6 py-4 text-white">
           <div className="flex items-center gap-2.5">
@@ -242,7 +242,7 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
 
         <div className="space-y-5 p-6">
           {loading ? (
-            <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F6F9] p-6 text-center text-xs text-[#667085]">
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F4F6F9] p-6 text-center text-xs text-[#64748B]">
               Generating GST invoice breakup and payment settlement reference...
             </div>
           ) : error && !transaction ? (
@@ -258,10 +258,10 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                     <p className="font-mono text-[11px] font-bold text-[#1E4FD6]">
                       INVOICE NO: {transaction.invoiceNo} · REF: {transaction.referenceCode}
                     </p>
-                    <h3 className="mt-1 font-display text-base font-bold text-[#172B43]">
+                    <h3 className="mt-1 font-display text-base font-bold text-[#0F172A]">
                       {target.title}
                     </h3>
-                    <p className="text-xs text-[#667085]">{transaction.description}</p>
+                    <p className="text-xs text-[#64748B]">{transaction.description}</p>
                   </div>
                   <span
                     className={`rounded-md px-2.5 py-1 text-[11px] font-bold uppercase ${
@@ -276,19 +276,19 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
 
                 <div className="mt-4 grid grid-cols-3 gap-3 border-t border-[#E2E8F0] pt-3 text-xs">
                   <div>
-                    <p className="text-[11px] text-[#667085]">Base Fee</p>
-                    <p className="font-mono font-semibold text-[#172B43] tabular-nums">
+                    <p className="text-[11px] text-[#64748B]">Base Fee</p>
+                    <p className="font-mono font-semibold text-[#0F172A] tabular-nums">
                       {formatINR(transaction.baseAmountINR)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-[#667085]">GST (18%)</p>
-                    <p className="font-mono font-semibold text-[#172B43] tabular-nums">
+                    <p className="text-[11px] text-[#64748B]">GST (18%)</p>
+                    <p className="font-mono font-semibold text-[#0F172A] tabular-nums">
                       {formatINR(transaction.gstAmountINR)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-[#667085]">Total Payable</p>
+                    <p className="text-[11px] text-[#64748B]">Total Payable</p>
                     <p className="font-mono text-base font-bold text-[#0F233C] tabular-nums">
                       {formatINR(transaction.totalAmountINR)}
                     </p>
@@ -316,7 +316,7 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                 <>
                   {/* Payment Method Selector */}
                   <div>
-                    <p className="mb-2 text-xs font-bold text-[#172B43]">
+                    <p className="mb-2 text-xs font-bold text-[#0F172A]">
                       Choose Settlement Method
                     </p>
                     <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -327,13 +327,13 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                           className={`flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all ${
                             paymentMethod === 'Razorpay'
                               ? 'border-[#1E4FD6] bg-[#1E4FD6]/5 text-[#1E4FD6]'
-                              : 'border-[#E2E8F0] bg-white text-[#172B43] hover:bg-[#F4F6F9]'
+                              : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
                           }`}
                         >
                           <CreditCard className="h-4 w-4 shrink-0" />
                           <div>
                             <p>Razorpay Gateway</p>
-                            <p className="text-[10px] font-normal text-[#667085]">
+                            <p className="text-[10px] font-normal text-[#64748B]">
                               Cards / NetBanking / UPI
                             </p>
                           </div>
@@ -345,13 +345,13 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                         className={`flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all ${
                           paymentMethod === 'NEFT_RTGS'
                             ? 'border-[#1E4FD6] bg-[#1E4FD6]/5 text-[#1E4FD6]'
-                            : 'border-[#E2E8F0] bg-white text-[#172B43] hover:bg-[#F4F6F9]'
+                            : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
                         }`}
                       >
                         <Landmark className="h-4 w-4 shrink-0" />
                         <div>
                           <p>Corporate NEFT / RTGS</p>
-                          <p className="text-[10px] font-normal text-[#667085]">
+                          <p className="text-[10px] font-normal text-[#64748B]">
                             UTR Verification
                           </p>
                         </div>
@@ -362,13 +362,13 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                         className={`flex items-center gap-2 rounded-xl border p-3 text-left text-xs font-semibold transition-all ${
                           paymentMethod === 'UPI'
                             ? 'border-[#1E4FD6] bg-[#1E4FD6]/5 text-[#1E4FD6]'
-                            : 'border-[#E2E8F0] bg-white text-[#172B43] hover:bg-[#F4F6F9]'
+                            : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
                         }`}
                       >
                         <Building2 className="h-4 w-4 shrink-0" />
                         <div>
                           <p>Corporate UPI</p>
-                          <p className="text-[10px] font-normal text-[#667085]">
+                          <p className="text-[10px] font-normal text-[#64748B]">
                             UTR / Transaction Ref
                           </p>
                         </div>
@@ -378,7 +378,7 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
 
                   {/* Auto-renew toggle for memberships */}
                   {(target.targetType === 'plan' || target.targetType === 'campaign') && (
-                    <label className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 text-xs text-[#172B43]">
+                    <label className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 text-xs text-[#0F172A]">
                       <input
                         type="checkbox"
                         checked={autoRenew}
@@ -393,14 +393,14 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
 
                   {paymentMethod === 'Razorpay' && paymentConfig.razorpayConfigured ? (
                     <div className="rounded-xl border border-[#E2E8F0] bg-white p-4 space-y-3">
-                      <p className="text-xs text-[#667085]">
+                      <p className="text-xs text-[#64748B]">
                         Instant verification via Razorpay Checkout ({razorpayOrder ? `Order ${razorpayOrder.id}` : 'Initializing'}). Server verifies cryptographic signature before unlocking benefits.
                       </p>
                       <button
                         type="button"
                         onClick={handleRazorpayPay}
                         disabled={submitting}
-                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-5 text-xs font-semibold text-white hover:bg-[#1D48A8] disabled:opacity-60"
+                        className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-5 text-xs font-semibold text-white hover:bg-[#1941B3] disabled:opacity-60"
                       >
                         <CreditCard className="h-4 w-4" />
                         <span>
@@ -415,23 +415,23 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                       onSubmit={handleSubmitUtr}
                       className="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-4"
                     >
-                      <div className="rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3 text-xs text-[#172B43]">
+                      <div className="rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3 text-xs text-[#0F172A]">
                         <p className="font-bold text-[#0F233C]">
                           GLOBAL E-AUCTION Settlement Bank &amp; UPI Details
                         </p>
-                        <p className="mt-1 text-[#667085]">{paymentConfig.bankDetails}</p>
+                        <p className="mt-1 text-[#64748B]">{paymentConfig.bankDetails}</p>
                         {paymentConfig.upiId && (
                           <p className="mt-1 font-mono text-[11px] font-semibold text-[#1E4FD6]">
                             UPI ID: {paymentConfig.upiId}
                           </p>
                         )}
-                        <p className="mt-1 text-[11px] text-[#667085]">
+                        <p className="mt-1 text-[11px] text-[#64748B]">
                           {paymentConfig.gstBillingNote}
                         </p>
                       </div>
 
                       <div>
-                        <label className="mb-1 block text-xs font-semibold text-[#172B43]">
+                        <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
                           Bank UTR / NEFT / UPI Transaction Reference *
                         </label>
                         <input
@@ -440,12 +440,12 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                           value={utrNumber}
                           onChange={(e) => setUtrNumber(e.target.value)}
                           placeholder="e.g. HDFC5202612049981 or UPI432098112"
-                          className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-xs text-[#172B43] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                          className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                         />
                       </div>
 
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] text-[#667085]">
+                        <p className="text-[11px] text-[#64748B]">
                           Admin accounts verifies UTR before activating paid packages or releasing escrow orders.
                         </p>
                         <button
@@ -466,7 +466,7 @@ export const CheckoutPaymentModal: React.FC<CheckoutPaymentModalProps> = ({
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="rounded-lg border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#172B43] hover:bg-[#F4F6F9]"
+                  className="rounded-lg border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
                 >
                   Print GST Invoice
                 </button>

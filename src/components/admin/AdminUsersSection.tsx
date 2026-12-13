@@ -368,7 +368,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                           {ver.companyName}
                         </span>
                         <span
-                          className={`rounded px-2 py-0.5 text-[11px] font-semibold uppercase ${
+                          className={`rounded px-2 py-0.5 text-[11px] font-semibold capitalize ${
                             ver.status === 'approved'
                               ? 'bg-emerald-50 text-emerald-700'
                               : ver.status === 'rejected'
@@ -509,10 +509,11 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                         <tr className="hover:bg-[#F8FAFC]">
                           <td className="py-3 pr-3 align-top">
                             <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-[#0F233C]">{u.companyName}</span>
+                              <span className="font-semibold text-[#091729]">{u.companyName}</span>
                               {u.isCurrentlyActive && (
-                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
-                                  ONLINE
+                                <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
+                                  <span className="h-1.5 w-1.5 rounded-xs bg-emerald-600" />
+                                  Online
                                 </span>
                               )}
                             </div>
@@ -526,7 +527,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                           </td>
 
                           <td className="py-3 pr-3 align-top">
-                            <p className="text-[#0F233C]">{u.email}</p>
+                            <p className="text-[#091729]">{u.email}</p>
                             <p className="font-mono text-[11px] text-[#475569]">{u.phone || '—'}</p>
                             <p className="mt-0.5 text-[11px] text-[#64748B]">
                               {[u.city, u.state, u.country || 'India'].filter(Boolean).join(', ')}
@@ -537,8 +538,8 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                             <span
                               className={`inline-block rounded px-2 py-0.5 text-[11px] font-semibold ${
                                 isStaffRole(u.role)
-                                  ? 'bg-[#0F233C] text-white'
-                                  : 'bg-[#F4F6F9] text-[#0F233C]'
+                                  ? 'bg-[#091729] text-[#E5D1A4]'
+                                  : 'bg-[#F6F8FB] text-[#091729]'
                               }`}
                             >
                               {ROLE_LABELS[u.role]}

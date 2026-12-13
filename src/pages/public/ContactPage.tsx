@@ -106,16 +106,16 @@ export const ContactPage: React.FC = () => {
   };
 
   return (
-    <div className="bg-[#F5F7FA] py-12">
+    <div className="bg-[#F4F6F9] py-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        <div className="border-b border-[#E5EAF0] pb-6">
-          <p className="text-[11px] font-bold uppercase tracking-wider text-[#2457C5]">
+        <div className="border-b border-[#E2E8F0] pb-6">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#1E4FD6]">
             Authorized Support &amp; Mandate Desk
           </p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#10243A]">
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
             Contact Global E-Auction Pvt. Ltd.
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-[#667085]">
+          <p className="mt-1.5 max-w-2xl text-sm text-[#64748B]">
             Connect with our auction operations desk, industrial buyer &amp; seller support team, or
             enterprise disposal consultants in New Delhi.
           </p>
@@ -124,12 +124,12 @@ export const ContactPage: React.FC = () => {
         <div className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-12">
           {/* Official Corporate Details & Registered Address */}
           <div className="space-y-6 lg:col-span-5">
-            <div className="rounded-lg border border-[#E5EAF0] bg-white p-6">
-              <div className="border-b border-[#E5EAF0] pb-4">
-                <h2 className="font-display text-lg font-bold text-[#10243A]">
+            <div className="rounded-lg border border-[#E2E8F0] bg-white p-6">
+              <div className="border-b border-[#E2E8F0] pb-4">
+                <h2 className="font-display text-lg font-bold text-[#0F233C]">
                   Registered Corporate Office
                 </h2>
-                <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[#2457C5]">
+                <p className="mt-1 flex items-center gap-1.5 text-xs font-medium text-[#1E4FD6]">
                   <UserCheck className="h-4 w-4" />
                   <span>{contactInfo.contactPersonName}</span>
                 </p>
@@ -137,24 +137,24 @@ export const ContactPage: React.FC = () => {
 
               <div className="mt-5 space-y-4 text-sm">
                 <div className="flex items-start gap-3">
-                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                   <div>
-                    <p className="font-semibold text-[#172B43]">Official Address</p>
-                    <p className="mt-0.5 leading-relaxed text-[#667085]">
+                    <p className="font-semibold text-[#0F172A]">Official Address</p>
+                    <p className="mt-0.5 leading-relaxed text-[#64748B]">
                       {contactInfo.address}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex items-start gap-3">
-                  <Globe className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                  <Globe className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                   <div>
-                    <p className="font-semibold text-[#172B43]">Official Website</p>
+                    <p className="font-semibold text-[#0F172A]">Official Website</p>
                     <a
                       href="https://www.globaleauctions.in"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[#2457C5] hover:underline"
+                      className="inline-flex items-center gap-1 text-[#1E4FD6] hover:underline"
                     >
                       <span>https://www.globaleauctions.in</span>
                       <ExternalLink className="h-3 w-3" />
@@ -166,10 +166,10 @@ export const ContactPage: React.FC = () => {
                   <>
                     {showPhone && (
                       <div className="flex items-start gap-3">
-                        <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                        <Phone className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                         <div>
-                          <p className="font-semibold text-[#172B43]">Business Phone</p>
-                          <p className="font-mono text-[#667085] tabular-nums">
+                          <p className="font-semibold text-[#0F172A]">Business Phone</p>
+                          <p className="font-mono text-[#64748B] tabular-nums">
                             {contactInfo.phone}
                           </p>
                         </div>
@@ -180,8 +180,8 @@ export const ContactPage: React.FC = () => {
                       <div className="flex items-start gap-3">
                         <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
                         <div>
-                          <p className="font-semibold text-[#172B43]">WhatsApp Business</p>
-                          <p className="font-mono text-[#667085] tabular-nums">
+                          <p className="font-semibold text-[#0F172A]">WhatsApp Business</p>
+                          <p className="font-mono text-[#64748B] tabular-nums">
                             {contactInfo.whatsappNumber}
                           </p>
                         </div>
@@ -190,10 +190,10 @@ export const ContactPage: React.FC = () => {
 
                     {showEmail && (
                       <div className="flex items-start gap-3">
-                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                        <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                         <div>
-                          <p className="font-semibold text-[#172B43]">Business Email</p>
-                          <p className="break-all text-[#667085]">{contactInfo.email}</p>
+                          <p className="font-semibold text-[#0F172A]">Business Email</p>
+                          <p className="break-all text-[#64748B]">{contactInfo.email}</p>
                         </div>
                       </div>
                     )}
@@ -206,20 +206,20 @@ export const ContactPage: React.FC = () => {
                 )}
 
                 <div className="flex items-start gap-3">
-                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                   <div>
-                    <p className="font-semibold text-[#172B43]">Operating Hours</p>
-                    <p className="text-[#667085]">{contactInfo.operatingHours}</p>
+                    <p className="font-semibold text-[#0F172A]">Operating Hours</p>
+                    <p className="text-[#64748B]">{contactInfo.operatingHours}</p>
                   </div>
                 </div>
               </div>
 
               {activeChannelCount > 0 && (
-                <div className={`mt-6 grid gap-2.5 border-t border-[#E5EAF0] pt-5 ${buttonGridCols}`}>
+                <div className={`mt-6 grid gap-2.5 border-t border-[#E2E8F0] pt-5 ${buttonGridCols}`}>
                   {showPhone && (
                     <a
                       href={buildTelHref(contactInfo.phone)}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#10243A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1A3554]"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#0F233C] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#162E4D]"
                     >
                       <Phone className="h-3.5 w-3.5 text-[#F29D38]" />
                       <span>Call Now</span>
@@ -239,9 +239,9 @@ export const ContactPage: React.FC = () => {
                   {showEmail && (
                     <a
                       href={`mailto:${contactInfo.email}`}
-                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs font-semibold text-[#172B43] transition-colors hover:border-[#2457C5] hover:bg-white hover:text-[#2457C5]"
+                      className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1E4FD6] hover:bg-white hover:text-[#1E4FD6]"
                     >
-                      <Mail className="h-3.5 w-3.5 text-[#2457C5]" />
+                      <Mail className="h-3.5 w-3.5 text-[#1E4FD6]" />
                       <span>Email</span>
                     </a>
                   )}
@@ -250,13 +250,13 @@ export const ContactPage: React.FC = () => {
             </div>
 
             {/* Verified Registered Office Map Card */}
-            <div className="overflow-hidden rounded-lg border border-[#E5EAF0] bg-white">
-              <div className="flex items-center justify-between gap-2 border-b border-[#E5EAF0] px-5 py-3.5">
+            <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
+              <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] px-5 py-3.5">
                 <div>
-                  <p className="text-xs font-bold text-[#10243A]">
+                  <p className="text-xs font-bold text-[#0F233C]">
                     Star City Mall · Mayur Vihar Phase-I Extension
                   </p>
-                  <p className="text-[11px] text-[#667085]">
+                  <p className="text-[11px] text-[#64748B]">
                     District Centre, New Delhi – 110091, India
                   </p>
                 </div>
@@ -264,13 +264,13 @@ export const ContactPage: React.FC = () => {
                   href={GOOGLE_MAPS_DIRECTIONS_URL}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-1.5 text-xs font-semibold text-[#2457C5] transition-colors hover:border-[#2457C5] hover:bg-white whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-1.5 text-xs font-semibold text-[#1E4FD6] transition-colors hover:border-[#1E4FD6] hover:bg-white whitespace-nowrap"
                 >
                   <Navigation className="h-3.5 w-3.5" />
                   <span>Directions</span>
                 </a>
               </div>
-              <div className="h-56 w-full bg-[#F5F7FA]">
+              <div className="h-56 w-full bg-[#F4F6F9]">
                 <iframe
                   title="Global E-Auction Pvt. Ltd. Registered Office Map — Mayur Vihar Phase-I Extension, New Delhi"
                   src={OSM_EMBED_URL}
@@ -283,18 +283,18 @@ export const ContactPage: React.FC = () => {
 
           {/* Business Inquiry Form */}
           <div className="lg:col-span-7">
-            <div className="rounded-lg border border-[#E5EAF0] bg-white p-6 sm:p-8">
+            <div className="rounded-lg border border-[#E2E8F0] bg-white p-6 sm:p-8">
               {submitted ? (
                 <div className="py-12 text-center">
                   <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" />
-                  <h2 className="mt-4 font-display text-xl font-bold text-[#10243A]">
+                  <h2 className="mt-4 font-display text-xl font-bold text-[#0F233C]">
                     Inquiry Received by GLOBAL E-MARKETPLACE
                   </h2>
-                  <p className="mx-auto mt-2 max-w-md text-sm text-[#667085]">
+                  <p className="mx-auto mt-2 max-w-md text-sm text-[#64748B]">
                     Thank you, {form.name}. Your inquiry from{' '}
-                    <span className="font-semibold text-[#172B43]">{form.companyName}</span>{' '}
+                    <span className="font-semibold text-[#0F172A]">{form.companyName}</span>{' '}
                     regarding{' '}
-                    <span className="font-semibold text-[#172B43]">
+                    <span className="font-semibold text-[#0F172A]">
                       {form.interestedMaterial}
                     </span>{' '}
                     has been securely logged for our operations team.
@@ -313,18 +313,18 @@ export const ContactPage: React.FC = () => {
                         website: '',
                       });
                     }}
-                    className="mt-6 rounded-md bg-[#2457C5] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3]"
+                    className="mt-6 rounded-md bg-[#1E4FD6] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3]"
                   >
                     Submit Another Inquiry
                   </button>
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} className="relative space-y-5" noValidate>
-                  <div className="border-b border-[#E5EAF0] pb-4">
-                    <h2 className="font-display text-lg font-bold text-[#10243A]">
+                  <div className="border-b border-[#E2E8F0] pb-4">
+                    <h2 className="font-display text-lg font-bold text-[#0F233C]">
                       Send Business Inquiry
                     </h2>
-                    <p className="mt-1 text-xs text-[#667085]">
+                    <p className="mt-1 text-xs text-[#64748B]">
                       Share procurement requirements, asset disposal mandates, or auction catalogue
                       questions.
                     </p>
@@ -354,14 +354,14 @@ export const ContactPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Full Name *
                       </label>
                       <input
                         type="text"
                         value={form.name}
                         onChange={(e) => setForm({ ...form, name: e.target.value })}
-                        className="mt-1.5 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                       {errors.name && (
                         <p className="mt-1 text-xs text-red-600">{errors.name}</p>
@@ -369,14 +369,14 @@ export const ContactPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Company Name *
                       </label>
                       <input
                         type="text"
                         value={form.companyName}
                         onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                        className="mt-1.5 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                       {errors.companyName && (
                         <p className="mt-1 text-xs text-red-600">{errors.companyName}</p>
@@ -384,14 +384,14 @@ export const ContactPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Email Address *
                       </label>
                       <input
                         type="email"
                         value={form.email}
                         onChange={(e) => setForm({ ...form, email: e.target.value })}
-                        className="mt-1.5 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                       {errors.email && (
                         <p className="mt-1 text-xs text-red-600">{errors.email}</p>
@@ -399,7 +399,7 @@ export const ContactPage: React.FC = () => {
                     </div>
 
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Phone Number *
                       </label>
                       <input
@@ -407,7 +407,7 @@ export const ContactPage: React.FC = () => {
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
                         placeholder="+91 96505 16701"
-                        className="mt-1.5 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                       {errors.phone && (
                         <p className="mt-1 text-xs text-red-600">{errors.phone}</p>
@@ -416,7 +416,7 @@ export const ContactPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Interested Material / Machinery / Auction Service *
                     </label>
                     <input
@@ -426,7 +426,7 @@ export const ContactPage: React.FC = () => {
                         setForm({ ...form, interestedMaterial: e.target.value })
                       }
                       placeholder="e.g., Copper Scrap Lot, CNC Lathe, Forward E-Auction Mandate"
-                      className="mt-1.5 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                     {errors.interestedMaterial && (
                       <p className="mt-1 text-xs text-red-600">
@@ -436,7 +436,7 @@ export const ContactPage: React.FC = () => {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Inquiry Message *
                     </label>
                     <textarea
@@ -446,7 +446,7 @@ export const ContactPage: React.FC = () => {
                         setForm({ ...form, inquiryMessage: e.target.value })
                       }
                       placeholder="Specify quantity, plant location, inspection schedule preference, or auction mandate details..."
-                      className="mt-1.5 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                     {errors.inquiryMessage && (
                       <p className="mt-1 text-xs text-red-600">{errors.inquiryMessage}</p>
@@ -456,7 +456,7 @@ export const ContactPage: React.FC = () => {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#2457C5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3] disabled:opacity-60"
+                    className="inline-flex h-11 items-center justify-center gap-2 rounded-md bg-[#1E4FD6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3] disabled:opacity-60"
                   >
                     <Send className="h-4 w-4" />
                     <span>{submitting ? 'Submitting Inquiry...' : 'Send Inquiry'}</span>

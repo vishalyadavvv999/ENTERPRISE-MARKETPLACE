@@ -170,8 +170,8 @@ export const PricingPlansPage: React.FC = () => {
 
   if (monetizationSettings.freeLaunchPhase) {
     return (
-      <div className="min-h-screen bg-[#F5F7FA] pb-16">
-        <section className="bg-[#10243A] py-12 text-white">
+      <div className="min-h-screen bg-[#F4F6F9] pb-16">
+        <section className="bg-[#0F233C] py-12 text-white">
           <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F29D38]">
@@ -192,11 +192,11 @@ export const PricingPlansPage: React.FC = () => {
 
         <div className="mx-auto mt-8 max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-            <div className="rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs lg:col-span-8 sm:p-8">
-              <h2 className="font-display text-xl font-bold text-[#10243A]">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs lg:col-span-8 sm:p-8">
+              <h2 className="font-display text-xl font-bold text-[#0F233C]">
                 Included Free for All Buyers &amp; Sellers
               </h2>
-              <p className="mt-1 text-xs text-[#667085]">
+              <p className="mt-1 text-xs text-[#64748B]">
                 No subscription fee, no per-listing charge, and 0% commission on direct marketplace
                 deals during the initial launch phase.
               </p>
@@ -214,9 +214,9 @@ export const PricingPlansPage: React.FC = () => {
                 ].map((item) => (
                   <div
                     key={item}
-                    className="flex items-start gap-2.5 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3.5 text-xs font-semibold text-[#172B43]"
+                    className="flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3.5 text-xs font-semibold text-[#0F172A]"
                   >
-                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#2457C5]" />
+                    <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
                     <span>{item}</span>
                   </div>
                 ))}
@@ -225,46 +225,46 @@ export const PricingPlansPage: React.FC = () => {
               <div className="mt-7 flex flex-wrap gap-3">
                 <Link
                   to="/post-ad"
-                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2457C5] px-5 text-sm font-semibold text-white hover:bg-[#1D46A8]"
+                  className="inline-flex h-11 items-center justify-center rounded-lg bg-[#1E4FD6] px-5 text-sm font-semibold text-white hover:bg-[#1941B3]"
                 >
                   Post Free Industrial Ad
                 </Link>
                 <Link
                   to="/marketplace"
-                  className="inline-flex h-11 items-center justify-center rounded-lg border border-[#E5EAF0] bg-white px-5 text-sm font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+                  className="inline-flex h-11 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-5 text-sm font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                 >
                   Browse Free Marketplace
                 </Link>
               </div>
             </div>
 
-            <div className="rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs lg:col-span-4">
-              <div className="flex items-center gap-2 text-[#10243A]">
-                <ShieldCheck className="h-5 w-5 text-[#2457C5]" />
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs lg:col-span-4">
+              <div className="flex items-center gap-2 text-[#0F233C]">
+                <ShieldCheck className="h-5 w-5 text-[#1E4FD6]" />
                 <h3 className="font-display text-lg font-bold">Official E-Auction Rules</h3>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#667085]">
+              <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
                 While direct Buy &amp; Sell classifieds are 100% free, Official Forward Auctions,
                 Reverse Auctions, and E-Tenders hosted by GLOBAL E-AUCTION PRIVATE LIMITED remain
                 governed by strict compliance rules:
               </p>
-              <ul className="mt-4 space-y-2.5 border-t border-[#E5EAF0] pt-4 text-xs text-[#172B43]">
+              <ul className="mt-4 space-y-2.5 border-t border-[#E2E8F0] pt-4 text-xs text-[#0F172A]">
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                   <span>Pre-Bid Earnest Money Deposit (EMD) &amp; Admin verification</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                   <span>Lot-specific Special Terms &amp; Conditions (STC)</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                   <span>Time-stamped H1/L1 bidding audit &amp; GST/TCS compliance</span>
                 </li>
               </ul>
               <Link
                 to="/auctions"
-                className="mt-6 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#10243A] px-4 text-xs font-semibold text-white hover:bg-[#1B3757]"
+                className="mt-6 inline-flex h-10 w-full items-center justify-center rounded-lg bg-[#0F233C] px-4 text-xs font-semibold text-white hover:bg-[#162E4D]"
               >
                 Explore Official E-Auctions
               </Link>
@@ -276,8 +276,8 @@ export const PricingPlansPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] pb-16">
-      <section className="bg-[#10243A] py-12 text-white">
+    <div className="min-h-screen bg-[#F4F6F9] pb-16">
+      <section className="bg-[#0F233C] py-12 text-white">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F29D38]">
@@ -299,40 +299,40 @@ export const PricingPlansPage: React.FC = () => {
       <div className="mx-auto mt-8 max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Logged-in Entitlements Status Strip */}
         {isAuthenticated && entitlements && (
-          <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E5EAF0] bg-white p-5 shadow-2xs sm:grid-cols-4">
+          <div className="mb-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-2xs sm:grid-cols-4">
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
                 Current Membership
               </p>
-              <p className="mt-1 font-display text-sm font-bold text-[#10243A]">
+              <p className="mt-1 font-display text-sm font-bold text-[#0F233C]">
                 {entitlements.subscriptionPlanName}
               </p>
               {entitlements.membershipExpiresAt && (
-                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#667085]">
+                <p className="mt-0.5 flex items-center gap-1 font-mono text-[11px] text-[#64748B]">
                   <Calendar className="h-3 w-3" />
                   Valid till {entitlements.membershipExpiresAt.slice(0, 10)}
                 </p>
               )}
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
                 Active Listing Quota
               </p>
-              <p className="mt-1 font-mono text-sm font-bold text-[#172B43] tabular-nums">
+              <p className="mt-1 font-mono text-sm font-bold text-[#0F172A] tabular-nums">
                 {entitlements.activeListingsCount} / {entitlements.totalAllowedListings} Listings Used
               </p>
-              <p className="mt-0.5 text-[11px] text-[#667085]">
+              <p className="mt-0.5 text-[11px] text-[#64748B]">
                 {entitlements.remainingListings} remaining slots available
               </p>
             </div>
             <div>
-              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#667085]">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-[#64748B]">
                 Extra Credits &amp; Badges
               </p>
-              <p className="mt-1 font-mono text-sm font-bold text-[#2457C5] tabular-nums">
+              <p className="mt-1 font-mono text-sm font-bold text-[#1E4FD6] tabular-nums">
                 +{entitlements.extraListingCredits} Paid Credits
               </p>
-              <p className="mt-0.5 text-[11px] text-[#667085]">
+              <p className="mt-0.5 text-[11px] text-[#64748B]">
                 {entitlements.isPriorityBuyer ? 'Priority Buyer Active' : 'Standard Inquiry Queue'}
                 {entitlements.isFeaturedProfile ? ' · Featured Company' : ''}
               </p>
@@ -340,7 +340,7 @@ export const PricingPlansPage: React.FC = () => {
             <div className="flex items-center sm:justify-end">
               <Link
                 to={getDashboardPath(user?.role)}
-                className="inline-flex h-9 items-center rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3.5 text-xs font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+                className="inline-flex h-9 items-center rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
               >
                 Manage Invoices &amp; Boosts →
               </Link>
@@ -370,8 +370,8 @@ export const PricingPlansPage: React.FC = () => {
               onClick={() => setActiveTab(tab.id)}
               className={`rounded-lg px-4 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
                 activeTab === tab.id
-                  ? 'bg-[#10243A] text-white'
-                  : 'border border-[#E5EAF0] bg-white text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]'
+                  ? 'bg-[#0F233C] text-white'
+                  : 'border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]'
               }`}
             >
               {tab.label}
@@ -388,42 +388,42 @@ export const PricingPlansPage: React.FC = () => {
               <div
                 key={plan.id}
                 className={`flex flex-col justify-between rounded-xl border bg-white p-6 shadow-2xs ${
-                  plan.isPopular ? 'border-[#2457C5] ring-1 ring-[#2457C5]/20' : 'border-[#E5EAF0]'
+                  plan.isPopular ? 'border-[#1E4FD6] ring-1 ring-[#1E4FD6]/20' : 'border-[#E2E8F0]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-mono text-[11px] font-bold uppercase text-[#667085]">
+                    <span className="font-mono text-[11px] font-bold uppercase text-[#64748B]">
                       {plan.code}
                     </span>
                     {plan.isPopular && (
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#2457C5]">
+                      <span className="text-[11px] font-bold uppercase tracking-wide text-[#1E4FD6]">
                         Recommended
                       </span>
                     )}
                   </div>
 
-                  <h2 className="mt-2 font-display text-xl font-bold text-[#10243A]">
+                  <h2 className="mt-2 font-display text-xl font-bold text-[#0F233C]">
                     {plan.name}
                   </h2>
-                  <p className="mt-1 text-xs text-[#667085]">{plan.tagline}</p>
+                  <p className="mt-1 text-xs text-[#64748B]">{plan.tagline}</p>
 
-                  <div className="mt-5 flex items-baseline gap-1.5 border-y border-[#E5EAF0] py-4">
-                    <span className="font-mono text-2xl font-extrabold text-[#10243A] tabular-nums">
+                  <div className="mt-5 flex items-baseline gap-1.5 border-y border-[#E2E8F0] py-4">
+                    <span className="font-mono text-2xl font-extrabold text-[#0F233C] tabular-nums">
                       {plan.priceMonthlyINR === 0 ? '₹0' : formatINR(plan.priceMonthlyINR)}
                     </span>
-                    <span className="text-xs text-[#667085]">/ {plan.billingLabel}</span>
+                    <span className="text-xs text-[#64748B]">/ {plan.billingLabel}</span>
                   </div>
 
-                  <div className="mt-4 space-y-1.5 text-xs text-[#667085]">
+                  <div className="mt-4 space-y-1.5 text-xs text-[#64748B]">
                     <div className="flex items-center justify-between">
                       <span>Target Segment</span>
-                      <span className="font-semibold text-[#172B43]">{plan.targetAudience}</span>
+                      <span className="font-semibold text-[#0F172A]">{plan.targetAudience}</span>
                     </div>
                     {plan.maxActiveListings > 0 && (
                       <div className="flex items-center justify-between">
                         <span>Active Listings</span>
-                        <span className="font-mono font-bold text-[#172B43] tabular-nums">
+                        <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                           Up to {plan.maxActiveListings}
                         </span>
                       </div>
@@ -431,7 +431,7 @@ export const PricingPlansPage: React.FC = () => {
                     {Boolean(plan.extraListingCredits) && (
                       <div className="flex items-center justify-between">
                         <span>Bonus Listing Credits</span>
-                        <span className="font-mono font-bold text-[#2457C5] tabular-nums">
+                        <span className="font-mono font-bold text-[#1E4FD6] tabular-nums">
                           +{plan.extraListingCredits} listings
                         </span>
                       </div>
@@ -439,24 +439,24 @@ export const PricingPlansPage: React.FC = () => {
                     {plan.featuredSlots > 0 && (
                       <div className="flex items-center justify-between">
                         <span>Featured Slots</span>
-                        <span className="font-mono font-bold text-[#172B43] tabular-nums">
+                        <span className="font-mono font-bold text-[#0F172A] tabular-nums">
                           {plan.featuredSlots}
                         </span>
                       </div>
                     )}
                   </div>
 
-                  <ul className="mt-4 space-y-2 border-t border-[#E5EAF0] pt-4 text-xs text-[#172B43]">
+                  <ul className="mt-4 space-y-2 border-t border-[#E2E8F0] pt-4 text-xs text-[#0F172A]">
                     {plan.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2">
-                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                         <span>{feat}</span>
                       </li>
                     ))}
                   </ul>
                 </div>
 
-                <div className="mt-6 space-y-2.5 border-t border-[#E5EAF0] pt-4">
+                <div className="mt-6 space-y-2.5 border-t border-[#E2E8F0] pt-4">
                   <input
                     type="text"
                     value={notesByPlan[plan.id] || ''}
@@ -464,7 +464,7 @@ export const PricingPlansPage: React.FC = () => {
                       setNotesByPlan((prev) => ({ ...prev, [plan.id]: e.target.value }))
                     }
                     placeholder="Optional GSTIN or billing reference..."
-                    className="h-9 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                    className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   />
 
                   {isCurrent && plan.priceMonthlyINR === 0 ? (
@@ -492,8 +492,8 @@ export const PricingPlansPage: React.FC = () => {
                       onClick={() => handlePlanSelect(plan)}
                       className={`h-10 w-full rounded-lg text-xs font-semibold transition-colors whitespace-nowrap disabled:opacity-60 ${
                         plan.priceMonthlyINR === 0
-                          ? 'bg-[#10243A] text-white hover:bg-[#1A3554]'
-                          : 'bg-[#2457C5] text-white hover:bg-[#1D46A8]'
+                          ? 'bg-[#0F233C] text-white hover:bg-[#162E4D]'
+                          : 'bg-[#1E4FD6] text-white hover:bg-[#1941B3]'
                       }`}
                     >
                       {requestingPlanId === plan.id
@@ -510,31 +510,31 @@ export const PricingPlansPage: React.FC = () => {
         </div>
 
         {/* Launch Corporate Industrial Ad Campaign Builder */}
-        <div className="mt-12 rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs sm:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5EAF0] pb-4">
+        <div className="mt-12 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs sm:p-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#2457C5]">
+              <div className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#1E4FD6]">
                 <Megaphone className="h-4 w-4" />
                 <span>Industrial Advertising &amp; Category Sponsorship</span>
               </div>
-              <h2 className="mt-1 font-display text-xl font-bold text-[#10243A]">
+              <h2 className="mt-1 font-display text-xl font-bold text-[#0F233C]">
                 Book Homepage Banner, Category Sponsor or Featured Profile Campaign
               </h2>
             </div>
-            <span className="font-mono text-xs font-semibold text-[#667085]">
+            <span className="font-mono text-xs font-semibold text-[#64748B]">
               Starts at {formatINR(monetizationSettings.adBannerPriceINR ?? 7999)} / 30 days
             </span>
           </div>
 
           <form onSubmit={handleCreateAdCampaign} className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-12">
             <div className="md:col-span-3">
-              <label className="mb-1 block text-xs font-semibold text-[#172B43]">
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
                 Ad Placement *
               </label>
               <select
                 value={adPlacement}
                 onChange={(e) => setAdPlacement(e.target.value as AdPlacement)}
-                className="h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs font-semibold text-[#172B43]"
+                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs font-semibold text-[#0F172A]"
               >
                 <option value="homepage_banner">Homepage Partner Banner</option>
                 <option value="category_sponsored">Sponsored Category Placement</option>
@@ -545,13 +545,13 @@ export const PricingPlansPage: React.FC = () => {
 
             {adPlacement === 'category_sponsored' && (
               <div className="md:col-span-3">
-                <label className="mb-1 block text-xs font-semibold text-[#172B43]">
+                <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
                   Target Category
                 </label>
                 <select
                   value={adCategorySlug}
                   onChange={(e) => setAdCategorySlug(e.target.value)}
-                  className="h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs font-semibold text-[#172B43]"
+                  className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs font-semibold text-[#0F172A]"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.slug}>
@@ -563,7 +563,7 @@ export const PricingPlansPage: React.FC = () => {
             )}
 
             <div className={adPlacement === 'category_sponsored' ? 'md:col-span-4' : 'md:col-span-5'}>
-              <label className="mb-1 block text-xs font-semibold text-[#172B43]">
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">
                 Campaign Headline *
               </label>
               <input
@@ -572,16 +572,16 @@ export const PricingPlansPage: React.FC = () => {
                 value={adHeadline}
                 onChange={(e) => setAdHeadline(e.target.value)}
                 placeholder="e.g., ISO Certified Copper & Brass Scrap Processors in West India"
-                className="h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs text-[#172B43]"
+                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs text-[#0F172A]"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="mb-1 block text-xs font-semibold text-[#172B43]">Duration</label>
+              <label className="mb-1 block text-xs font-semibold text-[#0F172A]">Duration</label>
               <select
                 value={adDurationDays}
                 onChange={(e) => setAdDurationDays(Number(e.target.value))}
-                className="h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs font-semibold text-[#172B43]"
+                className="h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs font-semibold text-[#0F172A]"
               >
                 <option value={15}>15 Days</option>
                 <option value={30}>30 Days</option>
@@ -593,7 +593,7 @@ export const PricingPlansPage: React.FC = () => {
               <button
                 type="submit"
                 disabled={creatingAd}
-                className="h-10 w-full rounded-lg bg-[#10243A] px-4 text-xs font-semibold text-white hover:bg-[#2457C5] disabled:opacity-60 whitespace-nowrap"
+                className="h-10 w-full rounded-lg bg-[#0F233C] px-4 text-xs font-semibold text-white hover:bg-[#1E4FD6] disabled:opacity-60 whitespace-nowrap"
               >
                 {creatingAd ? 'Creating...' : 'Create & Pay'}
               </button>
@@ -605,7 +605,7 @@ export const PricingPlansPage: React.FC = () => {
                 value={adSubheadline}
                 onChange={(e) => setAdSubheadline(e.target.value)}
                 placeholder="Optional sub-headline: monthly capacity, minimum lot tonnage, GST dispatch cities..."
-                className="h-9 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs text-[#172B43]"
+                className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs text-[#0F172A]"
               />
             </div>
           </form>
@@ -613,58 +613,58 @@ export const PricingPlansPage: React.FC = () => {
 
         {/* Payment & GST Billing Note + My Recent Invoices */}
         <div className="mt-10 grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="rounded-xl border border-[#E5EAF0] bg-white p-6 lg:col-span-7">
-            <div className="flex items-center gap-2 text-[#10243A]">
-              <CreditCard className="h-5 w-5 text-[#2457C5]" />
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 lg:col-span-7">
+            <div className="flex items-center gap-2 text-[#0F233C]">
+              <CreditCard className="h-5 w-5 text-[#1E4FD6]" />
               <h2 className="font-display text-lg font-bold">
                 Billing, Corporate GST Invoice &amp; Activation Process
               </h2>
             </div>
-            <p className="mt-2 text-xs leading-relaxed text-[#667085]">
+            <p className="mt-2 text-xs leading-relaxed text-[#64748B]">
               Paid promotional slots, memberships, and advertising packages are billed via{' '}
-              <strong className="text-[#172B43]">
+              <strong className="text-[#0F172A]">
                 {paymentConfig.razorpayConfigured ? 'Razorpay & Corporate NEFT/RTGS' : paymentConfig.provider}
               </strong>
               . Every paid activation issues an itemized GST Tax Invoice and awaits cryptographic Razorpay signature
               or Admin UTR verification.
             </p>
-            <dl className="mt-4 space-y-2 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-4 text-xs">
+            <dl className="mt-4 space-y-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-4 text-xs">
               <div>
-                <dt className="font-semibold text-[#172B43]">Settlement Instructions</dt>
-                <dd className="mt-0.5 text-[#667085]">{paymentConfig.bankDetails}</dd>
+                <dt className="font-semibold text-[#0F172A]">Settlement Instructions</dt>
+                <dd className="mt-0.5 text-[#64748B]">{paymentConfig.bankDetails}</dd>
               </div>
               {paymentConfig.upiId && (
                 <div>
-                  <dt className="font-semibold text-[#172B43]">Corporate UPI ID</dt>
-                  <dd className="mt-0.5 font-mono text-[#10243A]">{paymentConfig.upiId}</dd>
+                  <dt className="font-semibold text-[#0F172A]">Corporate UPI ID</dt>
+                  <dd className="mt-0.5 font-mono text-[#0F233C]">{paymentConfig.upiId}</dd>
                 </div>
               )}
               <div>
-                <dt className="font-semibold text-[#172B43]">GST Compliance</dt>
-                <dd className="mt-0.5 text-[#667085]">{paymentConfig.gstBillingNote}</dd>
+                <dt className="font-semibold text-[#0F172A]">GST Compliance</dt>
+                <dd className="mt-0.5 text-[#64748B]">{paymentConfig.gstBillingNote}</dd>
               </div>
             </dl>
           </div>
 
-          <div className="rounded-xl border border-[#E5EAF0] bg-white p-6 lg:col-span-5">
-            <div className="flex items-center gap-2 text-[#10243A]">
-              <ShieldCheck className="h-5 w-5 text-[#2457C5]" />
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 lg:col-span-5">
+            <div className="flex items-center gap-2 text-[#0F233C]">
+              <ShieldCheck className="h-5 w-5 text-[#1E4FD6]" />
               <h2 className="font-display text-lg font-bold">My Recent Invoices &amp; Requests</h2>
             </div>
             {!isAuthenticated ? (
-              <div className="mt-4 text-xs text-[#667085]">
+              <div className="mt-4 text-xs text-[#64748B]">
                 <p>Sign in to view your active plan or settle pending invoices.</p>
                 <Link
                   to="/login"
                   state={{ from: '/pricing' }}
-                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#2457C5] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1D46A3]"
+                  className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1941B3]"
                 >
                   <Building2 className="h-3.5 w-3.5" />
                   <span>Sign In to View Invoices</span>
                 </Link>
               </div>
             ) : myInvoices.length === 0 && myPlanRequests.length === 0 ? (
-              <p className="mt-4 text-xs text-[#667085]">
+              <p className="mt-4 text-xs text-[#64748B]">
                 No paid invoices recorded yet. Free Marketplace publishing remains active for all
                 registered businesses.
               </p>
@@ -673,11 +673,11 @@ export const PricingPlansPage: React.FC = () => {
                 {myInvoices.slice(0, 5).map((inv) => (
                   <div
                     key={inv.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3.5 py-2.5 text-xs"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 py-2.5 text-xs"
                   >
                     <div className="min-w-0">
-                      <p className="truncate font-semibold text-[#172B43]">{inv.description}</p>
-                      <p className="font-mono text-[11px] text-[#667085] tabular-nums">
+                      <p className="truncate font-semibold text-[#0F172A]">{inv.description}</p>
+                      <p className="font-mono text-[11px] text-[#64748B] tabular-nums">
                         {inv.invoiceNo} · {formatINR(inv.totalAmountINR)}
                       </p>
                     </div>
@@ -691,7 +691,7 @@ export const PricingPlansPage: React.FC = () => {
                             title: inv.description,
                           })
                         }
-                        className="shrink-0 rounded-md bg-[#2457C5] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1D48A8]"
+                        className="shrink-0 rounded-md bg-[#1E4FD6] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#1941B3]"
                       >
                         Pay / UTR
                       </button>

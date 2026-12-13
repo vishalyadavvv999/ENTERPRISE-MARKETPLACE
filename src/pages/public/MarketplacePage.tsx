@@ -865,25 +865,25 @@ export const MarketplacePage: React.FC = () => {
   }, [appliedFilters, categories]);
 
   const filterPanel = (
-    <aside className="space-y-4 rounded-md border border-[#E5EAF0] bg-white p-5">
-      <div className="flex items-center justify-between border-b border-[#E5EAF0] pb-3">
+    <aside className="space-y-4 rounded-lg border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_3px_rgba(15,35,60,0.04)]">
+      <div className="flex items-center justify-between border-b border-[#E2E8F0] pb-3">
         <div>
-          <h2 className="font-display text-sm font-bold text-[#10243A]">Filter Products</h2>
-          <p className="text-[11px] text-[#667085]">Configure criteria and click Apply</p>
+          <h2 className="font-display text-sm font-bold text-[#0F233C]">Filter Products</h2>
+          <p className="text-[11px] text-[#64748B]">Configure criteria and click Apply</p>
         </div>
         <button
           type="button"
           onClick={handleReset}
-          className="text-xs font-semibold text-[#2457C5] hover:underline"
+          className="text-xs font-semibold text-[#1E4FD6] hover:underline"
         >
           Clear All
         </button>
       </div>
 
       {/* Product Name & Manufacturer */}
-      <div className="space-y-3 border-b border-[#E5EAF0] pb-4">
+      <div className="space-y-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Product Name</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Product Name</label>
           <input
             type="text"
             value={draftFilters.productName}
@@ -892,16 +892,16 @@ export const MarketplacePage: React.FC = () => {
               if (e.key === 'Enter') handleApplyFilters();
             }}
             placeholder="e.g. CNC Lathe, MS Scrap..."
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">
+          <label className="block text-xs font-semibold text-[#0F233C]">
             Manufacturer / Make
           </label>
           <div className="relative mt-1">
-            <Factory className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#667085]" />
+            <Factory className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
             <input
               type="text"
               list="manufacturer-options"
@@ -911,7 +911,7 @@ export const MarketplacePage: React.FC = () => {
                 if (e.key === 'Enter') handleApplyFilters();
               }}
               placeholder="e.g. Mazak, Siemens, Kirloskar"
-              className="h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] pl-8 pr-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             />
             <datalist id="manufacturer-options">
               {manufacturerSuggestions.map((mfg) => (
@@ -922,11 +922,11 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Supplier Type</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Supplier Type</label>
           <select
             value={draftFilters.supplierType}
             onChange={(e) => setDraftFilters({ ...draftFilters, supplierType: e.target.value })}
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">All Supplier Types</option>
             {supplierTypeOptions.map((st) => (
@@ -939,8 +939,8 @@ export const MarketplacePage: React.FC = () => {
       </div>
 
       {/* Quick Verification & Trade Toggles */}
-      <div className="space-y-2 border-b border-[#E5EAF0] pb-4">
-        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]/40">
+      <div className="space-y-2 border-b border-[#E2E8F0] pb-4">
+        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]/40">
           <span className="inline-flex items-center gap-1.5">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
             <span>Verified Suppliers Only</span>
@@ -951,13 +951,13 @@ export const MarketplacePage: React.FC = () => {
             onChange={(e) =>
               setDraftFilters({ ...draftFilters, verifiedOnly: e.target.checked })
             }
-            className="h-4 w-4 rounded border-slate-300 text-[#2457C5]"
+            className="h-4 w-4 rounded border-slate-300 text-[#1E4FD6]"
           />
         </label>
 
-        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]/40">
+        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]/40">
           <span className="inline-flex items-center gap-1.5">
-            <Globe className="h-3.5 w-3.5 text-[#2457C5]" />
+            <Globe className="h-3.5 w-3.5 text-[#1E4FD6]" />
             <span>Export / International Trade</span>
           </span>
           <input
@@ -966,11 +966,11 @@ export const MarketplacePage: React.FC = () => {
             onChange={(e) =>
               setDraftFilters({ ...draftFilters, exporterOnly: e.target.checked })
             }
-            className="h-4 w-4 rounded border-slate-300 text-[#2457C5]"
+            className="h-4 w-4 rounded border-slate-300 text-[#1E4FD6]"
           />
         </label>
 
-        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]/40">
+        <label className="flex cursor-pointer items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]/40">
           <span className="inline-flex items-center gap-1.5">
             <Heart className="h-3.5 w-3.5 text-rose-600" />
             <span>Saved Wishlist ({user ? watchlist.length : 0})</span>
@@ -985,15 +985,15 @@ export const MarketplacePage: React.FC = () => {
               }
               setDraftFilters({ ...draftFilters, savedOnly: e.target.checked });
             }}
-            className="h-4 w-4 rounded border-slate-300 text-[#2457C5]"
+            className="h-4 w-4 rounded border-slate-300 text-[#1E4FD6]"
           />
         </label>
       </div>
 
       {/* Category, Subcategory & Recency */}
-      <div className="space-y-3 border-b border-[#E5EAF0] pb-4">
+      <div className="space-y-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Industry Group</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Industry Group</label>
           <select
             value={draftFilters.group}
             onChange={(e) =>
@@ -1004,7 +1004,7 @@ export const MarketplacePage: React.FC = () => {
                 subcategory: 'all',
               })
             }
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">All 12 Industry Verticals</option>
             {PRIMARY_CATEGORY_GROUPS.map((grp) => (
@@ -1016,7 +1016,7 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Product Category</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Product Category</label>
           <select
             value={draftFilters.category}
             onChange={(e) =>
@@ -1027,7 +1027,7 @@ export const MarketplacePage: React.FC = () => {
                 group: 'all',
               })
             }
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">All {categories.length} Categories</option>
             {categories.map((cat) => (
@@ -1040,11 +1040,11 @@ export const MarketplacePage: React.FC = () => {
 
         {subcategoryOptions.length > 0 && (
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Subcategory</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Subcategory</label>
             <select
               value={draftFilters.subcategory}
               onChange={(e) => setDraftFilters({ ...draftFilters, subcategory: e.target.value })}
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All Subcategories</option>
               {subcategoryOptions.map((sub) => (
@@ -1057,9 +1057,9 @@ export const MarketplacePage: React.FC = () => {
         )}
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Recently Added</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Recently Added</label>
           <div className="relative mt-1">
-            <Clock className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#667085]" />
+            <Clock className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
             <select
               value={draftFilters.recentDays}
               onChange={(e) =>
@@ -1068,7 +1068,7 @@ export const MarketplacePage: React.FC = () => {
                   recentDays: e.target.value as FilterState['recentDays'],
                 })
               }
-              className="h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] pl-8 pr-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">Any Time</option>
               <option value="1">Last 24 Hours</option>
@@ -1080,13 +1080,13 @@ export const MarketplacePage: React.FC = () => {
       </div>
 
       {/* Location Filters: Country, State, City */}
-      <div className="space-y-3 border-b border-[#E5EAF0] pb-4">
+      <div className="space-y-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Country</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Country</label>
           <select
             value={draftFilters.country}
             onChange={(e) => setDraftFilters({ ...draftFilters, country: e.target.value })}
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">All Countries</option>
             {countryOptions.map((c) => (
@@ -1098,11 +1098,11 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">State / Region</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">State / Region</label>
           <select
             value={draftFilters.state}
             onChange={(e) => setDraftFilters({ ...draftFilters, state: e.target.value })}
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">All States &amp; Regions</option>
             {stateOptions.map((st) => (
@@ -1114,13 +1114,13 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">City / Industrial Hub</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">City / Industrial Hub</label>
           <div className="relative mt-1">
-            <MapPin className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#667085]" />
+            <MapPin className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
             <select
               value={draftFilters.city}
               onChange={(e) => setDraftFilters({ ...draftFilters, city: e.target.value })}
-              className="h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] pl-8 pr-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All Cities</option>
               {cityOptions.map((c) => (
@@ -1134,9 +1134,9 @@ export const MarketplacePage: React.FC = () => {
       </div>
 
       {/* Condition, New/Used, Trade Terms & Pricing/Quantity */}
-      <div className="space-y-3 border-b border-[#E5EAF0] pb-4">
+      <div className="space-y-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">New &amp; Used Group</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">New &amp; Used Group</label>
           <div className="mt-1 grid grid-cols-2 gap-1.5">
             {(
               [
@@ -1153,7 +1153,7 @@ export const MarketplacePage: React.FC = () => {
                 className={`h-8 rounded-md border px-2 text-[11px] font-semibold transition-colors ${
                   draftFilters.conditionGroup === opt.id
                     ? 'border-[#0F233C] bg-[#0F233C] text-white'
-                    : 'border-[#E5EAF0] bg-[#F5F7FA] text-[#172B43] hover:border-[#2457C5]'
+                    : 'border-[#E2E8F0] bg-[#F4F6F9] text-[#0F172A] hover:border-[#1E4FD6]'
                 }`}
               >
                 {opt.label}
@@ -1163,7 +1163,7 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#10243A]">Exact Condition</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Exact Condition</label>
           <select
             value={draftFilters.condition}
             onChange={(e) =>
@@ -1172,7 +1172,7 @@ export const MarketplacePage: React.FC = () => {
                 condition: e.target.value as FilterState['condition'],
               })
             }
-            className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
             <option value="all">Any Condition</option>
             <option value="New / Unused">New / Unused</option>
@@ -1184,61 +1184,61 @@ export const MarketplacePage: React.FC = () => {
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Min Price</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Min Price</label>
             <input
               type="number"
               min={0}
               value={draftFilters.minPrice}
               onChange={(e) => setDraftFilters({ ...draftFilters, minPrice: e.target.value })}
               placeholder="0"
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Max Price</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Max Price</label>
             <input
               type="number"
               min={0}
               value={draftFilters.maxPrice}
               onChange={(e) => setDraftFilters({ ...draftFilters, maxPrice: e.target.value })}
               placeholder="Any"
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Min Qty Avail.</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Min Qty Avail.</label>
             <input
               type="number"
               min={0}
               value={draftFilters.minQuantity}
               onChange={(e) => setDraftFilters({ ...draftFilters, minQuantity: e.target.value })}
               placeholder="e.g. 5"
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Max MOQ</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Max MOQ</label>
             <input
               type="number"
               min={1}
               value={draftFilters.maxMoq}
               onChange={(e) => setDraftFilters({ ...draftFilters, maxMoq: e.target.value })}
               placeholder="Any MOQ"
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Currency</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Currency</label>
             <select
               value={draftFilters.currency}
               onChange={(e) => setDraftFilters({ ...draftFilters, currency: e.target.value })}
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All</option>
               <option value="INR">INR (₹)</option>
@@ -1249,11 +1249,11 @@ export const MarketplacePage: React.FC = () => {
             </select>
           </div>
           <div>
-            <label className="block text-xs font-semibold text-[#10243A]">Trade Terms</label>
+            <label className="block text-xs font-semibold text-[#0F233C]">Trade Terms</label>
             <select
               value={draftFilters.tradeTerms}
               onChange={(e) => setDraftFilters({ ...draftFilters, tradeTerms: e.target.value })}
-              className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All Terms</option>
               <option value="Local">Local / Ex-Works</option>
@@ -1283,64 +1283,72 @@ export const MarketplacePage: React.FC = () => {
         <button
           type="button"
           onClick={handleReset}
-          className="flex h-9 w-full items-center justify-center rounded-md border border-[#E5EAF0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] transition-colors hover:border-[#2457C5] hover:text-[#1E4FD6]"
+          className="flex h-9 w-full items-center justify-center rounded-md border border-[#E2E8F0] bg-[#F8FAFC] text-xs font-semibold text-[#334155] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
         >
           Clear All Filters
         </button>
       </div>
 
       {/* Clear separation notice linking Official E-Auctions externally */}
-      <div className="rounded-lg border border-[#17304F] bg-[#0F233C] p-4 text-white">
-        <div className="flex items-center gap-1.5 text-xs font-bold text-[#93C5FD]">
-          <ExternalLink className="h-3.5 w-3.5" />
+      <div className="rounded-xl border border-[#1B3554] border-t-2 border-t-[#B68A2D] bg-[#091729] p-4 text-white">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-[#E5D1A4]">
+          <ExternalLink className="h-3.5 w-3.5 text-[#C9972C]" />
           <span>Official E-Auctions Portal</span>
         </div>
         <p className="mt-1 text-[11px] leading-relaxed text-[#CBD5E1]">
           Looking for EMD-backed Forward, Reverse, or Bank SARFAESI auction catalogues?
         </p>
-        <a
-          href={siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in'}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-white hover:text-[#93C5FD]"
-        >
-          <span>Visit globaleauctions.in</span>
-          <ExternalLink className="h-3 w-3" />
-        </a>
+        <div className="mt-2.5 flex flex-wrap items-center gap-3">
+          <Link
+            to="/auctions"
+            className="text-xs font-semibold text-white hover:text-[#E5D1A4]"
+          >
+            Auction Hub →
+          </Link>
+          <a
+            href={siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#E5D1A4] hover:underline"
+          >
+            <span>globaleauctions.in</span>
+            <ExternalLink className="h-3 w-3" />
+          </a>
+        </div>
       </div>
     </aside>
   );
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA]">
+    <div className="min-h-screen bg-[#F6F8FB]">
       {/* Crisp Enterprise Catalogue Header */}
-      <div className="border-b border-[#E5EAF0] bg-white py-7">
+      <div className="border-b border-[#E2E8F0] bg-white py-7">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-2 text-xs text-[#667085]">
-            <Link to="/" className="hover:text-[#2457C5]">
+          <div className="flex items-center gap-2 text-xs text-[#64748B]">
+            <Link to="/" className="hover:text-[#1E4FD6]">
               Home
             </Link>
             <span>/</span>
-            <span className="font-semibold text-[#10243A]">Product Catalogue</span>
+            <span className="font-semibold text-[#091729]">Product Catalogue</span>
             {appliedFilters.category !== 'all' && (
               <>
                 <span>/</span>
-                <span className="font-semibold text-[#2457C5]">{activeCategoryName}</span>
+                <span className="font-semibold text-[#1E4FD6]">{activeCategoryName}</span>
               </>
             )}
           </div>
 
           <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#2457C5]">
-                GLOBAL E-MARKETPLACE · Domestic &amp; International B2B Trade (Free Launch)
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                GLOBAL E-MARKETPLACE · Domestic &amp; International B2B Trade
               </p>
-              <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#10243A] sm:text-3xl">
+              <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#091729] sm:text-3xl">
                 Industrial Products &amp; Materials Catalogue
               </h1>
-              <p className="mt-1.5 text-sm text-[#667085]">
+              <p className="mt-1.5 text-sm text-[#64748B]">
                 Showing{' '}
-                <span className="font-mono font-semibold text-[#10243A] tabular-nums">
+                <span className="font-mono font-semibold text-[#091729] tabular-nums">
                   {filteredListings.length}
                 </span>{' '}
                 active products in {activeCategoryName}
@@ -1355,14 +1363,14 @@ export const MarketplacePage: React.FC = () => {
             <div className="flex flex-wrap items-center gap-2">
               <Link
                 to="/categories"
-                className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#E5EAF0] bg-white px-3.5 text-xs font-semibold text-[#172B43] transition-colors hover:border-[#2457C5] hover:text-[#2457C5] whitespace-nowrap"
+                className="inline-flex h-10 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
               >
-                <FolderOpen className="h-3.5 w-3.5 text-[#2457C5]" />
+                <FolderOpen className="h-3.5 w-3.5 text-[#1E4FD6]" />
                 <span>All {categories.length} Categories</span>
               </Link>
               <Link
                 to="/post-ad"
-                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#2457C5] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1D48A8] whitespace-nowrap"
+                className="inline-flex h-10 items-center gap-2 rounded-md bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
               >
                 <PlusCircle className="h-4 w-4" />
                 <span>Post Free Product</span>
@@ -1374,10 +1382,10 @@ export const MarketplacePage: React.FC = () => {
 
       <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8">
         {/* Search Autocomplete + Collapsible Filters Toggle + Sort + Wishlist + View Switcher Bar */}
-        <div className="mb-4 flex flex-col gap-3 rounded-md border border-[#E5EAF0] bg-white p-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="mb-4 flex flex-col gap-3 rounded-md border border-[#E2E8F0] bg-white p-3 lg:flex-row lg:items-center lg:justify-between">
           <div ref={searchWrapRef} className="relative flex-1">
             <div className="flex items-center gap-2.5 px-2">
-              <Search className="h-4 w-4 shrink-0 text-[#667085]" />
+              <Search className="h-4 w-4 shrink-0 text-[#64748B]" />
               <input
                 type="text"
                 value={searchQuery}
@@ -1398,7 +1406,7 @@ export const MarketplacePage: React.FC = () => {
                 }}
                 placeholder="Search machinery, scrap, manufacturer, city, seller company, or code..."
                 aria-label="Search marketplace catalogue"
-                className="h-9 w-full text-sm text-[#172B43] placeholder:text-[#667085] focus:outline-none"
+                className="h-9 w-full text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
               />
               {trimmedQuery && (
                 <>
@@ -1407,8 +1415,8 @@ export const MarketplacePage: React.FC = () => {
                     onClick={() => toggleSavedSearch(trimmedQuery)}
                     className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold whitespace-nowrap ${
                       isSavedCurrent
-                        ? 'border-[#2457C5] bg-[#2457C5] text-white'
-                        : 'border-[#E5EAF0] text-[#172B43] hover:border-[#2457C5]'
+                        ? 'border-[#1E4FD6] bg-[#1E4FD6] text-white'
+                        : 'border-[#E2E8F0] text-[#0F172A] hover:border-[#1E4FD6]'
                     }`}
                   >
                     <Bookmark className="h-3 w-3" />
@@ -1420,7 +1428,7 @@ export const MarketplacePage: React.FC = () => {
                       setSearchQuery('');
                       syncUrlWithFilters(appliedFilters, '', sortBy);
                     }}
-                    className="text-[#667085] hover:text-[#172B43]"
+                    className="text-[#64748B] hover:text-[#0F172A]"
                     aria-label="Clear search"
                   >
                     <X className="h-4 w-4" />
@@ -1435,11 +1443,11 @@ export const MarketplacePage: React.FC = () => {
               (autocompleteSuggestions.cats.length > 0 ||
                 autocompleteSuggestions.cities.length > 0 ||
                 autocompleteSuggestions.items.length > 0) && (
-                <div className="absolute left-0 right-0 top-11 z-40 overflow-hidden rounded-md border border-[#E5EAF0] bg-white shadow-xl">
-                  <div className="max-h-96 divide-y divide-[#E5EAF0] overflow-y-auto">
+                <div className="absolute left-0 right-0 top-11 z-40 overflow-hidden rounded-md border border-[#E2E8F0] bg-white shadow-xl">
+                  <div className="max-h-96 divide-y divide-[#E2E8F0] overflow-y-auto">
                     {autocompleteSuggestions.cats.length > 0 && (
                       <div className="p-2">
-                        <p className="px-2 py-1 text-[11px] font-semibold text-[#667085]">
+                        <p className="px-2 py-1 text-[11px] font-semibold text-[#64748B]">
                           Matching Categories
                         </p>
                         <div className="flex flex-wrap gap-1.5 px-2 py-1">
@@ -1452,9 +1460,9 @@ export const MarketplacePage: React.FC = () => {
                                 setSuggestionsOpen(false);
                                 applyImmediatePatch({ category: cat.slug, subcategory: 'all' });
                               }}
-                              className="inline-flex items-center gap-1.5 rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1 text-xs font-semibold text-[#10243A] hover:border-[#2457C5] hover:text-[#2457C5]"
+                              className="inline-flex items-center gap-1.5 rounded border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 py-1 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                             >
-                              <FolderOpen className="h-3 w-3 text-[#2457C5]" />
+                              <FolderOpen className="h-3 w-3 text-[#1E4FD6]" />
                               <span>{cat.name}</span>
                             </button>
                           ))}
@@ -1464,7 +1472,7 @@ export const MarketplacePage: React.FC = () => {
 
                     {autocompleteSuggestions.cities.length > 0 && (
                       <div className="p-2">
-                        <p className="px-2 py-1 text-[11px] font-semibold text-[#667085]">
+                        <p className="px-2 py-1 text-[11px] font-semibold text-[#64748B]">
                           Matching Locations
                         </p>
                         <div className="flex flex-wrap gap-1.5 px-2 py-1">
@@ -1477,9 +1485,9 @@ export const MarketplacePage: React.FC = () => {
                                 setSuggestionsOpen(false);
                                 applyImmediatePatch({ city: c });
                               }}
-                              className="inline-flex items-center gap-1 rounded border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 py-1 text-xs font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+                              className="inline-flex items-center gap-1 rounded border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 py-1 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                             >
-                              <MapPin className="h-3 w-3 text-[#2457C5]" />
+                              <MapPin className="h-3 w-3 text-[#1E4FD6]" />
                               <span>{c}</span>
                             </button>
                           ))}
@@ -1489,7 +1497,7 @@ export const MarketplacePage: React.FC = () => {
 
                     {autocompleteSuggestions.items.length > 0 && (
                       <div className="p-2">
-                        <p className="px-2 py-1 text-[11px] font-semibold text-[#667085]">
+                        <p className="px-2 py-1 text-[11px] font-semibold text-[#64748B]">
                           Direct Product Matches
                         </p>
                         {autocompleteSuggestions.items.map((item) => (
@@ -1501,18 +1509,18 @@ export const MarketplacePage: React.FC = () => {
                               setSuggestionsOpen(false);
                               navigate(`/listing/${item.id}`);
                             }}
-                            className="flex w-full items-center justify-between gap-3 rounded px-2.5 py-2 text-left hover:bg-[#F5F7FA]"
+                            className="flex w-full items-center justify-between gap-3 rounded px-2.5 py-2 text-left hover:bg-[#F4F6F9]"
                           >
                             <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-[#10243A]">
+                              <p className="truncate text-xs font-bold text-[#0F233C]">
                                 {item.title}
                               </p>
-                              <p className="truncate text-[11px] text-[#667085]">
-                                <Package className="mr-1 inline h-3 w-3 text-[#2457C5]" />
+                              <p className="truncate text-[11px] text-[#64748B]">
+                                <Package className="mr-1 inline h-3 w-3 text-[#1E4FD6]" />
                                 {item.categoryName} · {item.city}
                               </p>
                             </div>
-                            <span className="shrink-0 font-mono text-xs font-bold text-[#10243A] tabular-nums">
+                            <span className="shrink-0 font-mono text-xs font-bold text-[#0F233C] tabular-nums">
                               {item.price > 0
                                 ? formatMoney(item.price, item.currency || 'INR')
                                 : 'Request Price'}
@@ -1526,17 +1534,17 @@ export const MarketplacePage: React.FC = () => {
               )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 border-t border-[#E5EAF0] pt-2.5 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
+          <div className="flex flex-wrap items-center gap-2 border-t border-[#E2E8F0] pt-2.5 lg:border-l lg:border-t-0 lg:pl-3 lg:pt-0">
             <button
               type="button"
               onClick={() => setDesktopFiltersOpen((p) => !p)}
               aria-expanded={desktopFiltersOpen}
-              className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E5EAF0] bg-white px-3 text-xs font-semibold text-[#172B43] transition-colors hover:border-[#2457C5] whitespace-nowrap"
+              className="hidden lg:inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1E4FD6] whitespace-nowrap"
             >
               {desktopFiltersOpen ? (
-                <ChevronLeft className="h-3.5 w-3.5 text-[#2457C5]" />
+                <ChevronLeft className="h-3.5 w-3.5 text-[#1E4FD6]" />
               ) : (
-                <SlidersHorizontal className="h-3.5 w-3.5 text-[#2457C5]" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E4FD6]" />
               )}
               <span>{desktopFiltersOpen ? 'Hide Filters' : 'Show Filters'}</span>
             </button>
@@ -1544,9 +1552,9 @@ export const MarketplacePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileFiltersOpen((p) => !p)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E5EAF0] bg-white px-3 text-xs font-semibold text-[#172B43] lg:hidden"
+              className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F172A] lg:hidden"
             >
-              <SlidersHorizontal className="h-3.5 w-3.5 text-[#2457C5]" />
+              <SlidersHorizontal className="h-3.5 w-3.5 text-[#1E4FD6]" />
               <span>Filters</span>
             </button>
 
@@ -1563,7 +1571,7 @@ export const MarketplacePage: React.FC = () => {
               className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 appliedFilters.savedOnly
                   ? 'border-rose-200 bg-rose-50 text-rose-700'
-                  : 'border-[#E5EAF0] bg-white text-[#172B43] hover:border-[#2457C5]'
+                  : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6]'
               }`}
             >
               <Heart
@@ -1578,8 +1586,8 @@ export const MarketplacePage: React.FC = () => {
               to="/compare"
               className={`inline-flex h-9 items-center gap-1.5 rounded-md border px-3 text-xs font-semibold transition-colors whitespace-nowrap ${
                 compareIds.length > 0
-                  ? 'border-[#2457C5] bg-[#2457C5]/10 text-[#2457C5]'
-                  : 'border-[#E5EAF0] bg-white text-[#172B43] hover:bg-[#F5F7FA]'
+                  ? 'border-[#1E4FD6] bg-[#1E4FD6]/10 text-[#1E4FD6]'
+                  : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:bg-[#F4F6F9]'
               }`}
             >
               <Scale className="h-3.5 w-3.5" />
@@ -1587,7 +1595,7 @@ export const MarketplacePage: React.FC = () => {
             </Link>
 
             <div className="flex items-center gap-1.5">
-              <label htmlFor="mkt-sort" className="text-xs font-medium text-[#667085]">
+              <label htmlFor="mkt-sort" className="text-xs font-medium text-[#64748B]">
                 Sort:
               </label>
               <select
@@ -1599,7 +1607,7 @@ export const MarketplacePage: React.FC = () => {
                   setCurrentPage(1);
                   syncUrlWithFilters(appliedFilters, searchQuery, nextSort);
                 }}
-                className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs font-semibold text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
               >
                 <option value="latest">Latest Products</option>
                 <option value="relevance">Relevance</option>
@@ -1609,7 +1617,7 @@ export const MarketplacePage: React.FC = () => {
               </select>
             </div>
 
-            <div className="hidden items-center rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-0.5 sm:inline-flex">
+            <div className="hidden items-center rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-0.5 sm:inline-flex">
               <button
                 type="button"
                 onClick={() => setViewMode('grid')}
@@ -1617,8 +1625,8 @@ export const MarketplacePage: React.FC = () => {
                 aria-pressed={viewMode === 'grid'}
                 className={`inline-flex h-7 w-7 items-center justify-center rounded transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-white text-[#10243A] shadow-2xs'
-                    : 'text-[#667085] hover:text-[#10243A]'
+                    ? 'bg-white text-[#0F233C] shadow-2xs'
+                    : 'text-[#64748B] hover:text-[#0F233C]'
                 }`}
               >
                 <LayoutGrid className="h-3.5 w-3.5" />
@@ -1630,8 +1638,8 @@ export const MarketplacePage: React.FC = () => {
                 aria-pressed={viewMode === 'list'}
                 className={`inline-flex h-7 w-7 items-center justify-center rounded transition-colors ${
                   viewMode === 'list'
-                    ? 'bg-white text-[#10243A] shadow-2xs'
-                    : 'text-[#667085] hover:text-[#10243A]'
+                    ? 'bg-white text-[#0F233C] shadow-2xs'
+                    : 'text-[#64748B] hover:text-[#0F233C]'
                 }`}
               >
                 <List className="h-3.5 w-3.5" />
@@ -1643,7 +1651,7 @@ export const MarketplacePage: React.FC = () => {
         {/* Saved / Recent Search Quick Chips */}
         {(savedSearches.length > 0 || recentSearches.length > 0) && (
           <div className="mb-4 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[11px] font-semibold text-[#667085]">Quick Searches:</span>
+            <span className="text-[11px] font-semibold text-[#64748B]">Quick Searches:</span>
             {savedSearches.slice(0, 4).map((term) => (
               <button
                 key={`saved-${term}`}
@@ -1653,7 +1661,7 @@ export const MarketplacePage: React.FC = () => {
                   setCurrentPage(1);
                   syncUrlWithFilters(appliedFilters, term, sortBy);
                 }}
-                className="inline-flex items-center gap-1 rounded-md border border-[#2457C5]/30 bg-white px-2.5 py-1 font-semibold text-[#2457C5] hover:bg-[#2457C5]/5"
+                className="inline-flex items-center gap-1 rounded-md border border-[#1E4FD6]/30 bg-white px-2.5 py-1 font-semibold text-[#1E4FD6] hover:bg-[#1E4FD6]/5"
               >
                 <Bookmark className="h-3 w-3" />
                 <span>{term}</span>
@@ -1671,7 +1679,7 @@ export const MarketplacePage: React.FC = () => {
                     setCurrentPage(1);
                     syncUrlWithFilters(appliedFilters, term, sortBy);
                   }}
-                  className="rounded-md border border-[#E5EAF0] bg-white px-2.5 py-1 text-[#667085] hover:border-[#2457C5] hover:text-[#172B43]"
+                  className="rounded-md border border-[#E2E8F0] bg-white px-2.5 py-1 text-[#64748B] hover:border-[#1E4FD6] hover:text-[#0F172A]"
                 >
                   {term}
                 </button>
@@ -1682,13 +1690,13 @@ export const MarketplacePage: React.FC = () => {
         {/* Active Filter Tags Strip */}
         {activeFilterTags.length > 0 && (
           <div className="mb-5 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold text-[#667085]">Active Filters:</span>
+            <span className="text-xs font-semibold text-[#64748B]">Active Filters:</span>
             {activeFilterTags.map((tag) => (
               <button
                 key={tag.key}
                 type="button"
                 onClick={() => tag.onClear()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#2457C5]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#10243A] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
+                className="inline-flex items-center gap-1.5 rounded-md border border-[#1E4FD6]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#0F233C] hover:border-rose-300 hover:bg-rose-50 hover:text-rose-700"
               >
                 <span>{tag.label}</span>
                 <X className="h-3 w-3" />
@@ -1697,7 +1705,7 @@ export const MarketplacePage: React.FC = () => {
             <button
               type="button"
               onClick={handleReset}
-              className="text-xs font-semibold text-[#2457C5] hover:underline"
+              className="text-xs font-semibold text-[#1E4FD6] hover:underline"
             >
               Clear All
             </button>
@@ -1723,7 +1731,7 @@ export const MarketplacePage: React.FC = () => {
 
           <div className={desktopFiltersOpen ? 'lg:col-span-9' : 'lg:col-span-12'}>
             {/* Asset Type + New/Used Quick Tabs */}
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-white p-2">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-white p-2">
               <div className="flex flex-wrap items-center gap-1.5">
                 {(
                   [
@@ -1740,8 +1748,8 @@ export const MarketplacePage: React.FC = () => {
                     onClick={() => applyImmediatePatch({ type: tab.id })}
                     className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                       appliedFilters.type === tab.id
-                        ? 'bg-[#10243A] text-white'
-                        : 'text-[#667085] hover:bg-[#F5F7FA] hover:text-[#172B43]'
+                        ? 'bg-[#0F233C] text-white'
+                        : 'text-[#64748B] hover:bg-[#F4F6F9] hover:text-[#0F172A]'
                     }`}
                   >
                     {tab.label}
@@ -1749,7 +1757,7 @@ export const MarketplacePage: React.FC = () => {
                 ))}
               </div>
 
-              <div className="flex items-center gap-1 border-t border-[#E5EAF0] pt-2 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
+              <div className="flex items-center gap-1 border-t border-[#E2E8F0] pt-2 sm:border-l sm:border-t-0 sm:pl-2 sm:pt-0">
                 {(
                   [
                     { id: 'all', label: 'All Conditions' },
@@ -1764,7 +1772,7 @@ export const MarketplacePage: React.FC = () => {
                     className={`rounded-md px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
                       appliedFilters.conditionGroup === cg.id
                         ? 'bg-[#1E4FD6] text-white'
-                        : 'text-[#667085] hover:bg-[#F5F7FA] hover:text-[#172B43]'
+                        : 'text-[#64748B] hover:bg-[#F4F6F9] hover:text-[#0F172A]'
                     }`}
                   >
                     {cg.label}
@@ -1775,14 +1783,14 @@ export const MarketplacePage: React.FC = () => {
 
             {appliedFilters.category !== 'all' && subcategoryOptions.length > 0 && (
               <div className="mb-5 flex flex-wrap items-center gap-2">
-                <span className="text-xs font-semibold text-[#667085]">Subcategories:</span>
+                <span className="text-xs font-semibold text-[#64748B]">Subcategories:</span>
                 <button
                   type="button"
                   onClick={() => applyImmediatePatch({ subcategory: 'all' })}
                   className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                     appliedFilters.subcategory === 'all'
-                      ? 'border-[#10243A] bg-[#10243A] text-white'
-                      : 'border-[#E5EAF0] bg-white text-[#172B43] hover:border-[#2457C5]'
+                      ? 'border-[#0F233C] bg-[#0F233C] text-white'
+                      : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6]'
                   }`}
                 >
                   All in {activeCategoryName}
@@ -1794,8 +1802,8 @@ export const MarketplacePage: React.FC = () => {
                     onClick={() => applyImmediatePatch({ subcategory: sub })}
                     className={`rounded-md border px-2.5 py-1 text-xs font-medium transition-colors ${
                       appliedFilters.subcategory === sub
-                        ? 'border-[#2457C5] bg-[#2457C5] text-white'
-                        : 'border-[#E5EAF0] bg-white text-[#172B43] hover:border-[#2457C5]'
+                        ? 'border-[#1E4FD6] bg-[#1E4FD6] text-white'
+                        : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6]'
                     }`}
                   >
                     {sub}
@@ -1823,24 +1831,45 @@ export const MarketplacePage: React.FC = () => {
                     </p>
                   )}
                 </div>
-                <span className="shrink-0 rounded-md bg-[#2457C5] px-3.5 py-2 text-xs font-semibold text-white">
+                <span className="shrink-0 rounded-md bg-[#1E4FD6] px-3.5 py-2 text-xs font-semibold text-white">
                   Explore Supplier →
                 </span>
               </Link>
             )}
 
-            {pagedListings.length === 0 ? (
-              <div className="rounded-md border border-[#E5EAF0] bg-white p-12 text-center">
-                <h3 className="font-display text-lg font-bold text-[#10243A]">
+            {isFetchingServer && pagedListings.length === 0 ? (
+              <div
+                aria-label="Loading industrial listings"
+                className={
+                  desktopFiltersOpen
+                    ? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'
+                    : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+                }
+              >
+                {[1, 2, 3, 4, 5, 6].map((idx) => (
+                  <div
+                    key={idx}
+                    className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-4"
+                  >
+                    <div className="skeleton-shimmer aspect-[4/3] w-full rounded-lg" />
+                    <div className="skeleton-shimmer mt-4 h-4 w-3/4 rounded" />
+                    <div className="skeleton-shimmer mt-2 h-3 w-1/2 rounded" />
+                    <div className="skeleton-shimmer mt-5 h-8 w-full rounded-lg" />
+                  </div>
+                ))}
+              </div>
+            ) : pagedListings.length === 0 ? (
+              <div className="rounded-xl border border-[#E2E8F0] bg-white p-12 text-center">
+                <h3 className="font-display text-lg font-bold text-[#091729]">
                   No matching industrial listings found
                 </h3>
-                <p className="mt-2 text-sm text-[#667085]">
+                <p className="mt-2 text-sm text-[#64748B]">
                   Try widening your location, category, manufacturer, MOQ, or price filters.
                 </p>
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="mt-5 inline-flex items-center rounded-md bg-[#10243A] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#2457C5]"
+                  className="mt-5 inline-flex items-center rounded-lg bg-[#091729] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1E4FD6]"
                 >
                   Clear All Filters
                 </button>
@@ -1848,13 +1877,15 @@ export const MarketplacePage: React.FC = () => {
             ) : (
               <>
                 <div
-                  className={
+                  className={`transition-opacity duration-150 ${
+                    isFetchingServer ? 'opacity-85' : 'opacity-100'
+                  } ${
                     viewMode === 'list'
                       ? 'space-y-4'
                       : desktopFiltersOpen
                       ? 'grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3'
                       : 'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-                  }
+                  }`}
                 >
                   {pagedListings.map((listing) => (
                     <ListingCard key={listing.id} listing={listing} layout={viewMode} />

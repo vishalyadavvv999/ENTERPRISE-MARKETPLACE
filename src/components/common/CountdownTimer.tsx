@@ -45,20 +45,20 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           className={`flex items-center justify-between rounded-lg border px-3.5 py-2.5 ${
             isDark
               ? 'border-white/15 bg-white/10 text-white'
-              : 'border-[#E5EAF0] bg-white'
+              : 'border-[#E2E8F0] bg-white'
           }`}
         >
           <span
             className={`inline-flex items-center gap-1.5 text-xs font-medium ${
-              isDark ? 'text-[#9FB0C4]' : 'text-[#667085]'
+              isDark ? 'text-[#9FB0C4]' : 'text-[#64748B]'
             }`}
           >
-            <Clock className={`h-4 w-4 ${isDark ? 'text-[#9FB0C4]' : 'text-[#667085]'}`} />
+            <Clock className={`h-4 w-4 ${isDark ? 'text-[#9FB0C4]' : 'text-[#64748B]'}`} />
             <span>{label || 'Auction Status'}</span>
           </span>
           <span
             className={`font-mono text-xs font-semibold ${
-              isDark ? 'text-white' : 'text-[#172B43]'
+              isDark ? 'text-white' : 'text-[#0F172A]'
             }`}
           >
             Bidding Closed
@@ -81,7 +81,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           <div className="mb-2.5 flex items-center justify-between text-xs">
             <span
               className={`inline-flex items-center gap-1.5 font-semibold ${
-                isDark ? 'text-slate-200' : 'text-[#667085]'
+                isDark ? 'text-slate-200' : 'text-[#64748B]'
               }`}
             >
               <Clock
@@ -91,10 +91,10 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
                     : status === 'live'
                     ? isDark
                       ? 'text-[#F29D38]'
-                      : 'text-[#2457C5]'
+                      : 'text-[#1E4FD6]'
                     : isDark
                     ? 'text-[#9FB0C4]'
-                    : 'text-[#667085]'
+                    : 'text-[#64748B]'
                 }`}
               />
               <span>{label}</span>
@@ -121,7 +121,7 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
               className={`flex flex-col items-center rounded-lg border py-2 ${
                 isDark
                   ? 'border-white/15 bg-[#17324F]'
-                  : 'border-[#E5EAF0] bg-white'
+                  : 'border-[#E2E8F0] bg-white'
               }`}
             >
               <span
@@ -130,14 +130,14 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
                     ? 'text-[#F29D38]'
                     : isDark
                     ? 'text-white'
-                    : 'text-[#10243A]'
+                    : 'text-[#0F233C]'
                 }`}
               >
                 {u.value}
               </span>
               <span
                 className={`mt-1 text-[10px] font-medium ${
-                  isDark ? 'text-[#9FB0C4]' : 'text-[#667085]'
+                  isDark ? 'text-[#9FB0C4]' : 'text-[#64748B]'
                 }`}
               >
                 {u.key}
@@ -152,8 +152,8 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
   // Compact inline variant for marketplace cards & dashboard tables
   if (isClosed) {
     return (
-      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#667085] tabular-nums">
-        <Clock className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
+      <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium text-[#64748B] tabular-nums">
+        <Clock className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
         <span>Closed</span>
       </span>
     );
@@ -165,8 +165,8 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
         isUrgent
           ? 'text-amber-700'
           : status === 'live'
-          ? 'text-[#10243A]'
-          : 'text-[#667085]'
+          ? 'text-[#0F233C]'
+          : 'text-[#64748B]'
       }`}
     >
       <Clock
@@ -174,8 +174,8 @@ export const CountdownTimer: React.FC<CountdownTimerProps> = ({
           isUrgent
             ? 'text-[#F29D38]'
             : status === 'live'
-            ? 'text-[#2457C5]'
-            : 'text-[#667085]'
+            ? 'text-[#1E4FD6]'
+            : 'text-[#64748B]'
         }`}
       />
       <span>

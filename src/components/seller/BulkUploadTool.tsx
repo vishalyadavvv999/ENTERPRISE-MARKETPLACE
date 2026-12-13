@@ -275,17 +275,17 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
   return (
     <div className="space-y-6">
       {/* Top Action Bar */}
-      <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
         <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold text-[#2457C5]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[#1E4FD6]">
               <FileSpreadsheet className="h-4 w-4" />
               <span>EXCEL / CSV BULK PRODUCT UPLOADER (UP TO 100 ITEMS)</span>
             </div>
-            <h2 className="mt-1 font-display text-lg font-bold text-[#10243A]">
+            <h2 className="mt-1 font-display text-lg font-bold text-[#0F233C]">
               Import Multiple Industrial Products at Once
             </h2>
-            <p className="mt-1 text-xs text-[#667085]">
+            <p className="mt-1 text-xs text-[#64748B]">
               Download the template, fill up to 100 rows in Excel or CSV, preview &amp; edit inline,
               and publish all valid items with ₹0 listing fees.
             </p>
@@ -295,13 +295,13 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
             <button
               type="button"
               onClick={handleDownloadTemplate}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
             >
               <Download className="h-3.5 w-3.5" />
               <span>Download Excel Template</span>
             </button>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#10243A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1A3554]">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F233C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162E4D]">
               <UploadCloud className="h-3.5 w-3.5 text-[#F29D38]" />
               <span>Upload .XLSX / .CSV</span>
               <input
@@ -315,15 +315,15 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
         </div>
 
         {/* Optional Batch Photos */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-[#E5EAF0] bg-[#F5F7FA] p-4">
-          <div className="flex items-center gap-2 text-xs text-[#667085]">
-            <ImagePlus className="h-4 w-4 text-[#2457C5]" />
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-dashed border-[#E2E8F0] bg-[#F4F6F9] p-4">
+          <div className="flex items-center gap-2 text-xs text-[#64748B]">
+            <ImagePlus className="h-4 w-4 text-[#1E4FD6]" />
             <span>
               Optional Batch Photos ({sharedImages.length}/6 uploaded) — applied to imported rows
               without row-level images.
             </span>
           </div>
-          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]">
+          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]">
             <span>{uploadingPhotos ? 'Uploading...' : 'Add Batch Photos'}</span>
             <input
               type="file"
@@ -369,16 +369,16 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
 
       {/* Editable Preview Grid */}
       {rows.length > 0 && (
-        <div className="overflow-hidden rounded-xl border border-[#E5EAF0] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5EAF0] bg-[#F5F7FA] px-5 py-3.5">
-            <span className="text-xs font-bold text-[#10243A]">
+        <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] bg-[#F4F6F9] px-5 py-3.5">
+            <span className="text-xs font-bold text-[#0F233C]">
               Preview Table ({rows.length} rows · {validCount} ready to publish)
             </span>
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleSaveDraft}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-3 py-1.5 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]"
               >
                 <Save className="h-3.5 w-3.5" />
                 <span>Save Draft</span>
@@ -387,7 +387,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                 type="button"
                 disabled={submitting || validCount === 0}
                 onClick={handlePublishValid}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457C5] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1D46A3] disabled:opacity-60"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1941B3] disabled:opacity-60"
               >
                 <span>
                   {submitting ? 'Publishing...' : `Publish ${validCount} Valid Rows`}
@@ -399,7 +399,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="border-b border-[#E5EAF0] bg-white text-[#667085]">
+                <tr className="border-b border-[#E2E8F0] bg-white text-[#64748B]">
                   <th className="px-3 py-2.5 font-semibold">Use</th>
                   <th className="px-3 py-2.5 font-semibold">Title *</th>
                   <th className="px-3 py-2.5 font-semibold">Category</th>
@@ -413,7 +413,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                   <th className="px-3 py-2.5 font-semibold"></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E5EAF0]">
+              <tbody className="divide-y divide-[#E2E8F0]">
                 {rows.map((row) => {
                   const rowErrs = getRowValidationErrors(row);
                   return (
@@ -429,7 +429,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-4 w-4 rounded border-[#E5EAF0] text-[#2457C5]"
+                          className="h-4 w-4 rounded border-[#E2E8F0] text-[#1E4FD6]"
                         />
                       </td>
                       <td className="min-w-[200px] px-3 py-2.5">
@@ -443,7 +443,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs text-[#172B43]"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs text-[#0F172A]"
                         />
                       </td>
                       <td className="min-w-[150px] px-3 py-2.5">
@@ -458,7 +458,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs text-[#172B43]"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs text-[#0F172A]"
                         >
                           {categories.map((c) => (
                             <option key={c.id} value={c.slug}>
@@ -479,7 +479,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs text-[#172B43]"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs text-[#0F172A]"
                         >
                           {CONDITIONS.map((cond) => (
                             <option key={cond} value={cond}>
@@ -501,7 +501,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 font-mono text-xs text-[#172B43]"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 font-mono text-xs text-[#0F172A]"
                         />
                       </td>
                       <td className="w-28 px-3 py-2.5">
@@ -518,7 +518,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                                 )
                               )
                             }
-                            className="h-8 w-14 rounded border border-[#E5EAF0] bg-white px-1.5 font-mono text-xs"
+                            className="h-8 w-14 rounded border border-[#E2E8F0] bg-white px-1.5 font-mono text-xs"
                           />
                           <input
                             type="text"
@@ -530,7 +530,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                                 )
                               )
                             }
-                            className="h-8 w-14 rounded border border-[#E5EAF0] bg-white px-1.5 text-xs"
+                            className="h-8 w-14 rounded border border-[#E2E8F0] bg-white px-1.5 text-xs"
                           />
                         </div>
                       </td>
@@ -545,7 +545,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs"
                         />
                       </td>
                       <td className="w-28 px-3 py-2.5">
@@ -559,7 +559,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs"
                         />
                       </td>
                       <td className="min-w-[200px] px-3 py-2.5">
@@ -573,7 +573,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                               )
                             )
                           }
-                          className="h-8 w-full rounded border border-[#E5EAF0] bg-white px-2 text-xs"
+                          className="h-8 w-full rounded border border-[#E2E8F0] bg-white px-2 text-xs"
                         />
                       </td>
                       <td className="whitespace-nowrap px-3 py-2.5">
@@ -589,7 +589,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
                           onClick={() =>
                             setRows((prev) => prev.filter((r) => r.tempId !== row.tempId))
                           }
-                          className="text-[#667085] hover:text-red-600"
+                          className="text-[#64748B] hover:text-red-600"
                           aria-label="Remove row"
                         >
                           <Trash2 className="h-4 w-4" />

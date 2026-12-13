@@ -96,8 +96,8 @@ export const authService = {
 
   async getCurrentSession(): Promise<User | null> {
     try {
-      const { data } = await apiClient.get<{ user: User }>('/auth/me');
-      return data.user;
+      const { data } = await apiClient.get<{ authenticated: boolean; user: User | null }>('/auth/session');
+      return data.user ?? null;
     } catch {
       return null;
     }

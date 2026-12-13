@@ -132,18 +132,18 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
   };
 
   return (
-    <div className="rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs">
-      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E5EAF0] pb-4">
+    <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs">
+      <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#10243A]">
+          <h2 className="font-display text-lg font-bold text-[#0F233C]">
             Admin Contact Configuration
           </h2>
-          <p className="mt-1 text-xs text-[#667085]">
+          <p className="mt-1 text-xs text-[#64748B]">
             Configure official company phone, WhatsApp, email, and address details displayed across
             the Homepage, Contact Us page, Footer, Product Details, and Official Auction pages.
           </p>
           {initialConfig.updatedAt && (
-            <p className="mt-1 text-[11px] text-[#667085]">
+            <p className="mt-1 text-[11px] text-[#64748B]">
               Last saved: {formatDateTime(initialConfig.updatedAt)}
             </p>
           )}
@@ -152,9 +152,9 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
         <div className="flex flex-wrap gap-2">
           <a
             href={buildTelHref(form.phone)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] px-3 py-1.5 text-xs font-semibold text-[#172B43] hover:bg-[#F5F7FA]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
           >
-            <Phone className="h-3.5 w-3.5 text-[#2457C5]" />
+            <Phone className="h-3.5 w-3.5 text-[#1E4FD6]" />
             <span>Test Call Link</span>
           </a>
           <a
@@ -168,9 +168,9 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
           </a>
           <a
             href={`mailto:${form.email.trim()}`}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] px-3 py-1.5 text-xs font-semibold text-[#172B43] hover:bg-[#F5F7FA]"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
           >
-            <Mail className="h-3.5 w-3.5 text-[#2457C5]" />
+            <Mail className="h-3.5 w-3.5 text-[#1E4FD6]" />
             <span>Test Email Link</span>
           </a>
         </div>
@@ -213,7 +213,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             className={`mt-1 h-10 w-full rounded-md border px-3 text-sm focus:outline-none ${
               errors.contactPersonName
                 ? 'border-red-400 focus:border-red-500'
-                : 'border-slate-300 focus:border-[#2563EB]'
+                : 'border-slate-300 focus:border-[#1E4FD6]'
             }`}
           />
           {errors.contactPersonName && (
@@ -238,7 +238,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             className={`mt-1 h-10 w-full rounded-md border px-3 font-mono text-sm focus:outline-none ${
               errors.phone
                 ? 'border-red-400 focus:border-red-500'
-                : 'border-slate-300 focus:border-[#2563EB]'
+                : 'border-slate-300 focus:border-[#1E4FD6]'
             }`}
           />
           {errors.phone && <p className="mt-1 text-xs text-red-600">{errors.phone}</p>}
@@ -264,7 +264,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             className={`mt-1 h-10 w-full rounded-md border px-3 font-mono text-sm focus:outline-none ${
               errors.whatsappNumber
                 ? 'border-red-400 focus:border-red-500'
-                : 'border-slate-300 focus:border-[#2563EB]'
+                : 'border-slate-300 focus:border-[#1E4FD6]'
             }`}
           />
           {errors.whatsappNumber && (
@@ -289,7 +289,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             className={`mt-1 h-10 w-full rounded-md border px-3 text-sm focus:outline-none ${
               errors.email
                 ? 'border-red-400 focus:border-red-500'
-                : 'border-slate-300 focus:border-[#2563EB]'
+                : 'border-slate-300 focus:border-[#1E4FD6]'
             }`}
           />
           {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email}</p>}
@@ -314,7 +314,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             className={`mt-1 h-10 w-full rounded-md border px-3 text-sm focus:outline-none ${
               errors.address
                 ? 'border-red-400 focus:border-red-500'
-                : 'border-slate-300 focus:border-[#2563EB]'
+                : 'border-slate-300 focus:border-[#1E4FD6]'
             }`}
           />
           {errors.address && <p className="mt-1 text-xs text-red-600">{errors.address}</p>}
@@ -333,7 +333,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
               setForm({ ...form, operatingHours: e.target.value });
               if (errors.operatingHours) setErrors({ ...errors, operatingHours: '' });
             }}
-            className="mt-1 h-10 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#2563EB] focus:outline-none"
+            className="mt-1 h-10 w-full rounded-md border border-slate-300 px-3 text-sm focus:border-[#1E4FD6] focus:outline-none"
           />
           {errors.operatingHours && (
             <p className="mt-1 text-xs text-red-600">{errors.operatingHours}</p>
@@ -341,15 +341,15 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
         </div>
 
         {/* Contact Channel Preferences & Company Approval */}
-        <div className="sm:col-span-2 rounded-xl border border-[#E5EAF0] bg-[#F5F7FA] p-4">
-          <p className="text-xs font-bold text-[#10243A]">
+        <div className="sm:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F4F6F9] p-4">
+          <p className="text-xs font-bold text-[#0F233C]">
             Contact Preferences &amp; Company Authorization
           </p>
-          <p className="mt-0.5 text-[11px] text-[#667085]">
+          <p className="mt-0.5 text-[11px] text-[#64748B]">
             Choose which contact channels are displayed publicly and confirm company authorization.
           </p>
           <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3 py-2 text-xs font-medium text-[#172B43]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F172A]">
               <input
                 type="checkbox"
                 checked={form.enablePhone}
@@ -357,7 +357,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
               />
               <span>Enable Phone (Call Now)</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3 py-2 text-xs font-medium text-[#172B43]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F172A]">
               <input
                 type="checkbox"
                 checked={form.enableWhatsapp}
@@ -365,7 +365,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
               />
               <span>Enable WhatsApp</span>
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E5EAF0] bg-white px-3 py-2 text-xs font-medium text-[#172B43]">
+            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F172A]">
               <input
                 type="checkbox"
                 checked={form.enableEmail}
@@ -388,7 +388,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#2457C5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3] disabled:opacity-60"
+            className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1E4FD6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#183FA8] disabled:opacity-60"
           >
             <Save className="h-4 w-4" />
             <span>{saving ? 'Saving Settings...' : 'Save Contact Configuration'}</span>
@@ -397,7 +397,7 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
             type="button"
             disabled={saving}
             onClick={handleReset}
-            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-4 text-xs font-semibold text-[#172B43] transition-colors hover:bg-[#F5F7FA]"
+            className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F172A] transition-colors hover:bg-[#F4F6F9]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             <span>Reset</span>

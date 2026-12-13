@@ -153,9 +153,9 @@ export const SellThroughGlobalPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] pb-16">
+    <div className="min-h-screen bg-[#F4F6F9] pb-16">
       {/* Dark Navy Hero Banner */}
-      <section className="bg-[#10243A] py-12 text-white">
+      <section className="bg-[#0F233C] py-12 text-white">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-8">
@@ -214,57 +214,57 @@ export const SellThroughGlobalPage: React.FC = () => {
                     <p className="font-mono text-xs font-bold uppercase text-emerald-700">
                       Mandate Request Logged · {submittedLead.leadCode}
                     </p>
-                    <h2 className="mt-1 font-display text-2xl font-bold text-[#10243A]">
+                    <h2 className="mt-1 font-display text-2xl font-bold text-[#0F233C]">
                       Thank You — Your Auction Request Is Under Review
                     </h2>
-                    <p className="mt-2 text-sm text-[#667085]">
+                    <p className="mt-2 text-sm text-[#64748B]">
                       Our corporate auction coordination desk will review your material catalogue and
                       contact {submittedLead.contactPerson} at {submittedLead.phone} / {submittedLead.email}.
                     </p>
                   </div>
                 </div>
 
-                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E5EAF0] bg-[#F5F7FA] p-5 text-xs sm:grid-cols-2">
+                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F4F6F9] p-5 text-xs sm:grid-cols-2">
                   <div>
-                    <dt className="text-[#667085]">Reference Code</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-[#10243A]">
+                    <dt className="text-[#64748B]">Reference Code</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-[#0F233C]">
                       {submittedLead.leadCode}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Company Name</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">
+                    <dt className="text-[#64748B]">Company Name</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">
                       {submittedLead.companyName}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Material Category</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">
+                    <dt className="text-[#64748B]">Material Category</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">
                       {submittedLead.materialCategory}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Estimated Quantity</dt>
-                    <dd className="mt-0.5 font-mono font-semibold text-[#172B43] tabular-nums">
+                    <dt className="text-[#64748B]">Estimated Quantity</dt>
+                    <dd className="mt-0.5 font-mono font-semibold text-[#0F172A] tabular-nums">
                       {submittedLead.estimatedQuantity} {submittedLead.unit}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Site Location</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">
+                    <dt className="text-[#64748B]">Site Location</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">
                       {submittedLead.location}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Auction Format &amp; Service Schedule</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">
+                    <dt className="text-[#64748B]">Auction Format &amp; Service Schedule</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">
                       {submittedLead.auctionTypeRequested || 'Forward Auction (FA)'} ·{' '}
                       {submittedLead.serviceFeePercent ?? selectedFeePercent}% mandate fee
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Current Status</dt>
-                    <dd className="mt-0.5 font-semibold text-[#2457C5]">{submittedLead.status}</dd>
+                    <dt className="text-[#64748B]">Current Status</dt>
+                    <dd className="mt-0.5 font-semibold text-[#1E4FD6]">{submittedLead.status}</dd>
                   </div>
                 </dl>
 
@@ -272,7 +272,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleCopySummary}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-4 py-2.5 text-xs font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                   >
                     <ClipboardCopy className="h-3.5 w-3.5" />
                     <span>{copiedCode ? 'Copied Summary' : 'Copy Reference Summary'}</span>
@@ -280,7 +280,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-4 py-2.5 text-xs font-semibold text-[#172B43] hover:border-[#2457C5] hover:text-[#2457C5]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2.5 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                   >
                     <Printer className="h-3.5 w-3.5" />
                     <span>Print Receipt</span>
@@ -288,7 +288,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                   {isAuthenticated && (
                     <Link
                       to={getDashboardPath(user?.role)}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#2457C5] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1D46A3]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1941B3]"
                     >
                       <span>Track in Dashboard</span>
                     </Link>
@@ -303,7 +303,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                       setRemarks('');
                       setAttachments([]);
                     }}
-                    className="text-xs font-semibold text-[#667085] hover:text-[#172B43]"
+                    className="text-xs font-semibold text-[#64748B] hover:text-[#0F172A]"
                   >
                     Submit Another Request
                   </button>
@@ -312,13 +312,13 @@ export const SellThroughGlobalPage: React.FC = () => {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="space-y-6 rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs sm:p-8"
+                className="space-y-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs sm:p-8"
               >
-                <div className="border-b border-[#E5EAF0] pb-4">
-                  <h2 className="font-display text-xl font-bold text-[#10243A]">
+                <div className="border-b border-[#E2E8F0] pb-4">
+                  <h2 className="font-display text-xl font-bold text-[#0F233C]">
                     Submit Inventory for E-Auction Liquidation
                   </h2>
-                  <p className="mt-1 text-xs text-[#667085]">
+                  <p className="mt-1 text-xs text-[#64748B]">
                     Share company details, tentative quantities, and asset photos/inventories (PDF, DOCX, or images).
                   </p>
                 </div>
@@ -331,7 +331,7 @@ export const SellThroughGlobalPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Company / Organization Name *
                     </label>
                     <input
@@ -340,11 +340,11 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
                       placeholder="e.g., Bharat Forge Industries Ltd."
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Authorized Contact Person *
                     </label>
                     <input
@@ -353,11 +353,11 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={contactPerson}
                       onChange={(e) => setContactPerson(e.target.value)}
                       placeholder="Full Name & Designation"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Phone / Mobile Number *
                     </label>
                     <input
@@ -366,11 +366,11 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="+91 98XXXXXXXX"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 font-mono text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Official Email Address *
                     </label>
                     <input
@@ -379,11 +379,11 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="procurement@company.com"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       GSTIN (Optional)
                     </label>
                     <input
@@ -391,17 +391,17 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={gstNumber}
                       onChange={(e) => setGstNumber(e.target.value.toUpperCase())}
                       placeholder="27AAAAA0000A1Z5"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 font-mono text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Material / Asset Category *
                     </label>
                     <select
                       value={materialCategory}
                       onChange={(e) => setMaterialCategory(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     >
                       {categories.map((cat) => (
                         <option key={cat.id} value={cat.name}>
@@ -412,7 +412,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Estimated Quantity *
                     </label>
                     <div className="mt-1.5 flex gap-2">
@@ -422,12 +422,12 @@ export const SellThroughGlobalPage: React.FC = () => {
                         value={estimatedQuantity}
                         onChange={(e) => setEstimatedQuantity(e.target.value)}
                         placeholder="e.g., 120"
-                        className="h-10 flex-1 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 font-mono text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="h-10 flex-1 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                       <select
                         value={unit}
                         onChange={(e) => setUnit(e.target.value)}
-                        className="h-10 w-28 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="h-10 w-28 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-2 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       >
                         <option value="MT">MT</option>
                         <option value="Kg">Kg</option>
@@ -438,7 +438,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Estimated / Reserve Value (Optional)
                     </label>
                     <input
@@ -446,11 +446,11 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={expectedValue}
                       onChange={(e) => setExpectedValue(e.target.value)}
                       placeholder="e.g., ₹45 Lakhs – ₹60 Lakhs"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Preferred Official E-Auction Format *
                     </label>
                     <div className="mt-1.5 grid grid-cols-1 gap-2 sm:grid-cols-4">
@@ -468,21 +468,21 @@ export const SellThroughGlobalPage: React.FC = () => {
                           onClick={() => setAuctionTypeRequested(fmt)}
                           className={`rounded-lg border px-3 py-2 text-left text-xs font-semibold transition-colors ${
                             auctionTypeRequested === fmt
-                              ? 'border-[#2457C5] bg-[#2457C5]/10 text-[#2457C5]'
-                              : 'border-[#E5EAF0] bg-[#F5F7FA] text-[#172B43] hover:bg-white'
+                              ? 'border-[#1E4FD6] bg-[#1E4FD6]/10 text-[#1E4FD6]'
+                              : 'border-[#E2E8F0] bg-[#F4F6F9] text-[#0F172A] hover:bg-white'
                           }`}
                         >
                           {fmt}
                         </button>
                       ))}
                     </div>
-                    <p className="mt-2 rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2 font-mono text-[11px] text-[#172B43]">
+                    <p className="mt-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2 font-mono text-[11px] text-[#0F172A]">
                       Published Mandate Rate: <strong>{selectedFeePercent}%</strong> of realization value + ₹
                       {setupFeeINR.toLocaleString('en-IN')} lot cataloguing setup fee (GST extra, billed only on mandate sign-off).
                     </p>
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Plant / Warehouse / Yard Location *
                     </label>
                     <input
@@ -491,13 +491,13 @@ export const SellThroughGlobalPage: React.FC = () => {
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
                       placeholder="City, Industrial Area, State"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#172B43]">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
                     Material &amp; Asset Description *
                   </label>
                   <textarea
@@ -506,22 +506,22 @@ export const SellThroughGlobalPage: React.FC = () => {
                     value={materialDescription}
                     onChange={(e) => setMaterialDescription(e.target.value)}
                     placeholder="Describe scrap grades, machine makes/years, working condition, preferred auction timeline, and lifting constraints..."
-                    className="mt-1.5 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 {/* Attachments */}
-                <div className="rounded-xl border border-dashed border-[#E5EAF0] bg-[#F5F7FA] p-5">
+                <div className="rounded-xl border border-dashed border-[#E2E8F0] bg-[#F4F6F9] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <p className="text-xs font-bold text-[#10243A]">
+                      <p className="text-xs font-bold text-[#0F233C]">
                         Attach Material List, Packing Sheet, or Asset Photos (Optional · Max 5 files)
                       </p>
-                      <p className="mt-0.5 text-xs text-[#667085]">
+                      <p className="mt-0.5 text-xs text-[#64748B]">
                         Supported: PDF, DOCX, JPEG, PNG, WebP (up to 10 MB each).
                       </p>
                     </div>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#10243A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1A3554]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F233C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162E4D]">
                       <UploadCloud className="h-4 w-4 text-[#F29D38]" />
                       <span>{uploading ? 'Uploading...' : 'Attach Files'}</span>
                       <input
@@ -540,10 +540,10 @@ export const SellThroughGlobalPage: React.FC = () => {
                       {attachments.map((file, idx) => (
                         <li
                           key={file.url}
-                          className="flex items-center justify-between rounded-lg border border-[#E5EAF0] bg-white px-3 py-2 text-xs"
+                          className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                         >
-                          <span className="flex items-center gap-2 truncate text-[#172B43]">
-                            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                          <span className="flex items-center gap-2 truncate text-[#0F172A]">
+                            <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                             <span className="truncate font-medium">{file.name}</span>
                           </span>
                           <button
@@ -551,7 +551,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                             onClick={() =>
                               setAttachments((prev) => prev.filter((_, i) => i !== idx))
                             }
-                            className="ml-3 text-[#667085] hover:text-red-600"
+                            className="ml-3 text-[#64748B] hover:text-red-600"
                             aria-label="Remove attachment"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -563,7 +563,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#172B43]">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
                     Additional Remarks / Inspection Preferences (Optional)
                   </label>
                   <input
@@ -571,7 +571,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                     value={remarks}
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder="e.g., Prefer Forward Auction format; site inspection available Mon–Fri"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -586,14 +586,14 @@ export const SellThroughGlobalPage: React.FC = () => {
                   className="hidden"
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E5EAF0] pt-5">
-                  <p className="text-xs text-[#667085]">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E8F0] pt-5">
+                  <p className="text-xs text-[#64748B]">
                     Reviewed directly by the GLOBAL E-AUCTION PRIVATE LIMITED commercial desk.
                   </p>
                   <button
                     type="submit"
                     disabled={submitting || uploading}
-                    className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2457C5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3] disabled:opacity-60"
+                    className="inline-flex h-11 items-center justify-center rounded-lg bg-[#1E4FD6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3] disabled:opacity-60"
                   >
                     {submitting ? 'Submitting Request...' : 'Submit Auction Mandate Request'}
                   </button>
@@ -604,25 +604,25 @@ export const SellThroughGlobalPage: React.FC = () => {
 
           {/* Right Sidebar */}
           <div className="space-y-6 lg:col-span-4">
-            <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
-              <h3 className="font-display text-base font-bold text-[#10243A]">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+              <h3 className="font-display text-base font-bold text-[#0F233C]">
                 How Managed E-Auctions Work
               </h3>
-              <ol className="mt-4 space-y-3 text-xs leading-relaxed text-[#667085]">
+              <ol className="mt-4 space-y-3 text-xs leading-relaxed text-[#64748B]">
                 <li>
-                  <strong className="text-[#172B43]">1. Inventory Intake:</strong> Share asset specs,
+                  <strong className="text-[#0F172A]">1. Inventory Intake:</strong> Share asset specs,
                   approximate quantities, and yard locations using this mandate form.
                 </li>
                 <li>
-                  <strong className="text-[#172B43]">2. Inspection &amp; Cataloguing:</strong> Our
+                  <strong className="text-[#0F172A]">2. Inspection &amp; Cataloguing:</strong> Our
                   team coordinates physical inspection, HSN/GST checks, and lot scheduling.
                 </li>
                 <li>
-                  <strong className="text-[#172B43]">3. Targeted Bidder Activation:</strong>{' '}
+                  <strong className="text-[#0F172A]">3. Targeted Bidder Activation:</strong>{' '}
                   Pre-screened buyers register with Pre-Bid EMD ahead of live FA/RA/Rank bidding.
                 </li>
                 <li>
-                  <strong className="text-[#172B43]">4. H1 Award &amp; Lifting:</strong> Sale
+                  <strong className="text-[#0F172A]">4. H1 Award &amp; Lifting:</strong> Sale
                   intimation issued immediately upon seller approval for controlled dispatch.
                 </li>
               </ol>

@@ -141,7 +141,7 @@ export const Navbar: React.FC = () => {
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
 
   const stripLinkClass = (active: boolean) =>
-    `relative flex h-11 items-center text-[12.5px] font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 ${
+    `relative flex h-10 items-center text-[12.5px] font-semibold transition-colors duration-150 whitespace-nowrap shrink-0 ${
       active ? 'text-white' : 'text-[#CBD5E1] hover:text-white'
     }`;
 
@@ -150,28 +150,28 @@ export const Navbar: React.FC = () => {
       <motion.span
         layoutId={prefersReducedMotion ? undefined : 'nav-strip-indicator'}
         transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#60A5FA]"
+        className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#C9972C]"
       />
     ) : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#1E3A5F]/40 bg-white shadow-[0_4px_14px_-4px_rgba(9,23,41,0.16)]">
-      {/* Row 1: Primary Corporate Identity, Location, Search & Account Utility */}
-      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:h-[66px] sm:gap-4 sm:px-6 lg:px-8">
+    <header className="sticky top-0 z-40 border-b border-[#0F233C]/20 bg-white shadow-[0_2px_12px_-4px_rgba(9,23,41,0.12)]">
+      {/* Row 1: Primary Corporate Identity, Location, Wide Search & Utility Actions */}
+      <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-2.5 px-4 sm:h-16 sm:gap-3.5 sm:px-6 lg:px-8">
         <Link to="/" aria-label="GLOBAL E-MARKETPLACE Home" className="shrink-0">
           <BrandLogo variant="light" />
         </Link>
 
         {/* Global Location Selector */}
-        <div className="hidden lg:flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 text-xs text-[#0F233C] transition-colors hover:border-[#2563EB]/40">
+        <div className="hidden lg:flex h-10 shrink-0 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-2.5 text-xs text-[#0F233C] transition-colors hover:border-[#1E4FD6]/50">
           <MapPin className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
           <select
             value={locationValue}
             onChange={(e) => handleHeaderLocationChange(e.target.value)}
             aria-label="Filter marketplace by location"
-            className="max-w-[142px] bg-transparent pr-1 text-xs font-semibold text-[#0F233C] focus:outline-none"
+            className="max-w-[136px] bg-transparent pr-1 text-xs font-semibold text-[#0F233C] focus:outline-none"
           >
-            <option value="all">All Hubs &amp; Countries</option>
+            <option value="all">All Locations</option>
             <optgroup label="Indian Industrial Hubs">
               {INDUSTRIAL_HUB_CITIES.map((item) => (
                 <option key={item.city} value={`city:${item.city}`}>
@@ -189,8 +189,8 @@ export const Navbar: React.FC = () => {
           </select>
         </div>
 
-        {/* Prominent Desktop / Tablet Search Bar */}
-        <div className="hidden min-w-0 flex-1 max-w-lg md:block xl:max-w-xl">
+        {/* Prominent Wide Desktop / Tablet Search Bar */}
+        <div className="hidden min-w-0 flex-1 max-w-xl md:block lg:max-w-2xl">
           <Search variant="header" />
         </div>
 
@@ -198,16 +198,16 @@ export const Navbar: React.FC = () => {
         <div className="flex items-center gap-2 shrink-0">
           <Link
             to="/post-ad"
-            className="hidden xl:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1E4FD6]/25 bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1E4FD6] transition-colors duration-150 hover:border-[#1E4FD6] hover:bg-[#1E4FD6] hover:text-white whitespace-nowrap shrink-0"
+            className="hidden md:inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-3.5 text-xs font-semibold text-white ring-1 ring-[#C9972C]/35 shadow-[0_2px_8px_-2px_rgba(30,79,214,0.4)] transition-colors duration-150 hover:bg-[#1941B3] whitespace-nowrap shrink-0"
           >
-            <PlusCircle className="h-3.5 w-3.5" />
+            <PlusCircle className="h-3.5 w-3.5 text-[#F6E6BE]" />
             <span>Post Free Product</span>
           </Link>
 
           <Link
             to="/saved"
             aria-label={`Saved products (${savedCount})`}
-            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#334155] transition-colors duration-150 hover:border-[#2563EB]/50 hover:text-[#1E4FD6] whitespace-nowrap shrink-0"
+            className="hidden sm:inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#334155] transition-colors duration-150 hover:border-[#1E4FD6]/50 hover:text-[#1E4FD6] whitespace-nowrap shrink-0"
           >
             <Heart
               className={`h-3.5 w-3.5 ${
@@ -330,18 +330,18 @@ export const Navbar: React.FC = () => {
           </div>
 
           {!isAuthenticated ? (
-            <div className="hidden sm:flex items-center gap-2">
+            <div className="hidden sm:flex items-center gap-1.5">
               <Link
                 to="/login"
-                className="inline-flex h-9 items-center justify-center rounded-lg px-3 text-xs font-semibold text-[#0F233C] transition-colors duration-150 hover:bg-[#F4F6F9] hover:text-[#1E4FD6] whitespace-nowrap"
+                className="inline-flex h-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F233C] transition-colors duration-150 hover:border-[#1E4FD6]/50 hover:text-[#1E4FD6] whitespace-nowrap"
               >
                 Login
               </Link>
               <Link
                 to="/register"
-                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1941B3] whitespace-nowrap"
+                className="inline-flex h-9 items-center justify-center rounded-lg bg-[#0F233C] px-3.5 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E4FD6] whitespace-nowrap"
               >
-                Register Free
+                Register
               </Link>
             </div>
           ) : (
@@ -444,24 +444,24 @@ export const Navbar: React.FC = () => {
         <Search variant="mobile" />
       </div>
 
-      {/* Row 2: Deep Navy Category & Navigation Strip */}
-      <div className="hidden border-t border-[#183354] bg-[#0F233C] text-white lg:block">
-        <div className="mx-auto flex h-11 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      {/* Row 2: Deep Navy Category & Navigation Strip with subtle gold accent rule */}
+      <div className="relative hidden border-t border-[#B68A2D]/40 bg-[#091729] text-white lg:block">
+        <div className="mx-auto flex h-10 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-4 xl:gap-5">
             {/* Mega-menu All Categories Trigger */}
-            <div ref={megaRef} className="relative shrink-0">
+            <div ref={megaRef} className="shrink-0">
               <button
                 type="button"
                 onClick={() => setMegaOpen((prev) => !prev)}
                 aria-expanded={megaOpen}
                 aria-label="Browse all industrial categories"
-                className={`inline-flex h-8 items-center gap-2 rounded-md border px-3 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                className={`inline-flex h-7 items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
                   megaOpen
-                    ? 'border-[#3B82F6] bg-[#1E4FD6] text-white'
-                    : 'border-[#25456D] bg-[#152E4D] text-white hover:border-[#3B82F6]/70 hover:bg-[#19385E]'
+                    ? 'border-[#C9972C] bg-[#1E4FD6] text-white'
+                    : 'border-[#25456D] bg-[#0F233C] text-white hover:border-[#C9972C]/70 hover:bg-[#152E4D]'
                 }`}
               >
-                <Layers className="h-3.5 w-3.5 text-[#93C5FD]" />
+                <Layers className="h-3.5 w-3.5 text-[#E5D1A4]" />
                 <span>All Categories</span>
                 <ChevronDown
                   className={`h-3.5 w-3.5 transition-transform duration-200 ${
@@ -477,16 +477,16 @@ export const Navbar: React.FC = () => {
                     animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
                     exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                     transition={{ duration: 0.18, ease: ENTERPRISE_EASE }}
-                    className="fixed left-0 right-0 top-[111px] z-50 border-b border-[#E2E8F0] bg-white text-[#0F172A] shadow-2xl"
+                    className="absolute left-0 right-0 top-full z-50 border-b border-[#E2E8F0] bg-white text-[#0F172A] shadow-2xl"
                   >
                     <div className="mx-auto max-w-[1440px] px-6 py-6">
                       <div className="mb-4 flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                         <div>
-                          <p className="text-xs font-semibold text-[#1E4FD6]">
-                            Industrial Marketplace Directory
+                          <p className="text-xs font-semibold text-[#946C14]">
+                            GLOBAL E-MARKETPLACE · An Initiative of Global E-Auction Pvt. Ltd.
                           </p>
-                          <p className="text-sm font-semibold text-[#0F233C]">
-                            Browse Scrap, Machinery, Electrical, Construction &amp; International Export Lots
+                          <p className="text-sm font-semibold text-[#091729]">
+                            Browse Scrap, Machinery, Electrical, Construction, Tools, Raw Materials &amp; International Export Lots
                           </p>
                         </div>
                         <div className="flex items-center gap-2.5">
@@ -603,28 +603,40 @@ export const Navbar: React.FC = () => {
             </nav>
           </div>
 
-          {/* Right Strip: Corporate Pages & External Official Auction Link */}
+          {/* Right Strip: Official E-Auctions Hub, Corporate Pages & External Portal */}
           <div className="flex items-center gap-4 shrink-0 border-l border-white/15 pl-4">
+            <NavLink
+              to="/auctions"
+              className={({ isActive }) => stripLinkClass(isActive)}
+            >
+              {({ isActive }) => (
+                <>
+                  <span>Global E-Auctions</span>
+                  {renderStripIndicator(isActive)}
+                </>
+              )}
+            </NavLink>
+
             <a
               href={externalAuctionUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex h-7 items-center gap-1.5 rounded-md border border-[#2563EB]/40 bg-[#1E4FD6]/15 px-2.5 text-xs font-semibold text-[#93C5FD] transition-colors duration-150 hover:border-[#60A5FA] hover:bg-[#1E4FD6] hover:text-white whitespace-nowrap"
+              className="hidden xl:inline-flex h-7 items-center gap-1.5 rounded-md border border-[#B68A2D]/55 bg-[#B68A2D]/15 px-2.5 text-xs font-semibold text-[#F6E6BE] transition-colors duration-150 hover:border-[#C9972C] hover:bg-[#B68A2D] hover:text-[#091729] whitespace-nowrap"
             >
-              <span>Official Auctions</span>
+              <span>globaleauctions.in</span>
               <ExternalLink className="h-3 w-3" />
             </a>
 
             <Link
               to="/about"
-              className="hidden xl:inline-flex h-11 items-center text-xs font-medium text-[#CBD5E1] transition-colors hover:text-white whitespace-nowrap"
+              className="hidden xl:inline-flex h-10 items-center text-xs font-medium text-[#CBD5E1] transition-colors hover:text-white whitespace-nowrap"
             >
               About
             </Link>
 
             <Link
               to="/contact"
-              className="inline-flex h-11 items-center text-xs font-medium text-[#CBD5E1] transition-colors hover:text-white whitespace-nowrap"
+              className="inline-flex h-10 items-center text-xs font-medium text-[#CBD5E1] transition-colors hover:text-white whitespace-nowrap"
             >
               Contact
             </Link>
@@ -727,15 +739,22 @@ export const Navbar: React.FC = () => {
               >
                 Post Free Product
               </Link>
+              <Link
+                to="/auctions"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-semibold text-[#0F233C] hover:bg-[#F4F6F9]"
+              >
+                <span>Global E-Auctions Hub</span>
+              </Link>
               <a
                 href={externalAuctionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-semibold text-[#0F233C] hover:bg-[#F4F6F9]"
+                className="flex items-center justify-between rounded-md px-3 py-2.5 text-sm font-medium text-[#7A5912] hover:bg-[#FBF6EA]"
               >
-                <span>Official E-Auctions Portal</span>
-                <ExternalLink className="h-3.5 w-3.5 text-[#1E4FD6]" />
+                <span>Official Portal (globaleauctions.in)</span>
+                <ExternalLink className="h-3.5 w-3.5 text-[#B68A2D]" />
               </a>
               <Link
                 to="/about"

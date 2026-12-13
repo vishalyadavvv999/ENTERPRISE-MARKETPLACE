@@ -42,7 +42,7 @@ export const DualPortalPage: React.FC = () => {
 
   const workspaceSwitcher = (
     <div
-      className="inline-flex items-center rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-0.5"
+      className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-0.5"
       role="tablist"
       aria-label="Dual trade workspace mode"
     >
@@ -53,8 +53,8 @@ export const DualPortalPage: React.FC = () => {
         onClick={() => handleModeSwitch('seller')}
         className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
           mode === 'seller'
-            ? 'bg-[#2457C5] text-white'
-            : 'text-[#667085] hover:text-[#10243A]'
+            ? 'bg-[#1E4FD6] text-white'
+            : 'text-[#64748B] hover:text-[#0F233C]'
         }`}
       >
         Seller Mode
@@ -66,8 +66,8 @@ export const DualPortalPage: React.FC = () => {
         onClick={() => handleModeSwitch('buyer')}
         className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
           mode === 'buyer'
-            ? 'bg-[#2457C5] text-white'
-            : 'text-[#667085] hover:text-[#10243A]'
+            ? 'bg-[#1E4FD6] text-white'
+            : 'text-[#64748B] hover:text-[#0F233C]'
         }`}
       >
         Buyer Mode

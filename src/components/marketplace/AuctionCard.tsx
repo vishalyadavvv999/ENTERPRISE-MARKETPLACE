@@ -47,17 +47,17 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
     lot.status === 'live'
       ? 'bg-[#1E4FD6]/45 text-[#DBEAFE] border border-[#60A5FA]/50'
       : isClosingSoon
-      ? 'bg-white/15 text-[#93C5FD] border border-[#93C5FD]/40'
+      ? 'bg-[#B68A2D]/25 text-[#E5D1A4] border border-[#C9972C]/50'
       : lot.status === 'upcoming'
-      ? 'bg-white/10 text-[#E2E8F0] border border-white/25'
+      ? 'bg-white/10 text-[#E5D1A4] border border-[#C9972C]/40'
       : 'bg-white/5 text-[#94A3B8] border border-white/15';
 
   return (
-    <article className="group flex flex-col overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,35,60,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:shadow-[0_14px_28px_-12px_rgba(15,35,60,0.18)]">
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B68A2D]/60 hover:shadow-[0_14px_28px_-12px_rgba(9,23,41,0.18)]">
       {/* Official Auction Header Strip */}
-      <div className="flex items-center justify-between gap-2 bg-[#0F233C] px-4 py-2.5 text-white">
+      <div className="flex items-center justify-between gap-2 border-b border-[#B68A2D]/40 bg-[#091729] px-4 py-2.5 text-white">
         <div className="flex min-w-0 items-center gap-1.5">
-          <Gavel className="h-3.5 w-3.5 shrink-0 text-[#93C5FD]" />
+          <Gavel className="h-3.5 w-3.5 shrink-0 text-[#E5D1A4]" />
           <span className="truncate font-mono text-[11.5px] font-semibold tracking-tight text-white">
             {lot.auctionCode}
             {lot.lotNumber ? ` · Lot ${lot.lotNumber}` : ''}
@@ -73,7 +73,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
       {/* 4:3 Uniform Visual Frame */}
       <Link
         to={`/auction/${lot.id}`}
-        className="relative block aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F8FAFC]"
+        className="relative block aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB]"
       >
         <AssetVisual
           imageUrl={lot.imageUrl}
@@ -83,7 +83,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
           hsnCode={lot.hsnCode}
           className="h-full w-full transition-transform duration-300 group-hover:scale-[1.03]"
         />
-        <span className="absolute bottom-3 left-3 rounded-md bg-[#0F233C]/90 px-2.5 py-1 text-[10.5px] font-semibold text-white">
+        <span className="absolute bottom-3 left-3 rounded-md border border-[#C9972C]/40 bg-[#091729]/90 px-2.5 py-1 text-[10.5px] font-semibold text-[#E5D1A4]">
           {lot.auctionFormat}
         </span>
       </Link>
@@ -92,7 +92,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
       <div className="flex flex-1 flex-col p-5">
         <Link
           to={`/auction/${lot.id}`}
-          className="block font-display text-[15.5px] font-bold leading-snug text-[#0F233C] transition-colors group-hover:text-[#1E4FD6] line-clamp-2"
+          className="block font-display text-[15.5px] font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-2"
         >
           {lot.title}
         </Link>
@@ -119,12 +119,12 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
         </div>
 
         {/* Pricing, Quantity & EMD Strip */}
-        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+        <div className="mt-4 grid grid-cols-3 gap-2 rounded-lg bg-[#F6F8FB] p-3">
           <div>
             <p className="text-[11px] font-medium text-[#64748B]">
               {lot.totalBids > 0 ? 'Current Bid' : 'Reserve'}
             </p>
-            <p className="mt-0.5 font-mono text-[13px] font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-0.5 font-mono text-[13px] font-bold text-[#091729] tabular-nums">
               {lot.currentBid > 0 ? formatINR(lot.currentBid) : 'On Req.'}
             </p>
           </div>
@@ -136,7 +136,7 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
           </div>
           <div className="text-right">
             <p className="text-[11px] font-medium text-[#64748B]">Quantity</p>
-            <p className="mt-0.5 font-mono text-[13px] font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-0.5 font-mono text-[13px] font-bold text-[#091729] tabular-nums">
               {lot.quantity} {lot.unit}
             </p>
           </div>
@@ -145,6 +145,9 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
         {lot.catalogueFileUrl && (
           <a
             href={lot.catalogueFileUrl}
+            download
+            target="_blank"
+            rel="noopener noreferrer"
             className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4FD6] hover:underline"
           >
             <Download className="h-3.5 w-3.5 shrink-0" />
@@ -154,7 +157,8 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
           </a>
         )}
 
-        <div className="mt-auto mt-4 flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3.5">
+        <div className="mt-auto pt-4">
+          <div className="flex items-center justify-between gap-2 border-t border-[#E2E8F0] pt-3.5">
           <CountdownTimer
             targetDate={lot.status === 'upcoming' ? lot.startDate : lot.closingDate}
             status={lot.status}
@@ -192,11 +196,12 @@ export const AuctionCard: React.FC<AuctionCardProps> = ({ lot }) => {
 
             <Link
               to={`/auction/${lot.id}`}
-              className="inline-flex h-8 items-center gap-1 rounded-md bg-[#0F233C] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
+              className="inline-flex h-8 items-center gap-1 rounded-md bg-[#091729] px-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
             >
               <span>Inspect</span>
               <ArrowUpRight className="h-3.5 w-3.5" />
             </Link>
+          </div>
           </div>
         </div>
       </div>

@@ -338,12 +338,12 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
       {/* 1. DASHBOARD */}
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-5">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD6]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#B68A2D]">
                 GLOBAL E-MARKETPLACE · Free Launch Supplier Desk
               </p>
-              <h1 className="mt-1 font-display text-xl font-bold text-[#0F233C]">
+              <h1 className="mt-1 font-display text-xl font-bold text-[#091729]">
                 {user?.companyName}
               </h1>
               <p className="mt-0.5 text-xs text-[#64748B]">
@@ -356,12 +356,12 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                 onClick={() => setActiveTab('post_product')}
                 className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white hover:bg-[#183FA8]"
               >
-                <PlusCircle className="h-3.5 w-3.5" />
+                <PlusCircle className="h-3.5 w-3.5 text-[#E5D1A4]" />
                 <span>Post Product</span>
               </button>
               <Link
                 to="/bulk-upload"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#091729] hover:border-[#1E4FD6]"
               >
                 <FileSpreadsheet className="h-3.5 w-3.5 text-[#1E4FD6]" />
                 <span>Bulk Excel Upload</span>
@@ -375,7 +375,7 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                 label: 'Active Listings',
                 value: myListings.filter((l) => l.status === 'active').length,
                 tab: 'my_listings' as SellerTab,
-                icon: <Package className="h-4 w-4 text-[#1E4FD6]" />,
+                icon: <Package className="h-4 w-4 text-[#B68A2D]" />,
               },
               {
                 label: 'Total Product Views',
@@ -400,13 +400,15 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                 key={kpi.label}
                 type="button"
                 onClick={() => setActiveTab(kpi.tab)}
-                className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-left hover:border-[#1E4FD6]/50"
+                className="group rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-all hover:border-[#B68A2D]/60 hover:shadow-xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#64748B]">{kpi.label}</span>
-                  {kpi.icon}
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F6F8FB] transition-colors group-hover:bg-[#EFF6FF]">
+                    {kpi.icon}
+                  </span>
                 </div>
-                <p className="mt-2 font-display text-2xl font-bold text-[#0F233C] tabular-nums">
+                <p className="mt-2 font-display text-2xl font-bold text-[#091729] tabular-nums">
                   {kpi.value.toLocaleString('en-IN')}
                 </p>
               </button>
@@ -711,7 +713,7 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                         {formatDateTime(inq.createdAt)}
                       </p>
                     </div>
-                    <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold uppercase text-[#0F233C]">
+                    <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold capitalize text-[#0F233C]">
                       {inq.status}
                     </span>
                   </div>
@@ -796,7 +798,7 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                           <p className="mt-1 text-[#475569]">Buyer Note: {q.buyerNotes}</p>
                         )}
                       </div>
-                      <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold uppercase text-[#0F233C]">
+                      <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold capitalize text-[#0F233C]">
                         {q.status}
                       </span>
                     </div>

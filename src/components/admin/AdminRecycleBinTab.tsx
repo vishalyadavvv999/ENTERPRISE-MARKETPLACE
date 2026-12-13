@@ -78,13 +78,13 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="font-display text-lg font-bold text-[#10243A]">
+            <h2 className="font-display text-lg font-bold text-[#0F233C]">
               Recycle Bin &amp; Recovery ({totalItems})
             </h2>
-            <p className="text-xs text-[#667085]">
+            <p className="text-xs text-[#64748B]">
               Soft-deleted catalogues, official auction lots, and marketplace listings can be restored cleanly or permanently purged.
             </p>
           </div>
@@ -92,7 +92,7 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
             type="button"
             disabled={refreshing}
             onClick={handleRefresh}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5EAF0] px-3 text-xs font-semibold text-[#172B43] hover:bg-[#F5F7FA] disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold text-[#0F172A] hover:bg-[#F4F6F9] disabled:opacity-50"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? 'animate-spin' : ''}`} />
             <span>Refresh</span>
@@ -101,15 +101,15 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
       </div>
 
       {/* Catalogues */}
-      <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
-        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#10243A]">
-          <FileSpreadsheet className="h-4 w-4 text-[#2457C5]" />
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#0F233C]">
+          <FileSpreadsheet className="h-4 w-4 text-[#1E4FD6]" />
           <span>Deleted Auction Catalogues ({recycleBin.catalogues.length})</span>
         </h3>
         {recycleBin.catalogues.length === 0 ? (
-          <p className="py-4 text-xs text-[#667085]">No deleted catalogues in Recycle Bin.</p>
+          <p className="py-4 text-xs text-[#64748B]">No deleted catalogues in Recycle Bin.</p>
         ) : (
-          <div className="divide-y divide-[#E5EAF0]">
+          <div className="divide-y divide-[#E2E8F0]">
             {recycleBin.catalogues.map((cat) => {
               const key = `catalogue:${cat.id}`;
               const label = cat.auctionTitle || cat.originalFileName;
@@ -119,8 +119,8 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                   className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[#10243A]">{label}</p>
-                    <p className="text-[#667085]">
+                    <p className="font-semibold text-[#0F233C]">{label}</p>
+                    <p className="text-[#64748B]">
                       {cat.companyName || 'Global E-Auction'} · {cat.lots.length} lots · Deleted{' '}
                       {cat.deletedAt ? formatDateTime(cat.deletedAt) : 'Recently'}
                     </p>
@@ -157,15 +157,15 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
       </div>
 
       {/* Official Auction Lots */}
-      <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
-        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#10243A]">
-          <Gavel className="h-4 w-4 text-[#2457C5]" />
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#0F233C]">
+          <Gavel className="h-4 w-4 text-[#1E4FD6]" />
           <span>Deleted Official Auction Lots ({recycleBin.auctions.length})</span>
         </h3>
         {recycleBin.auctions.length === 0 ? (
-          <p className="py-4 text-xs text-[#667085]">No deleted auction lots in Recycle Bin.</p>
+          <p className="py-4 text-xs text-[#64748B]">No deleted auction lots in Recycle Bin.</p>
         ) : (
-          <div className="divide-y divide-[#E5EAF0]">
+          <div className="divide-y divide-[#E2E8F0]">
             {recycleBin.auctions.map((lot) => {
               const key = `auction:${lot.id}`;
               return (
@@ -174,11 +174,11 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                   className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[#10243A]">
-                      <span className="font-mono text-[#2457C5]">{lot.auctionCode}</span> ·{' '}
+                    <p className="font-semibold text-[#0F233C]">
+                      <span className="font-mono text-[#1E4FD6]">{lot.auctionCode}</span> ·{' '}
                       {lot.title}
                     </p>
-                    <p className="text-[#667085]">
+                    <p className="text-[#64748B]">
                       {lot.sellerName} · {lot.location} · Deleted{' '}
                       {lot.deletedAt ? formatDateTime(lot.deletedAt) : 'Recently'}
                     </p>
@@ -215,15 +215,15 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
       </div>
 
       {/* Marketplace Listings */}
-      <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
-        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#10243A]">
-          <Store className="h-4 w-4 text-[#2457C5]" />
+      <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+        <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-bold text-[#0F233C]">
+          <Store className="h-4 w-4 text-[#1E4FD6]" />
           <span>Deleted Marketplace Listings ({recycleBin.listings.length})</span>
         </h3>
         {recycleBin.listings.length === 0 ? (
-          <p className="py-4 text-xs text-[#667085]">No deleted marketplace listings in Recycle Bin.</p>
+          <p className="py-4 text-xs text-[#64748B]">No deleted marketplace listings in Recycle Bin.</p>
         ) : (
-          <div className="divide-y divide-[#E5EAF0]">
+          <div className="divide-y divide-[#E2E8F0]">
             {recycleBin.listings.map((ad) => {
               const key = `listing:${ad.id}`;
               return (
@@ -232,10 +232,10 @@ export const AdminRecycleBinTab: React.FC<AdminRecycleBinTabProps> = ({
                   className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
                 >
                   <div>
-                    <p className="font-semibold text-[#10243A]">
-                      <span className="font-mono text-[#2457C5]">{ad.listingCode}</span> · {ad.title}
+                    <p className="font-semibold text-[#0F233C]">
+                      <span className="font-mono text-[#1E4FD6]">{ad.listingCode}</span> · {ad.title}
                     </p>
-                    <p className="text-[#667085]">
+                    <p className="text-[#64748B]">
                       {ad.sellerCompany} · {ad.city} · Deleted{' '}
                       {ad.deletedAt ? formatDateTime(ad.deletedAt) : 'Recently'}
                     </p>

@@ -393,12 +393,12 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
       {/* 1. DASHBOARD */}
       {activeTab === 'dashboard' && (
         <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] bg-white p-5">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-5">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD6]">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#B68A2D]">
                 GLOBAL E-MARKETPLACE · Free Launch Sourcing
               </p>
-              <h1 className="mt-1 font-display text-xl font-bold text-[#0F233C]">
+              <h1 className="mt-1 font-display text-xl font-bold text-[#091729]">
                 Welcome back, {user?.companyName}
               </h1>
               <p className="mt-0.5 text-xs text-[#64748B]">
@@ -417,7 +417,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveTab('requirements')}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#091729] hover:border-[#1E4FD6]"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Post Buying Requirement</span>
@@ -431,7 +431,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
                 label: 'Saved Products',
                 value: savedListings.length,
                 tab: 'saved' as BuyerTab,
-                icon: <Heart className="h-4 w-4 text-[#1E4FD6]" />,
+                icon: <Heart className="h-4 w-4 text-[#B68A2D]" />,
               },
               {
                 label: 'Enquiries Sent',
@@ -456,13 +456,15 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
                 key={kpi.label}
                 type="button"
                 onClick={() => setActiveTab(kpi.tab)}
-                className="rounded-xl border border-[#E2E8F0] bg-white p-4 text-left hover:border-[#1E4FD6]/50"
+                className="group rounded-xl border border-[#E2E8F0] bg-white p-4 text-left transition-all hover:border-[#B68A2D]/60 hover:shadow-xs"
               >
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold text-[#64748B]">{kpi.label}</span>
-                  {kpi.icon}
+                  <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#F6F8FB] transition-colors group-hover:bg-[#EFF6FF]">
+                    {kpi.icon}
+                  </span>
                 </div>
-                <p className="mt-2 font-display text-2xl font-bold text-[#0F233C] tabular-nums">
+                <p className="mt-2 font-display text-2xl font-bold text-[#091729] tabular-nums">
                   {kpi.value}
                 </p>
               </button>
@@ -848,7 +850,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
                         {inq.listingCode} · Sent {formatDateTime(inq.createdAt)}
                       </p>
                     </div>
-                    <span className="rounded bg-white px-2.5 py-0.5 font-semibold uppercase text-[#1E4FD6] border border-[#E2E8F0]">
+                    <span className="rounded bg-white px-2.5 py-0.5 font-semibold capitalize text-[#1E4FD6] border border-[#E2E8F0]">
                       {inq.status}
                     </span>
                   </div>
@@ -1104,7 +1106,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
                         {q.quantity} · {formatDateTime(q.createdAt)}
                       </p>
                     </div>
-                    <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold uppercase text-[#0F233C]">
+                    <span className="rounded border border-[#E2E8F0] bg-white px-2.5 py-0.5 font-semibold capitalize text-[#0F233C]">
                       {q.status}
                     </span>
                   </div>

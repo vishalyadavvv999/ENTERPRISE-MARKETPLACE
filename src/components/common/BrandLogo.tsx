@@ -3,6 +3,7 @@ import React from 'react';
 interface BrandLogoProps {
   variant?: 'light' | 'dark';
   showTagline?: boolean;
+  showInitiative?: boolean;
   compact?: boolean;
   className?: string;
 }
@@ -10,6 +11,7 @@ interface BrandLogoProps {
 export const BrandLogo: React.FC<BrandLogoProps> = ({
   variant = 'light',
   showTagline = false,
+  showInitiative = false,
   compact = false,
   className = '',
 }) => {
@@ -18,62 +20,75 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
   return (
     <div className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}>
       <svg
-        viewBox="0 0 36 36"
+        viewBox="0 0 40 40"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         aria-hidden="true"
-        className={`shrink-0 ${compact ? 'h-8 w-8' : 'h-8 w-8 sm:h-9 sm:w-9'}`}
+        className={`shrink-0 ${compact ? 'h-8 w-8' : 'h-9 w-9 sm:h-10 sm:w-10'}`}
       >
         <rect
-          x="0.5"
-          y="0.5"
-          width="35"
-          height="35"
-          rx="7"
-          fill={isDarkBg ? '#132B4A' : '#0F233C'}
-          stroke={isDarkBg ? '#294C77' : '#0F233C'}
+          x="0.75"
+          y="0.75"
+          width="38.5"
+          height="38.5"
+          rx="8"
+          fill={isDarkBg ? '#0F233C' : '#091729'}
+          stroke={isDarkBg ? '#C9972C' : '#1E4FD6'}
+          strokeOpacity={isDarkBg ? '0.55' : '0.28'}
+          strokeWidth="1.25"
         />
+        {/* Outer gold precision corner trim */}
         <path
-          d="M20.5 11H12.5C11.1193 11 10 12.1193 10 13.5V22.5C10 23.8807 11.1193 25 12.5 25H23.5C24.8807 25 26 23.8807 26 22.5V18H18.5"
+          d="M27 5.5H33.5V12"
+          stroke="#C9972C"
+          strokeWidth="1.75"
+          strokeLinecap="square"
+        />
+        {/* Architectural G Monogram */}
+        <path
+          d="M22.5 12H13.5C11.8431 12 10.5 13.3431 10.5 15V25C10.5 26.6569 11.8431 28 13.5 28H26.5C28.1569 28 29.5 26.6569 29.5 25V20H20.5"
           stroke="#FFFFFF"
-          strokeWidth="2.4"
+          strokeWidth="2.5"
           strokeLinecap="square"
           strokeLinejoin="miter"
         />
+        {/* Trade Nexus Vector Bar */}
         <path
-          d="M18.5 14.5H26"
+          d="M20.5 16H29"
           stroke={isDarkBg ? '#60A5FA' : '#3B82F6'}
-          strokeWidth="2.25"
+          strokeWidth="2.4"
           strokeLinecap="square"
         />
         <rect
-          x="23"
-          y="9.5"
+          x="25.5"
+          y="10.5"
           width="4"
           height="4"
           rx="0.75"
-          fill={isDarkBg ? '#60A5FA' : '#3B82F6'}
+          fill="#C9972C"
         />
       </svg>
 
       <div className="flex flex-col leading-none">
         <span
-          className={`inline-flex items-baseline gap-1.5 font-display font-extrabold tracking-[-0.01em] whitespace-nowrap ${
-            compact ? 'text-[13px]' : 'text-[14px] sm:text-[15.5px]'
-          } ${isDarkBg ? 'text-white' : 'text-[#0F233C]'}`}
+          className={`inline-flex items-baseline gap-1.5 font-display font-extrabold tracking-[-0.015em] whitespace-nowrap ${
+            compact ? 'text-[13.5px]' : 'text-[15px] sm:text-[16.5px]'
+          } ${isDarkBg ? 'text-white' : 'text-[#091729]'}`}
         >
           <span>GLOBAL</span>
           <span className={isDarkBg ? 'text-[#60A5FA]' : 'text-[#1E4FD6]'}>
             E-MARKETPLACE
           </span>
         </span>
-        {showTagline && (
+        {(showInitiative || showTagline) && (
           <span
-            className={`mt-1 text-[11px] font-medium tracking-normal whitespace-nowrap ${
-              isDarkBg ? 'text-[#94A3B8]' : 'text-[#64748B]'
+            className={`mt-1 text-[10.5px] font-semibold tracking-wide whitespace-nowrap ${
+              isDarkBg ? 'text-[#E5D1A4]' : 'text-[#7A5912]'
             }`}
           >
-            India&apos;s Industrial Marketplace for Smarter Trade
+            {showInitiative
+              ? 'An Initiative of Global E-Auction Pvt. Ltd.'
+              : 'An Initiative of Global E-Auction Pvt. Ltd.'}
           </span>
         )}
       </div>

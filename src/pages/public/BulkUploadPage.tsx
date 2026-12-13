@@ -10,13 +10,13 @@ export const BulkUploadPage: React.FC = () => {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#F5F7FA] py-16">
+      <div className="min-h-screen bg-[#F4F6F9] py-16">
         <div className="mx-auto max-w-xl px-4">
-          <div className="rounded-xl border border-[#E5EAF0] bg-white p-8 text-center shadow-xs">
-            <h1 className="font-display text-2xl font-bold text-[#10243A]">
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center shadow-xs">
+            <h1 className="font-display text-2xl font-bold text-[#0F233C]">
               Bulk Product Uploader — Free Launch Access
             </h1>
-            <p className="mt-2 text-sm text-[#667085]">
+            <p className="mt-2 text-sm text-[#64748B]">
               Sign in or create a free Seller or Buyer + Seller account to import up to 100
               machinery or scrap listings via Excel/CSV at once.
             </p>
@@ -24,13 +24,13 @@ export const BulkUploadPage: React.FC = () => {
               <Link
                 to="/login"
                 state={{ from: '/bulk-upload' }}
-                className="rounded-lg bg-[#2457C5] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1D46A3]"
+                className="rounded-lg bg-[#1E4FD6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1941B3]"
               >
                 Sign In to Bulk Upload
               </Link>
               <Link
                 to="/register"
-                className="rounded-lg border border-[#E5EAF0] bg-white px-5 py-2.5 text-sm font-semibold text-[#172B43] hover:bg-[#F5F7FA]"
+                className="rounded-lg border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
               >
                 Free Business Registration
               </Link>
@@ -52,16 +52,16 @@ export const BulkUploadPage: React.FC = () => {
 
   if (!canBulkUpload) {
     return (
-      <div className="min-h-screen bg-[#F5F7FA] py-16">
+      <div className="min-h-screen bg-[#F4F6F9] py-16">
         <div className="mx-auto max-w-xl px-4">
-          <div className="rounded-xl border border-[#E5EAF0] bg-white p-8 text-center shadow-xs">
-            <p className="font-mono text-xs font-bold uppercase text-[#2457C5]">
+          <div className="rounded-xl border border-[#E2E8F0] bg-white p-8 text-center shadow-xs">
+            <p className="font-mono text-xs font-bold uppercase text-[#1E4FD6]">
               {user ? ROLE_LABELS[user.role] : 'Account'} Role Restriction
             </p>
-            <h1 className="mt-2 font-display text-2xl font-bold text-[#10243A]">
+            <h1 className="mt-2 font-display text-2xl font-bold text-[#0F233C]">
               Seller Account Required for Bulk Import
             </h1>
-            <p className="mt-2 text-sm text-[#667085]">
+            <p className="mt-2 text-sm text-[#64748B]">
               {user?.role === 'buyer'
                 ? 'Buyer-only profiles cannot publish marketplace listings in bulk. Please use a Seller or Buyer + Seller account.'
                 : 'This staff profile does not have listing moderation permissions for bulk listing import.'}
@@ -69,13 +69,13 @@ export const BulkUploadPage: React.FC = () => {
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 to={portalPath}
-                className="rounded-lg bg-[#10243A] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2457C5]"
+                className="rounded-lg bg-[#0F233C] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#1E4FD6]"
               >
                 Return to My Portal
               </Link>
               <Link
                 to="/marketplace"
-                className="rounded-lg border border-[#E5EAF0] bg-white px-5 py-2.5 text-sm font-semibold text-[#172B43] hover:bg-[#F5F7FA]"
+                className="rounded-lg border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-semibold text-[#0F172A] hover:bg-[#F4F6F9]"
               >
                 Browse Marketplace
               </Link>
@@ -93,15 +93,15 @@ export const BulkUploadPage: React.FC = () => {
     : 'Open Seller Console';
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] py-10">
+    <div className="min-h-screen bg-[#F4F6F9] py-10">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#E5EAF0] pb-5">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-[#E2E8F0] pb-5">
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
               <span>100% FREE BULK LISTING IMPORT · Up to 100 Rows Per Sheet</span>
             </div>
-            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#10243A]">
+            <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
               Bulk Inventory Spreadsheet Importer
             </h1>
           </div>
@@ -109,14 +109,14 @@ export const BulkUploadPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2.5">
             <Link
               to="/post-ad"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5EAF0] bg-white px-4 py-2 text-xs font-semibold text-[#172B43] hover:border-[#2457C5]"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 py-2 text-xs font-semibold text-[#0F172A] hover:border-[#1E4FD6]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Single Product Form</span>
             </Link>
             <Link
               to={portalPath}
-              className="rounded-lg bg-[#10243A] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1A3554]"
+              className="rounded-lg bg-[#0F233C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#162E4D]"
             >
               {portalLabel}
             </Link>

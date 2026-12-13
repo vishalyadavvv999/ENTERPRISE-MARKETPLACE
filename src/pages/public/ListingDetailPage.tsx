@@ -145,15 +145,15 @@ export const ListingDetailPage: React.FC = () => {
   if (!listing) {
     return (
       <div className="mx-auto max-w-[1440px] px-4 py-20 text-center">
-        <h1 className="font-display text-2xl font-bold text-[#10243A]">
+        <h1 className="font-display text-2xl font-bold text-[#0F233C]">
           Product Listing Not Found
         </h1>
-        <p className="mt-2 text-sm text-[#667085]">
+        <p className="mt-2 text-sm text-[#64748B]">
           This listing may have been marked sold or removed by the seller.
         </p>
         <Link
           to="/marketplace"
-          className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#10243A] px-5 py-2.5 text-sm font-medium text-white"
+          className="mt-6 inline-flex items-center gap-2 rounded-md bg-[#0F233C] px-5 py-2.5 text-sm font-medium text-white"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Back to Marketplace</span>
@@ -277,32 +277,32 @@ export const ListingDetailPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] pb-24 pt-7 lg:pb-12">
+    <div className="min-h-screen bg-[#F4F6F9] pb-24 pt-7 lg:pb-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         {/* Breadcrumb & Status Header */}
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-xs text-[#667085]">
-            <Link to="/" className="hover:text-[#2457C5]">
+          <div className="flex flex-wrap items-center gap-2 text-xs text-[#64748B]">
+            <Link to="/" className="hover:text-[#1E4FD6]">
               Home
             </Link>
             <span>/</span>
-            <Link to="/marketplace" className="hover:text-[#2457C5]">
+            <Link to="/marketplace" className="hover:text-[#1E4FD6]">
               Product Catalogue
             </Link>
             <span>/</span>
             <Link
               to={`/marketplace?category=${listing.categorySlug}`}
-              className="hover:text-[#2457C5]"
+              className="hover:text-[#1E4FD6]"
             >
               {listing.categoryName}
             </Link>
             <span>/</span>
-            <span className="font-mono font-semibold text-[#10243A]">
+            <span className="font-mono font-semibold text-[#0F233C]">
               {listing.listingCode}
             </span>
           </div>
 
-          <div className="flex items-center gap-3 text-xs text-[#667085]">
+          <div className="flex items-center gap-3 text-xs text-[#64748B]">
             <span className="inline-flex items-center gap-1">
               <Eye className="h-3.5 w-3.5" />
               <span className="font-mono tabular-nums">{listing.views} views</span>
@@ -360,7 +360,7 @@ export const ListingDetailPage: React.FC = () => {
               href={siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in'}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-md bg-[#2457C5] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1D48A8]"
+              className="inline-flex items-center gap-1.5 rounded-md bg-[#1E4FD6] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#1941B3]"
             >
               <span>Visit Official Auctions →</span>
             </a>
@@ -371,7 +371,7 @@ export const ListingDetailPage: React.FC = () => {
         <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
           {/* Left Column: Image Gallery + Lightbox, Structured Specs & Seller Company Profile */}
           <div className="space-y-6 lg:col-span-7">
-            <div className="overflow-hidden rounded-md border border-[#E5EAF0] bg-white">
+            <div className="overflow-hidden rounded-md border border-[#E2E8F0] bg-white">
               <div
                 onMouseMove={(e) => {
                   if (!inlineZoomActive) return;
@@ -386,7 +386,7 @@ export const ListingDetailPage: React.FC = () => {
                 onClick={() => {
                   if (activeImage) setInlineZoomActive((prev) => !prev);
                 }}
-                className={`group relative aspect-[16/10] w-full overflow-hidden bg-[#F5F7FA] ${
+                className={`group relative aspect-[16/10] w-full overflow-hidden bg-[#F4F6F9] ${
                   activeImage
                     ? inlineZoomActive
                       ? 'cursor-zoom-out'
@@ -459,7 +459,7 @@ export const ListingDetailPage: React.FC = () => {
                         );
                       }}
                       aria-label="Previous image"
-                      className="absolute left-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#10243A]/75 text-white transition-colors hover:bg-[#10243A]"
+                      className="absolute left-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#0F233C]/75 text-white transition-colors hover:bg-[#0F233C]"
                     >
                       <ChevronLeft className="h-4 w-4" />
                     </button>
@@ -470,11 +470,11 @@ export const ListingDetailPage: React.FC = () => {
                         setSelectedIdx((prev) => (prev + 1) % validImages.length);
                       }}
                       aria-label="Next image"
-                      className="absolute right-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#10243A]/75 text-white transition-colors hover:bg-[#10243A]"
+                      className="absolute right-3 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#0F233C]/75 text-white transition-colors hover:bg-[#0F233C]"
                     >
                       <ChevronRight className="h-4 w-4" />
                     </button>
-                    <span className="absolute bottom-3 left-3 rounded bg-[#10243A]/80 px-2.5 py-1 font-mono text-[11px] font-semibold text-white tabular-nums">
+                    <span className="absolute bottom-3 left-3 rounded bg-[#0F233C]/80 px-2.5 py-1 font-mono text-[11px] font-semibold text-white tabular-nums">
                       {selectedIdx + 1} / {validImages.length}
                     </span>
                   </>
@@ -482,7 +482,7 @@ export const ListingDetailPage: React.FC = () => {
               </div>
 
               {validImages.length > 1 && (
-                <div className="flex flex-wrap gap-2.5 border-t border-[#E5EAF0] bg-[#F5F7FA] p-3">
+                <div className="flex flex-wrap gap-2.5 border-t border-[#E2E8F0] bg-[#F4F6F9] p-3">
                   {validImages.map((img, idx) => (
                     <button
                       key={`${img}-${idx}`}
@@ -490,7 +490,7 @@ export const ListingDetailPage: React.FC = () => {
                       onClick={() => setSelectedIdx(idx)}
                       className={`h-16 w-24 overflow-hidden rounded-md border-2 transition-all ${
                         idx === selectedIdx
-                          ? 'border-[#2457C5] shadow-xs'
+                          ? 'border-[#1E4FD6] shadow-xs'
                           : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
@@ -507,71 +507,71 @@ export const ListingDetailPage: React.FC = () => {
             </div>
 
             {/* Structured Product Overview & Technical Specification Table */}
-            <div className="rounded-md border border-[#E5EAF0] bg-white p-6">
-              <h2 className="font-display text-lg font-bold text-[#10243A]">
+            <div className="rounded-md border border-[#E2E8F0] bg-white p-6">
+              <h2 className="font-display text-lg font-bold text-[#0F233C]">
                 Product Overview &amp; Technical Specifications
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#667085]">
+              <p className="mt-3 text-sm leading-relaxed text-[#64748B]">
                 {listing.description}
               </p>
 
-              <div className="mt-6 overflow-hidden rounded-md border border-[#E5EAF0]">
-                <dl className="divide-y divide-[#E5EAF0]">
-                  <div className="grid grid-cols-1 gap-1 bg-[#F5F7FA]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Condition</dt>
-                    <dd className="font-semibold text-[#10243A] sm:col-span-2">
+              <div className="mt-6 overflow-hidden rounded-md border border-[#E2E8F0]">
+                <dl className="divide-y divide-[#E2E8F0]">
+                  <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
+                    <dt className="font-medium text-[#64748B]">Condition</dt>
+                    <dd className="font-semibold text-[#0F233C] sm:col-span-2">
                       {listing.condition}
                     </dd>
                   </div>
                   <div className="grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Available Quantity &amp; MOQ</dt>
-                    <dd className="font-mono font-semibold text-[#10243A] tabular-nums sm:col-span-2">
+                    <dt className="font-medium text-[#64748B]">Available Quantity &amp; MOQ</dt>
+                    <dd className="font-mono font-semibold text-[#0F233C] tabular-nums sm:col-span-2">
                       {listing.quantity} {listing.unit}
                       {listing.moq && listing.moq > 1 ? ` · Min Order Qty: ${listing.moq} ${listing.unit}` : ''}
                     </dd>
                   </div>
-                  <div className="grid grid-cols-1 gap-1 bg-[#F5F7FA]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Category &amp; Classification</dt>
-                    <dd className="font-semibold text-[#172B43] sm:col-span-2">
+                  <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
+                    <dt className="font-medium text-[#64748B]">Category &amp; Classification</dt>
+                    <dd className="font-semibold text-[#0F172A] sm:col-span-2">
                       {listing.categoryName}
                       {listing.subcategory ? ` · ${listing.subcategory}` : ''}
                     </dd>
                   </div>
                   <div className="grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">HS / HSN &amp; Tax Details</dt>
-                    <dd className="font-mono font-semibold text-[#172B43] sm:col-span-2">
+                    <dt className="font-medium text-[#64748B]">HS / HSN &amp; Tax Details</dt>
+                    <dd className="font-mono font-semibold text-[#0F172A] sm:col-span-2">
                       {listing.hsCode || listing.hsnCode || 'Standard'} ·{' '}
                       {listing.gstApplicable === false
                         ? 'Exempt / Export Zero-Rated'
                         : 'GST / Commercial Invoice Applicable'}
                     </dd>
                   </div>
-                  <div className="grid grid-cols-1 gap-1 bg-[#F5F7FA]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Trade Terms &amp; Currency</dt>
-                    <dd className="font-semibold text-[#172B43] sm:col-span-2">
+                  <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
+                    <dt className="font-medium text-[#64748B]">Trade Terms &amp; Currency</dt>
+                    <dd className="font-semibold text-[#0F172A] sm:col-span-2">
                       {listing.tradeTerms || 'Local'} · {listing.currency || 'INR'}
                       {listing.deliveryLeadTime ? ` · Dispatch: ${listing.deliveryLeadTime}` : ''}
                     </dd>
                   </div>
                   {listing.materialType && (
                     <div className="grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                      <dt className="font-medium text-[#667085]">Material Grade</dt>
-                      <dd className="font-semibold text-[#172B43] sm:col-span-2">
+                      <dt className="font-medium text-[#64748B]">Material Grade</dt>
+                      <dd className="font-semibold text-[#0F172A] sm:col-span-2">
                         {listing.materialType}
                       </dd>
                     </div>
                   )}
                   {(listing.manufacturer || listing.supplierType) && (
                     <div className="grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                      <dt className="font-medium text-[#667085]">Manufacturer &amp; Supplier Type</dt>
-                      <dd className="font-semibold text-[#172B43] sm:col-span-2">
+                      <dt className="font-medium text-[#64748B]">Manufacturer &amp; Supplier Type</dt>
+                      <dd className="font-semibold text-[#0F172A] sm:col-span-2">
                         {[listing.manufacturer, listing.supplierType].filter(Boolean).join(' · ')}
                       </dd>
                     </div>
                   )}
-                  <div className="grid grid-cols-1 gap-1 bg-[#F5F7FA]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Location &amp; Origin</dt>
-                    <dd className="font-semibold text-[#172B43] sm:col-span-2">
+                  <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
+                    <dt className="font-medium text-[#64748B]">Location &amp; Origin</dt>
+                    <dd className="font-semibold text-[#0F172A] sm:col-span-2">
                       {listing.location || `${listing.city}, ${listing.state}`}
                       {listing.country ? ` · ${listing.country}` : ''}
                       {listing.countryOfOrigin && listing.countryOfOrigin !== listing.country
@@ -580,8 +580,8 @@ export const ListingDetailPage: React.FC = () => {
                     </dd>
                   </div>
                   <div className="grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#667085]">Posted On</dt>
-                    <dd className="font-mono text-[#667085] tabular-nums sm:col-span-2">
+                    <dt className="font-medium text-[#64748B]">Posted On</dt>
+                    <dd className="font-mono text-[#64748B] tabular-nums sm:col-span-2">
                       {formatDateTime(listing.createdAt)}
                     </dd>
                   </div>
@@ -589,19 +589,19 @@ export const ListingDetailPage: React.FC = () => {
                     <div
                       key={`${spec.label}-${idx}`}
                       className={`grid grid-cols-1 gap-1 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4 ${
-                        idx % 2 === 0 ? '' : 'bg-[#F5F7FA]/60'
+                        idx % 2 === 0 ? '' : 'bg-[#F4F6F9]/60'
                       }`}
                     >
-                      <dt className="font-medium text-[#667085]">{spec.label}</dt>
-                      <dd className="font-semibold text-[#10243A] sm:col-span-2">{spec.value}</dd>
+                      <dt className="font-medium text-[#64748B]">{spec.label}</dt>
+                      <dd className="font-semibold text-[#0F233C] sm:col-span-2">{spec.value}</dd>
                     </div>
                   ))}
                 </dl>
               </div>
 
               {listing.documents && listing.documents.length > 0 && (
-                <div className="mt-5 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#10243A]">
+                <div className="mt-5 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-4">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#0F233C]">
                     Technical Datasheets &amp; Inspection Documents
                   </p>
                   <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -612,13 +612,13 @@ export const ListingDetailPage: React.FC = () => {
                         target="_blank"
                         rel="noopener noreferrer"
                         download={doc.name}
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-white px-3 py-2 text-xs font-medium text-[#10243A] transition-colors hover:border-[#2457C5] hover:text-[#2457C5]"
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                       >
                         <span className="flex items-center gap-2 truncate">
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-[#2457C5]" />
+                          <FileText className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                           <span className="truncate">{doc.name}</span>
                         </span>
-                        <Download className="h-3.5 w-3.5 shrink-0 text-[#667085]" />
+                        <Download className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
                       </a>
                     ))}
                   </div>
@@ -627,33 +627,33 @@ export const ListingDetailPage: React.FC = () => {
             </div>
 
             {/* Dedicated Seller Company Credibility & Support Card */}
-            <div className="rounded-md border border-[#E5EAF0] bg-white p-6">
+            <div className="rounded-md border border-[#E2E8F0] bg-white p-6">
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-[#2457C5]">
+                  <p className="text-xs font-bold uppercase tracking-wider text-[#1E4FD6]">
                     Supplier Business Profile
                   </p>
-                  <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-[#10243A]">
-                    <Building2 className="h-5 w-5 text-[#2457C5]" />
+                  <h2 className="mt-1 flex items-center gap-2 font-display text-lg font-bold text-[#0F233C]">
+                    <Building2 className="h-5 w-5 text-[#1E4FD6]" />
                     <span>{listing.sellerCompany}</span>
                   </h2>
-                  <p className="mt-1 text-xs text-[#667085]">
+                  <p className="mt-1 text-xs text-[#64748B]">
                     Primary Contact: {listing.sellerName} · {listing.sellerCity}
                   </p>
                 </div>
 
                 <Link
                   to={`/seller/${listing.sellerId}`}
-                  className="inline-flex h-9 items-center rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3.5 text-xs font-semibold text-[#10243A] transition-colors hover:border-[#2457C5] hover:bg-white hover:text-[#2457C5] whitespace-nowrap"
+                  className="inline-flex h-9 items-center rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:bg-white hover:text-[#1E4FD6] whitespace-nowrap"
                 >
                   View Seller Storefront →
                 </Link>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E5EAF0] pt-4 text-xs sm:grid-cols-2">
-                <div className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA]/70 px-3.5 py-2.5">
-                  <p className="text-[11px] text-[#667085]">Verification Status</p>
-                  <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#10243A]">
+              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-4 text-xs sm:grid-cols-2">
+                <div className="rounded-md border border-[#E2E8F0] bg-[#F4F6F9]/70 px-3.5 py-2.5">
+                  <p className="text-[11px] text-[#64748B]">Verification Status</p>
+                  <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#0F233C]">
                     {listing.sellerVerified ? (
                       <>
                         <ShieldCheck className="h-4 w-4 text-emerald-600" />
@@ -665,9 +665,9 @@ export const ListingDetailPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA]/70 px-3.5 py-2.5">
-                  <p className="text-[11px] text-[#667085]">GST / Tax Status</p>
-                  <p className="mt-0.5 font-mono font-semibold text-[#10243A]">
+                <div className="rounded-md border border-[#E2E8F0] bg-[#F4F6F9]/70 px-3.5 py-2.5">
+                  <p className="text-[11px] text-[#64748B]">GST / Tax Status</p>
+                  <p className="mt-0.5 font-mono font-semibold text-[#0F233C]">
                     {listing.gstNumber
                       ? `GSTIN: ${listing.gstNumber}`
                       : listing.gstApplicable === false
@@ -689,9 +689,9 @@ export const ListingDetailPage: React.FC = () => {
 
           {/* Right Column: Sticky Pricing, Wishlist/Compare & Enquiry/Quotation Panel */}
           <div className="space-y-6 lg:col-span-5 lg:sticky lg:top-[122px]">
-            <div className="rounded-md border border-[#E5EAF0] bg-white p-6 shadow-xs lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto no-scrollbar">
+            <div className="rounded-md border border-[#E2E8F0] bg-white p-6 shadow-xs lg:max-h-[calc(100vh-140px)] lg:overflow-y-auto no-scrollbar">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-mono text-xs font-bold text-[#2457C5]">
+                <span className="font-mono text-xs font-bold text-[#1E4FD6]">
                   {listing.listingCode} · {listing.categoryName}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -702,7 +702,7 @@ export const ListingDetailPage: React.FC = () => {
                     className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       watched
                         ? 'border-rose-200 bg-rose-50 text-rose-700'
-                        : 'border-[#E5EAF0] text-[#667085] hover:border-[#2457C5] hover:text-[#172B43]'
+                        : 'border-[#E2E8F0] text-[#64748B] hover:border-[#1E4FD6] hover:text-[#0F172A]'
                     }`}
                   >
                     <Heart className={`h-3.5 w-3.5 ${watched ? 'fill-current' : ''}`} />
@@ -714,8 +714,8 @@ export const ListingDetailPage: React.FC = () => {
                     aria-pressed={compared}
                     className={`inline-flex items-center gap-1 rounded-md border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
                       compared
-                        ? 'border-[#2457C5] bg-[#2457C5]/10 text-[#2457C5]'
-                        : 'border-[#E5EAF0] text-[#667085] hover:bg-[#F5F7FA]'
+                        ? 'border-[#1E4FD6] bg-[#1E4FD6]/10 text-[#1E4FD6]'
+                        : 'border-[#E2E8F0] text-[#64748B] hover:bg-[#F4F6F9]'
                     }`}
                   >
                     {compared ? <Check className="h-3.5 w-3.5" /> : <Scale className="h-3.5 w-3.5" />}
@@ -724,7 +724,7 @@ export const ListingDetailPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleShare}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#E5EAF0] px-2.5 py-1.5 text-xs font-semibold text-[#667085] hover:bg-[#F5F7FA]"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] px-2.5 py-1.5 text-xs font-semibold text-[#64748B] hover:bg-[#F4F6F9]"
                   >
                     <Share2 className="h-3.5 w-3.5" />
                     <span>Share</span>
@@ -736,7 +736,7 @@ export const ListingDetailPage: React.FC = () => {
                       setReportSubmitted(false);
                       setReportOpen(true);
                     }}
-                    className="inline-flex items-center gap-1 rounded-md border border-[#E5EAF0] px-2.5 py-1.5 text-xs font-semibold text-[#667085] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
+                    className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] px-2.5 py-1.5 text-xs font-semibold text-[#64748B] hover:border-red-200 hover:bg-red-50 hover:text-red-700"
                     title="Report suspicious or inaccurate listing"
                   >
                     <Flag className="h-3.5 w-3.5" />
@@ -751,22 +751,22 @@ export const ListingDetailPage: React.FC = () => {
                 </p>
               )}
 
-              <h1 className="mt-3 font-display text-xl font-extrabold leading-snug text-[#10243A] sm:text-2xl">
+              <h1 className="mt-3 font-display text-xl font-extrabold leading-snug text-[#0F233C] sm:text-2xl">
                 {listing.title}
               </h1>
 
               {/* Price & Direct Trade Actions Box */}
-              <div className="mt-4 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-4">
-                <p className="text-xs font-medium text-[#667085]">
+              <div className="mt-4 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-4">
+                <p className="text-xs font-medium text-[#64748B]">
                   Indicative Price {listing.price > 0 ? `(${listing.priceUnit})` : ''}
                 </p>
                 <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
-                  <span className="font-mono text-2xl font-extrabold text-[#10243A] tabular-nums">
+                  <span className="font-mono text-2xl font-extrabold text-[#0F233C] tabular-nums">
                     {listing.price > 0
                       ? formatMoney(listing.price, listing.currency || 'INR')
                       : 'Price on Request'}
                   </span>
-                  <span className="text-xs font-semibold text-[#2457C5]">
+                  <span className="text-xs font-semibold text-[#1E4FD6]">
                     {listing.price <= 0
                       ? 'Request Direct Quote'
                       : listing.negotiable
@@ -780,9 +780,9 @@ export const ListingDetailPage: React.FC = () => {
                   )}
                 </div>
 
-                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#667085]">
+                <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#64748B]">
                   <span className="inline-flex items-center gap-1.5">
-                    <MapPin className="h-3.5 w-3.5 text-[#2457C5]" />
+                    <MapPin className="h-3.5 w-3.5 text-[#1E4FD6]" />
                     <span>
                       {listing.location}
                       {listing.country ? ` (${listing.country})` : ''}
@@ -790,7 +790,7 @@ export const ListingDetailPage: React.FC = () => {
                   </span>
                   <span>
                     Available:{' '}
-                    <strong className="font-mono text-[#10243A] tabular-nums">
+                    <strong className="font-mono text-[#0F233C] tabular-nums">
                       {listing.quantity} {listing.unit}
                     </strong>
                     {listing.moq && listing.moq > 1 ? ` · MOQ ${listing.moq}` : ''}
@@ -802,7 +802,7 @@ export const ListingDetailPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => scrollToEnquiry('inquiry')}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#2457C5] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1D48A8] whitespace-nowrap"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md bg-[#1E4FD6] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
                   >
                     <MessageSquare className="h-3.5 w-3.5" />
                     <span>Send Direct Enquiry</span>
@@ -810,7 +810,7 @@ export const ListingDetailPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => scrollToEnquiry('quotation')}
-                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-[#2457C5] bg-white px-3 text-xs font-semibold text-[#2457C5] transition-colors hover:bg-[#2457C5]/5 whitespace-nowrap"
+                    className="inline-flex h-10 items-center justify-center gap-1.5 rounded-md border border-[#1E4FD6] bg-white px-3 text-xs font-semibold text-[#1E4FD6] transition-colors hover:bg-[#1E4FD6]/5 whitespace-nowrap"
                   >
                     <FileText className="h-3.5 w-3.5" />
                     <span>Request Quotation</span>
@@ -819,7 +819,7 @@ export const ListingDetailPage: React.FC = () => {
               </div>
 
               {/* Direct Seller Contact Strip */}
-              <div className="mt-5 border-t border-[#E5EAF0] pt-4">
+              <div className="mt-5 border-t border-[#E2E8F0] pt-4">
                 {user ? (
                   (listing.sellerPhone && listing.showPhonePublicly !== false) ||
                   (listing.sellerEmail && listing.showEmailPublicly !== false) ? (
@@ -827,7 +827,7 @@ export const ListingDetailPage: React.FC = () => {
                       {listing.sellerPhone && listing.showPhonePublicly !== false && (
                         <a
                           href={buildTelHref(listing.sellerPhone)}
-                          className="inline-flex h-9 flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-md bg-[#10243A] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#2457C5]"
+                          className="inline-flex h-9 flex-1 min-w-[140px] items-center justify-center gap-1.5 rounded-md bg-[#0F233C] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6]"
                         >
                           <Phone className="h-3.5 w-3.5" />
                           <span>Call ({listing.sellerPhone})</span>
@@ -854,7 +854,7 @@ export const ListingDetailPage: React.FC = () => {
                           href={`mailto:${listing.sellerEmail}?subject=${encodeURIComponent(
                             `Inquiry for ${listing.listingCode}: ${listing.title}`
                           )}`}
-                          className="inline-flex h-9 flex-1 min-w-[120px] items-center justify-center gap-1.5 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs font-semibold text-[#172B43] transition-colors hover:border-[#2457C5] hover:bg-white hover:text-[#2457C5]"
+                          className="inline-flex h-9 flex-1 min-w-[120px] items-center justify-center gap-1.5 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs font-semibold text-[#0F172A] transition-colors hover:border-[#1E4FD6] hover:bg-white hover:text-[#1E4FD6]"
                         >
                           <Mail className="h-3.5 w-3.5" />
                           <span>Email</span>
@@ -862,14 +862,14 @@ export const ListingDetailPage: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <div className="rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2.5 text-xs text-[#667085]">
+                    <div className="rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2.5 text-xs text-[#64748B]">
                       Hidden by seller privacy — use the Direct Inquiry or Request Quote form below.
                     </div>
                   )
                 ) : (
-                  <div className="flex items-center justify-between gap-2 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 py-2.5 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-mono text-[#667085]">
-                      <Lock className="h-3.5 w-3.5 text-[#2457C5]" />
+                  <div className="flex items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-2.5 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-mono text-[#64748B]">
+                      <Lock className="h-3.5 w-3.5 text-[#1E4FD6]" />
                       {listing.showPhonePublicly === false && listing.showEmailPublicly === false
                         ? 'Private seller contact — use Direct Inquiry below'
                         : maskedPhone}
@@ -877,7 +877,7 @@ export const ListingDetailPage: React.FC = () => {
                     {!(listing.showPhonePublicly === false && listing.showEmailPublicly === false) && (
                       <Link
                         to="/login"
-                        className="font-semibold text-[#2457C5] hover:underline whitespace-nowrap"
+                        className="font-semibold text-[#1E4FD6] hover:underline whitespace-nowrap"
                       >
                         Sign in to reveal →
                       </Link>
@@ -887,18 +887,18 @@ export const ListingDetailPage: React.FC = () => {
               </div>
 
               {/* Send Direct Inquiry, Formal Quotation, or Buy Now / Negotiate / Bulk Order */}
-              <div id="inquiry" className="mt-5 border-t border-[#E5EAF0] pt-5 scroll-mt-24">
+              <div id="inquiry" className="mt-5 border-t border-[#E2E8F0] pt-5 scroll-mt-24">
                 {user && isStaffRole(user.role) ? (
-                  <div className="rounded-md border border-[#2457C5]/25 bg-[#F5F7FA] p-4 text-xs text-[#10243A]">
-                    <p className="font-bold text-[#10243A]">
+                  <div className="rounded-md border border-[#1E4FD6]/25 bg-[#F4F6F9] p-4 text-xs text-[#0F233C]">
+                    <p className="font-bold text-[#0F233C]">
                       Staff / Admin Moderation View ({ROLE_LABELS[user.role]})
                     </p>
-                    <p className="mt-1 text-[#667085]">
+                    <p className="mt-1 text-[#64748B]">
                       Administrative and staff profiles do not place buyer inquiries, RFQs, or orders. Use the Admin Operations Console to review or moderate this listing.
                     </p>
                     <Link
                       to="/dashboard/admin?tab=marketplace_ads"
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[#10243A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2457C5]"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[#0F233C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
                     >
                       Open in Admin Moderation →
                     </Link>
@@ -911,14 +911,14 @@ export const ListingDetailPage: React.FC = () => {
                     </p>
                     <Link
                       to="/dashboard/seller"
-                      className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[#10243A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2457C5]"
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-[#0F233C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
                     >
                       Return to Seller Console →
                     </Link>
                   </div>
                 ) : (
                   <>
-                    <div className="flex rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-1">
+                    <div className="flex rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-1">
                       <button
                         type="button"
                         onClick={() => {
@@ -927,8 +927,8 @@ export const ListingDetailPage: React.FC = () => {
                         }}
                         className={`flex-1 rounded py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                           actionTab === 'inquiry'
-                            ? 'bg-white text-[#10243A] shadow-2xs'
-                            : 'text-[#667085] hover:text-[#172B43]'
+                            ? 'bg-white text-[#0F233C] shadow-2xs'
+                            : 'text-[#64748B] hover:text-[#0F172A]'
                         }`}
                       >
                         Direct Enquiry
@@ -941,8 +941,8 @@ export const ListingDetailPage: React.FC = () => {
                         }}
                         className={`flex-1 rounded py-1.5 text-xs font-semibold transition-colors whitespace-nowrap ${
                           actionTab === 'quotation'
-                            ? 'bg-white text-[#10243A] shadow-2xs'
-                            : 'text-[#667085] hover:text-[#172B43]'
+                            ? 'bg-white text-[#0F233C] shadow-2xs'
+                            : 'text-[#64748B] hover:text-[#0F172A]'
                         }`}
                       >
                         Request Quotation
@@ -981,14 +981,14 @@ export const ListingDetailPage: React.FC = () => {
                               value={buyerName}
                               onChange={(e) => setBuyerName(e.target.value)}
                               placeholder="Your Name *"
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                             <input
                               type="text"
                               value={buyerCompany}
                               onChange={(e) => setBuyerCompany(e.target.value)}
                               placeholder="Company Name"
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                             <input
                               type="tel"
@@ -996,7 +996,7 @@ export const ListingDetailPage: React.FC = () => {
                               value={buyerPhone}
                               onChange={(e) => setBuyerPhone(e.target.value)}
                               placeholder="Phone Number *"
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                             <input
                               type="email"
@@ -1004,21 +1004,21 @@ export const ListingDetailPage: React.FC = () => {
                               value={buyerEmail}
                               onChange={(e) => setBuyerEmail(e.target.value)}
                               placeholder="Email *"
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                             <input
                               type="text"
                               value={quantityRequired}
                               onChange={(e) => setQuantityRequired(e.target.value)}
                               placeholder={`Quantity (e.g. ${listing.quantity} ${listing.unit})`}
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                             <input
                               type="number"
                               value={offerPrice}
                               onChange={(e) => setOfferPrice(e.target.value)}
                               placeholder="Offer Price (₹ optional)"
-                              className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                              className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                           </div>
                           <textarea
@@ -1027,12 +1027,12 @@ export const ListingDetailPage: React.FC = () => {
                             value={message}
                             onChange={(e) => setMessage(e.target.value)}
                             placeholder="Ask about inspection, GST billing, delivery terms, or negotiate pricing..."
-                            className="w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                            className="w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                           />
                           <button
                             type="submit"
                             disabled={sending}
-                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#2457C5] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1D48A8] disabled:opacity-60"
+                            className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] disabled:opacity-60"
                           >
                             <Send className="h-3.5 w-3.5" />
                             <span>{sending ? 'Sending...' : 'Send Direct Seller Inquiry (Free)'}</span>
@@ -1078,14 +1078,14 @@ export const ListingDetailPage: React.FC = () => {
                             value={quantityRequired}
                             onChange={(e) => setQuantityRequired(e.target.value)}
                             placeholder={`Required Qty (e.g. ${listing.quantity} ${listing.unit})`}
-                            className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                            className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                           />
                           <input
                             type="number"
                             value={offerPrice}
                             onChange={(e) => setOfferPrice(e.target.value)}
                             placeholder="Target Rate (₹ optional)"
-                            className="h-9 rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                            className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                           />
                         </div>
                         <textarea
@@ -1093,12 +1093,12 @@ export const ListingDetailPage: React.FC = () => {
                           value={message}
                           onChange={(e) => setMessage(e.target.value)}
                           placeholder="Specify delivery city, GST invoicing preference, inspection needs, or payment terms..."
-                          className="w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-2.5 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                          className="w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                         />
                         <button
                           type="submit"
                           disabled={sending || !user}
-                          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#10243A] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#2457C5] disabled:opacity-50"
+                          className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-md bg-[#0F233C] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] disabled:opacity-50"
                         >
                           <FileText className="h-3.5 w-3.5" />
                           <span>{sending ? 'Submitting...' : 'Submit Formal Quotation Request'}</span>
@@ -1108,10 +1108,10 @@ export const ListingDetailPage: React.FC = () => {
                   </>
                 )}
 
-                <div className="mt-4 border-t border-[#E5EAF0] pt-3">
+                <div className="mt-4 border-t border-[#E2E8F0] pt-3">
                   <Link
                     to={`/logistics-inspection?listingCode=${encodeURIComponent(listing.listingCode)}`}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#2457C5] hover:underline"
+                    className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1E4FD6] hover:underline"
                   >
                     <Truck className="h-3.5 w-3.5" />
                     <span>Request Material Inspection or Transport for {listing.listingCode} →</span>
@@ -1142,19 +1142,19 @@ export const ListingDetailPage: React.FC = () => {
           const similarItems = [...sameCategory, ...sameType].slice(0, 4);
           if (similarItems.length === 0) return null;
           return (
-            <ScrollReveal className="mt-12 border-t border-[#E5EAF0] pt-10">
+            <ScrollReveal className="mt-12 border-t border-[#E2E8F0] pt-10">
               <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[#10243A]">
+                  <h2 className="font-display text-2xl font-bold text-[#0F233C]">
                     Related Industrial Products
                   </h2>
-                  <p className="mt-1 text-sm text-[#667085]">
+                  <p className="mt-1 text-sm text-[#64748B]">
                     Similar {listing.categoryName.toLowerCase()} and {listing.listingType} stock from verified sellers.
                   </p>
                 </div>
                 <Link
                   to={`/marketplace?category=${encodeURIComponent(listing.categorySlug)}`}
-                  className="text-xs font-semibold text-[#2457C5] hover:underline"
+                  className="text-xs font-semibold text-[#1E4FD6] hover:underline"
                 >
                   View All {listing.categoryName} →
                 </Link>
@@ -1186,19 +1186,19 @@ export const ListingDetailPage: React.FC = () => {
 
           if (recentItems.length === 0) return null;
           return (
-            <ScrollReveal className="mt-10 border-t border-[#E5EAF0] pt-10">
+            <ScrollReveal className="mt-10 border-t border-[#E2E8F0] pt-10">
               <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <h2 className="font-display text-2xl font-bold text-[#10243A]">
+                  <h2 className="font-display text-2xl font-bold text-[#0F233C]">
                     Recently Viewed Products
                   </h2>
-                  <p className="mt-1 text-sm text-[#667085]">
+                  <p className="mt-1 text-sm text-[#64748B]">
                     Quickly revisit industrial assets you inspected during this session.
                   </p>
                 </div>
                 <Link
                   to="/marketplace"
-                  className="text-xs font-semibold text-[#2457C5] hover:underline"
+                  className="text-xs font-semibold text-[#1E4FD6] hover:underline"
                 >
                   Browse Full Catalogue →
                 </Link>
@@ -1215,15 +1215,15 @@ export const ListingDetailPage: React.FC = () => {
 
       {/* Mobile Sticky Bottom Enquiry Action Bar (< lg) */}
       {!isStaffRole(user?.role) && user?.role !== 'seller' && (
-        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E5EAF0] bg-white px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,36,58,0.08)] lg:hidden">
+        <div className="fixed bottom-0 left-0 right-0 z-30 border-t border-[#E2E8F0] bg-white px-4 py-2.5 shadow-[0_-6px_20px_rgba(16,36,58,0.08)] lg:hidden">
           <div className="mx-auto flex max-w-[1440px] items-center justify-between gap-3">
             <div className="min-w-0">
-              <p className="font-mono text-sm font-extrabold text-[#10243A] tabular-nums truncate">
+              <p className="font-mono text-sm font-extrabold text-[#0F233C] tabular-nums truncate">
                 {listing.price > 0
                   ? formatMoney(listing.price, listing.currency || 'INR')
                   : 'Price on Request'}
               </p>
-              <p className="truncate text-[11px] text-[#667085]">
+              <p className="truncate text-[11px] text-[#64748B]">
                 {listing.quantity} {listing.unit} · {listing.city}
               </p>
             </div>
@@ -1231,14 +1231,14 @@ export const ListingDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => scrollToEnquiry('quotation')}
-                className="inline-flex h-10 items-center rounded-md border border-[#E5EAF0] bg-white px-3 text-xs font-semibold text-[#10243A]"
+                className="inline-flex h-10 items-center rounded-md border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F233C]"
               >
                 Request Quote
               </button>
               <button
                 type="button"
                 onClick={() => scrollToEnquiry('inquiry')}
-                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#2457C5] px-4 text-xs font-semibold text-white"
+                className="inline-flex h-10 items-center gap-1.5 rounded-md bg-[#1E4FD6] px-4 text-xs font-semibold text-white"
               >
                 <Send className="h-3.5 w-3.5" />
                 <span>Send Enquiry</span>
@@ -1291,7 +1291,7 @@ export const ListingDetailPage: React.FC = () => {
                       setSelectedIdx((prev) => (prev - 1 + validImages.length) % validImages.length)
                     }
                     aria-label="Previous enlarged photo"
-                    className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#10243A]/80 text-white hover:bg-[#10243A]"
+                    className="absolute left-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#0F233C]/80 text-white hover:bg-[#0F233C]"
                   >
                     <ChevronLeft className="h-5 w-5" />
                   </button>
@@ -1299,7 +1299,7 @@ export const ListingDetailPage: React.FC = () => {
                     type="button"
                     onClick={() => setSelectedIdx((prev) => (prev + 1) % validImages.length)}
                     aria-label="Next enlarged photo"
-                    className="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#10243A]/80 text-white hover:bg-[#10243A]"
+                    className="absolute right-2 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-md border border-white/25 bg-[#0F233C]/80 text-white hover:bg-[#0F233C]"
                   >
                     <ChevronRight className="h-5 w-5" />
                   </button>
@@ -1341,28 +1341,28 @@ export const ListingDetailPage: React.FC = () => {
             animate={prefersReducedMotion ? undefined : { opacity: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0 }}
             transition={{ duration: 0.18, ease: ENTERPRISE_EASE }}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-[#10243A]/60 p-4"
+            className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F233C]/60 p-4"
           >
             <motion.div
               initial={prefersReducedMotion ? undefined : { opacity: 0, y: 10 }}
               animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, y: 8 }}
               transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-              className="w-full max-w-md rounded-md border border-[#E5EAF0] bg-white p-6 shadow-xl"
+              className="w-full max-w-md rounded-md border border-[#E2E8F0] bg-white p-6 shadow-xl"
             >
-              <div className="flex items-start justify-between gap-3 border-b border-[#E5EAF0] pb-3">
+              <div className="flex items-start justify-between gap-3 border-b border-[#E2E8F0] pb-3">
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-[#2457C5]">
+                  <span className="font-mono text-[11px] font-bold text-[#1E4FD6]">
                     Moderation Alert · {listing.listingCode}
                   </span>
-                  <h3 className="font-display text-lg font-bold text-[#10243A]">
+                  <h3 className="font-display text-lg font-bold text-[#0F233C]">
                     Report Suspicious or Inaccurate Ad
                   </h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setReportOpen(false)}
-                  className="rounded-md p-1 text-[#667085] hover:bg-[#F5F7FA]"
+                  className="rounded-md p-1 text-[#64748B] hover:bg-[#F4F6F9]"
                   aria-label="Close report modal"
                 >
                   <X className="h-5 w-5" />
@@ -1382,7 +1382,7 @@ export const ListingDetailPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setReportOpen(false)}
-                    className="rounded-md bg-[#10243A] px-4 py-2 font-semibold text-white hover:bg-[#2457C5]"
+                    className="rounded-md bg-[#0F233C] px-4 py-2 font-semibold text-white hover:bg-[#1E4FD6]"
                   >
                     Close
                   </button>
@@ -1395,13 +1395,13 @@ export const ListingDetailPage: React.FC = () => {
                     </p>
                   )}
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Issue Category *
                     </label>
                     <select
                       value={reportReason}
                       onChange={(e) => setReportReason(e.target.value)}
-                      className="mt-1 h-10 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1 h-10 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     >
                       <option value="Fake / Fraudulent Listing">Fake / Fraudulent Listing</option>
                       <option value="Incorrect Price or Quantity">Incorrect Price or Quantity</option>
@@ -1413,7 +1413,7 @@ export const ListingDetailPage: React.FC = () => {
 
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Your Name *
                       </label>
                       <input
@@ -1421,11 +1421,11 @@ export const ListingDetailPage: React.FC = () => {
                         required
                         value={reportName}
                         onChange={(e) => setReportName(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43]"
+                        className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Your Email *
                       </label>
                       <input
@@ -1433,13 +1433,13 @@ export const ListingDetailPage: React.FC = () => {
                         required
                         value={reportEmail}
                         onChange={(e) => setReportEmail(e.target.value)}
-                        className="mt-1 h-9 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 text-xs text-[#172B43]"
+                        className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A]"
                       />
                     </div>
                   </div>
 
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Additional Details
                     </label>
                     <textarea
@@ -1447,7 +1447,7 @@ export const ListingDetailPage: React.FC = () => {
                       value={reportDetails}
                       onChange={(e) => setReportDetails(e.target.value)}
                       placeholder="Share why this ad appears suspicious, inaccurate, or outdated..."
-                      className="mt-1 w-full rounded-md border border-[#E5EAF0] bg-[#F5F7FA] p-2.5 text-xs text-[#172B43]"
+                      className="mt-1 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-2.5 text-xs text-[#0F172A]"
                     />
                   </div>
 
@@ -1455,7 +1455,7 @@ export const ListingDetailPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setReportOpen(false)}
-                      className="rounded-md border border-[#E5EAF0] px-4 py-2 text-xs font-semibold text-[#667085]"
+                      className="rounded-md border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#64748B]"
                     >
                       Cancel
                     </button>

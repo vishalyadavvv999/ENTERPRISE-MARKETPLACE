@@ -215,15 +215,15 @@ const DEFAULT_BANNERS: WebsiteBannerSlide[] = [
     active: true,
   },
   {
-    id: 'construction',
-    imageUrl: '/src/assets/images/hero_slide_construction_1796888079308.jpg',
-    alt: 'Heavy construction equipment including hydraulic excavators, cranes, and diesel generators',
-    themeLabel: 'Construction, Heavy Fleet & Export Cargo',
-    headline: 'Heavy Fleet, Cranes & International Export Trade',
+    id: 'logistics',
+    imageUrl: '/src/assets/images/hero_slide_warehouse_1796888079462.jpg',
+    alt: 'Industrial warehousing and international export logistics hub with crated equipment and forklifts',
+    themeLabel: 'International Logistics & Export Corridors',
+    headline: 'Global Warehousing, Freight & Export Trade',
     description:
-      'Acquire excavators, hydra cranes, batching plants, and industrial DG sets from verified contractors, exporters, and OEM distributors.',
-    ctaLabel: 'Browse Heavy Equipment',
-    ctaTo: '/marketplace?category=construction-equipment',
+      'Trade FOB, CIF, EXW, and domestic container lots across India, UAE, Europe, and Southeast Asia with verified GST and IEC company profiles.',
+    ctaLabel: 'Explore Global Trade',
+    ctaTo: '/marketplace?exporterOnly=true',
     active: true,
   },
 ];
@@ -1211,7 +1211,13 @@ function loadLocalStore(): LocalStoreState {
               }
               return item;
             })
-          : seed.listings;
+          : [...seed.listings];
+      for (const defListing of seed.listings) {
+        if (!hydratedListings.some((l) => l.id === defListing.id)) {
+          hydratedListings.push(defListing);
+          storeUpgraded = true;
+        }
+      }
 
       const hydratedAuctions =
         Array.isArray(raw.auctions) && raw.auctions.length > 0

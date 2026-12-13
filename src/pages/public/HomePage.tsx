@@ -1,12 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  Award,
   CheckCircle2,
+  ChevronRight,
   ClipboardList,
   ExternalLink,
+  Gavel,
   Globe,
+  Heart,
+  Layers,
   MapPin,
   MessageSquare,
   PlusCircle,
@@ -15,7 +20,7 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
-import { INDUSTRIAL_HUB_CITIES } from '../../data/categories';
+import { INDUSTRIAL_HUB_CITIES, OFFICIAL_AUCTION_SERVICES } from '../../data/categories';
 import { authService, VerifiedSellerSummary } from '../../services/authService';
 import { AssetVisual } from '../../components/common/AssetVisual';
 import { HeroCarousel } from '../../components/home/HeroCarousel';
@@ -24,26 +29,106 @@ import { ListingCard } from '../../components/marketplace/ListingCard';
 import { AdminContactCard } from '../../components/common/AdminContactCard';
 import { formatDateShort, formatMoney } from '../../utils/formatters';
 
-const DEFAULT_FEATURED_CATEGORY_SLUGS = [
-  'machinery',
-  'cnc-machines',
-  'electrical-items',
-  'ms-scrap',
-  'hms-scrap',
-  'copper',
-  'aluminium',
-  'plastic',
-  'cable-scrap',
-  'construction-equipment',
-  'surplus-materials',
-  'used-equipment',
+interface SignatureVerticalSpec {
+  id: string;
+  label: string;
+  slug: string;
+  to: string;
+  imageUrl: string;
+  hsn: string;
+  isScrapAggregate?: boolean;
+}
+
+const SIGNATURE_VERTICALS: SignatureVerticalSpec[] = [
+  {
+    id: 'sig-machinery',
+    label: 'Industrial Machinery',
+    slug: 'machinery',
+    to: '/marketplace?category=machinery',
+    imageUrl: '/src/assets/images/asset_cnc_lathe_1796240690876.jpg',
+    hsn: '8458 / 8462',
+  },
+  {
+    id: 'sig-metal-scrap',
+    label: 'Metal Scrap',
+    slug: 'hms-scrap',
+    to: '/marketplace?type=scrap',
+    imageUrl: '/src/assets/images/scrap_ferrous_hms_1796366787578.jpg',
+    hsn: '7204 / 7404',
+    isScrapAggregate: true,
+  },
+  {
+    id: 'sig-electrical',
+    label: 'Electrical Equipment',
+    slug: 'electrical-items',
+    to: '/marketplace?category=electrical-items',
+    imageUrl: '/src/assets/images/asset_power_transformer_1796240691109.jpg',
+    hsn: '8504 / 8501',
+  },
+  {
+    id: 'sig-construction',
+    label: 'Construction Equipment',
+    slug: 'construction-equipment',
+    to: '/marketplace?category=construction-equipment',
+    imageUrl: '/src/assets/images/construction_heavy_machinery_1796746741442.jpg',
+    hsn: '8429 / 8430',
+  },
+  {
+    id: 'sig-factory',
+    label: 'Plant & Factory Equipment',
+    slug: 'factory-equipment',
+    to: '/marketplace?category=factory-equipment',
+    imageUrl: '/src/assets/images/factory_forklift_crane_1796367284991.jpg',
+    hsn: '8479 / 7308',
+  },
+  {
+    id: 'sig-surplus',
+    label: 'Surplus Materials',
+    slug: 'surplus-materials',
+    to: '/marketplace?category=surplus-materials',
+    imageUrl: '/src/assets/images/industrial_bearings_valves_surplus_1796747359802.jpg',
+    hsn: '7208 / 8482',
+  },
+  {
+    id: 'sig-ewaste',
+    label: 'E-Waste',
+    slug: 'e-waste',
+    to: '/marketplace?category=e-waste',
+    imageUrl: '/src/assets/images/scrap_ewaste_servers_1796367284953.jpg',
+    hsn: '8549',
+  },
+  {
+    id: 'sig-tools',
+    label: 'Industrial Tools',
+    slug: 'industrial-tools',
+    to: '/marketplace?category=industrial-tools',
+    imageUrl: '/src/assets/images/cat_industrial_tools_1797169922885.jpg',
+    hsn: '8207 / 8467',
+  },
+  {
+    id: 'sig-raw',
+    label: 'Raw Materials',
+    slug: 'raw-materials',
+    to: '/marketplace?category=raw-materials',
+    imageUrl: '/src/assets/images/cat_raw_materials_1797169923873.jpg',
+    hsn: '7207 / 3901',
+  },
+  {
+    id: 'sig-packaging',
+    label: 'Packaging Materials',
+    slug: 'packaging-materials',
+    to: '/marketplace?category=packaging-materials',
+    imageUrl: '/src/assets/images/cat_packaging_materials_1797169923518.jpg',
+    hsn: '4819 / 3923',
+  },
 ];
 
-const SCRAP_YARD_IMAGE = '/src/assets/images/scrap_metal_yard_aerial_1796746741263.jpg';
+const SIGNATURE_SLUGS = new Set(SIGNATURE_VERTICALS.map((v) => v.slug));
+const SCRAP_Yard_IMAGE = '/src/assets/images/scrap_metal_yard_aerial_1796746741263.jpg';
 const WORKSHOP_VMC_IMAGE = '/src/assets/images/cnc_vmc_machining_center_1796747360684.jpg';
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
-type ShowcaseTab = 'featured' | 'trending' | 'recent';
+type FeaturedTab = 'featured' | 'trending';
 
 export const HomePage: React.FC = () => {
   const { user } = useAuth();
@@ -54,13 +139,11 @@ export const HomePage: React.FC = () => {
     monetizationSettings,
     siteConfig,
     contactInfo,
+    watchlist,
     submitBusinessInquiry,
   } = useMarketplace();
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCity, setSelectedCity] = useState('all');
-  const [selectedCat, setSelectedCat] = useState('all');
-  const [activeShowcaseTab, setActiveShowcaseTab] = useState<ShowcaseTab>('featured');
+  const [activeFeaturedTab, setActiveFeaturedTab] = useState<FeaturedTab>('featured');
   const [verifiedSellers, setVerifiedSellers] = useState<VerifiedSellerSummary[]>([]);
   const prefersReducedMotion = useReducedMotion();
 
@@ -75,7 +158,6 @@ export const HomePage: React.FC = () => {
   const [enqError, setEnqError] = useState('');
   const [enqSuccessCode, setEnqSuccessCode] = useState('');
 
-  const navigate = useNavigate();
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
 
   useEffect(() => {
@@ -113,22 +195,25 @@ export const HomePage: React.FC = () => {
     );
   }, [listings]);
 
-  const featuredCategorySlugs = useMemo(() => {
-    return siteConfig.featuredCategorySlugs && siteConfig.featuredCategorySlugs.length > 0
-      ? siteConfig.featuredCategorySlugs
-      : DEFAULT_FEATURED_CATEGORY_SLUGS;
-  }, [siteConfig.featuredCategorySlugs]);
+  const signatureCategoriesWithCounts = useMemo(() => {
+    const catBySlug = new Map(categories.map((c) => [c.slug, c]));
+    return SIGNATURE_VERTICALS.map((spec) => {
+      const cat = catBySlug.get(spec.slug);
+      const count = spec.isScrapAggregate
+        ? activeListings.filter((l) => l.listingType === 'scrap').length
+        : activeListings.filter((l) => l.categorySlug === spec.slug).length;
+      return {
+        ...spec,
+        imageUrl: cat?.imageUrl || spec.imageUrl,
+        hsn: cat?.hsnChapter || spec.hsn,
+        count,
+      };
+    });
+  }, [categories, activeListings]);
 
-  const featuredCategories = useMemo(() => {
-    const map = new Map(categories.map((c) => [c.slug, c]));
-    return featuredCategorySlugs
-      .map((slug) => map.get(slug))
-      .filter((c): c is (typeof categories)[number] => Boolean(c));
-  }, [categories, featuredCategorySlugs]);
-
-  const remainingCategories = useMemo(
-    () => categories.filter((c) => !featuredCategorySlugs.includes(c.slug)),
-    [categories, featuredCategorySlugs]
+  const additionalCategories = useMemo(
+    () => categories.filter((c) => !SIGNATURE_SLUGS.has(c.slug)).slice(0, 12),
+    [categories]
   );
 
   // Featured Products (prioritize admin-curated featuredListingIds from siteConfig)
@@ -144,7 +229,7 @@ export const HomePage: React.FC = () => {
     return [...curated, ...flagged, ...rest].slice(0, 4);
   }, [activeListings, siteConfig.featuredListingIds]);
 
-  // Trending Industrial Products
+  // Most Viewed Products
   const trendingProducts = useMemo(() => {
     const featuredIds = new Set(featuredProducts.map((l) => l.id));
     const sortedByViews = [...activeListings].sort(
@@ -154,19 +239,15 @@ export const HomePage: React.FC = () => {
     return (nonDuplicate.length >= 4 ? nonDuplicate : sortedByViews).slice(0, 4);
   }, [activeListings, featuredProducts]);
 
-  // Recently Added Products
-  const recentlyAddedProducts = useMemo(() => {
+  const displayedFeaturedProducts =
+    activeFeaturedTab === 'trending' ? trendingProducts : featuredProducts;
+
+  // Latest Marketplace Listings
+  const latestProducts = useMemo(() => {
     return [...activeListings]
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
       .slice(0, 4);
   }, [activeListings]);
-
-  const displayedShowcaseProducts =
-    activeShowcaseTab === 'trending'
-      ? trendingProducts
-      : activeShowcaseTab === 'recent'
-      ? recentlyAddedProducts
-      : featuredProducts;
 
   // Featured Machinery & Plant Equipment
   const machineryProducts = useMemo(() => {
@@ -240,14 +321,7 @@ export const HomePage: React.FC = () => {
     [openRequirements]
   );
 
-  const handleHeroSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    const params = new URLSearchParams();
-    if (searchQuery.trim()) params.set('q', searchQuery.trim());
-    if (selectedCity !== 'all') params.set('city', selectedCity);
-    if (selectedCat !== 'all') params.set('category', selectedCat);
-    navigate(`/marketplace?${params.toString()}`);
-  };
+  const highlightAuctionServices = useMemo(() => OFFICIAL_AUCTION_SERVICES.slice(0, 4), []);
 
   const handleBuyerEnquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -306,61 +380,216 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  return (
-    <div className="bg-[#F4F6F9] text-[#0F172A]">
-      {/* 1. 5-Slide Industrial Hero Carousel + Procurement Search Dock */}
-      <HeroCarousel
-        categories={categories}
-        banners={siteConfig.banners}
-        searchQuery={searchQuery}
-        onSearchQueryChange={setSearchQuery}
-        selectedCity={selectedCity}
-        onSelectedCityChange={setSelectedCity}
-        selectedCat={selectedCat}
-        onSelectedCatChange={setSelectedCat}
-        onSearchSubmit={handleHeroSearch}
-      />
+  const leadRfq = activeOpenRfqs[0];
 
-      {/* 2. Platform Live Volume Strip (Strictly Database-Driven Counts) */}
+  return (
+    <div className="bg-[#F6F8FB] text-[#0F172A]">
+      {/* 1. Signature 3-Column Desktop Hero Command Composition */}
+      <section className="border-b border-[#E2E8F0] bg-[#EEF2F7] py-4 lg:py-5">
+        <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+            {/* Left Rail: Category Navigation */}
+            <aside
+              aria-label="Industrial category quick navigation"
+              className="hidden flex-col justify-between overflow-hidden rounded-xl border border-[#DCE3ED] bg-white shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)] lg:col-span-3 lg:flex"
+            >
+              <div>
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#091729] px-4 py-3 text-white">
+                  <div className="flex items-center gap-2">
+                    <Layers className="h-4 w-4 text-[#E5D1A4]" />
+                    <span className="font-display text-xs font-bold tracking-wide uppercase">
+                      Industrial Categories
+                    </span>
+                  </div>
+                  <span className="font-mono text-[10px] font-semibold text-[#E5D1A4] tabular-nums">
+                    {categories.length}
+                  </span>
+                </div>
+
+                <ul className="divide-y divide-[#F1F5F9]">
+                  {signatureCategoriesWithCounts.map((cat) => (
+                    <li key={cat.id}>
+                      <Link
+                        to={cat.to}
+                        className="group flex items-center justify-between gap-2 px-4 py-2 text-[12.5px] font-medium text-[#1E293B] transition-colors hover:bg-[#F6F8FB] hover:text-[#1E4FD6]"
+                      >
+                        <span className="truncate group-hover:font-semibold">{cat.label}</span>
+                        <span className="flex shrink-0 items-center gap-1.5">
+                          <span className="font-mono text-[11px] text-[#64748B] tabular-nums group-hover:text-[#1E4FD6]">
+                            {cat.count}
+                          </span>
+                          <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1E4FD6]" />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Link
+                to="/categories"
+                className="flex items-center justify-between border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs font-bold text-[#1E4FD6] transition-colors hover:bg-[#EFF6FF]"
+              >
+                <span>All {categories.length} Industrial Verticals</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </aside>
+
+            {/* Center Column: 5-Slide Industrial Carousel */}
+            <div className="lg:col-span-6">
+              <HeroCarousel variant="embedded" banners={siteConfig.banners} />
+            </div>
+
+            {/* Right Rail: Quick Buyer/Seller Actions + Separated Official E-Auctions Access */}
+            <div className="flex flex-col justify-between gap-3.5 lg:col-span-3">
+              {/* Quick Marketplace Desk */}
+              <div className="flex flex-1 flex-col justify-between rounded-xl border border-[#DCE3ED] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)]">
+                <div>
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+                    <span className="text-[11px] font-bold tracking-wide text-[#B68A2D] uppercase">
+                      Direct Trade Desk
+                    </span>
+                    <span className="font-mono text-[11px] font-semibold text-[#1E4FD6]">
+                      ₹0 Fee
+                    </span>
+                  </div>
+
+                  <p className="mt-2.5 font-display text-sm font-bold text-[#091729]">
+                    Publish Inventory or Source Material
+                  </p>
+
+                  <div className="mt-3 space-y-2">
+                    <Link
+                      to="/post-ad"
+                      className="flex h-9.5 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-3.5 text-xs font-bold text-white shadow-xs transition-colors hover:bg-[#1941B3]"
+                    >
+                      <PlusCircle className="h-3.5 w-3.5 text-[#E5D1A4]" />
+                      <span>Post Free Product</span>
+                    </Link>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <Link
+                        to={user ? '/dashboard/buyer?tab=requirements' : '/register'}
+                        className="flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE3ED] bg-[#F8FAFC] px-2.5 text-[11.5px] font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
+                      >
+                        <ClipboardList className="h-3.5 w-3.5 text-[#1E4FD6]" />
+                        <span>Post RFQ</span>
+                      </Link>
+                      <Link
+                        to={user ? '/dashboard/buyer?tab=watchlist' : '/marketplace?saved=true'}
+                        className="flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE3ED] bg-[#F8FAFC] px-2.5 text-[11.5px] font-semibold text-[#091729] transition-colors hover:border-[#B68A2D] hover:text-[#091729]"
+                      >
+                        <Heart className="h-3.5 w-3.5 text-[#B68A2D]" />
+                        <span className="tabular-nums">
+                          Saved ({user ? watchlist.length : 0})
+                        </span>
+                      </Link>
+                    </div>
+                  </div>
+                </div>
+
+                {leadRfq && (
+                  <div className="mt-3 border-t border-[#E2E8F0] pt-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-mono font-bold text-[#1E4FD6]">{leadRfq.reqCode}</span>
+                      <span className="font-semibold text-emerald-700">Live Buyer RFQ</span>
+                    </div>
+                    <p className="mt-1 line-clamp-1 text-xs font-semibold text-[#091729]">
+                      {leadRfq.title}
+                    </p>
+                    <div className="mt-1 flex items-center justify-between text-[11px] text-[#64748B]">
+                      <span className="tabular-nums">
+                        {leadRfq.quantity} {leadRfq.unit} · {leadRfq.city}
+                      </span>
+                      <Link
+                        to={`/marketplace?category=${encodeURIComponent(leadRfq.categorySlug)}`}
+                        className="font-bold text-[#1E4FD6] hover:underline"
+                      >
+                        Quote →
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Official E-Auctions Access Card (Clearly Separated) */}
+              <div className="rounded-xl border border-[#1B3554] border-t-2 border-t-[#C9972C] bg-[#091729] p-4 text-white shadow-[0_8px_22px_-12px_rgba(9,23,41,0.55)]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-wide text-[#E5D1A4] uppercase">
+                    <Gavel className="h-3.5 w-3.5 text-[#C9972C]" />
+                    <span>Official E-Auctions</span>
+                  </span>
+                  <span className="font-mono text-[10px] text-[#93C5FD]">Separate Portal</span>
+                </div>
+                <p className="mt-1.5 font-display text-sm font-bold text-white">
+                  Global E-Auction Pvt. Ltd.
+                </p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-[#CBD5E1]">
+                  Forward/Reverse, PSU scrap, plant disposal &amp; SARFAESI bank auctions.
+                </p>
+                <div className="mt-3 flex items-center gap-2">
+                  <Link
+                    to="/auctions"
+                    className="inline-flex h-8 flex-1 items-center justify-center rounded-md bg-[#1E4FD6] px-2.5 text-[11.5px] font-semibold text-white transition-colors hover:bg-[#1941B3]"
+                  >
+                    Auction Hub
+                  </Link>
+                  <a
+                    href={externalAuctionUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex h-8 items-center justify-center gap-1 rounded-md border border-[#E5D1A4]/40 px-2.5 text-[11.5px] font-semibold text-[#E5D1A4] transition-colors hover:border-[#C9972C] hover:bg-white/5"
+                  >
+                    <span>Portal</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Live Marketplace Summary Strip (Database-Driven Counts) */}
       <section className="border-b border-[#E2E8F0] bg-white">
         <div className="mx-auto grid max-w-[1440px] grid-cols-2 divide-x divide-y divide-[#E2E8F0] sm:grid-cols-4 sm:divide-y-0">
-          <div className="px-5 py-4 sm:px-8">
+          <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Listing Policy</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[#1E4FD6] tabular-nums">
+            <p className="mt-0.5 font-mono text-base font-bold text-[#B68A2D] tabular-nums sm:text-lg">
               {monetizationSettings.freeLaunchPhase ? '₹0 Free Launch' : 'Active Trade'}
             </p>
           </div>
-          <div className="px-5 py-4 sm:px-8">
+          <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Active Verified Products</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-0.5 font-mono text-base font-bold text-[#091729] tabular-nums sm:text-lg">
               {activeListings.length} Products
             </p>
           </div>
-          <div className="px-5 py-4 sm:px-8">
+          <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Industrial Categories</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-0.5 font-mono text-base font-bold text-[#091729] tabular-nums sm:text-lg">
               {categories.length} Verticals
             </p>
           </div>
-          <div className="px-5 py-4 sm:px-8">
+          <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Open Buyer RFQs</p>
-            <p className="mt-1 font-mono text-lg font-bold text-[#0F233C] tabular-nums">
+            <p className="mt-0.5 font-mono text-base font-bold text-[#1E4FD6] tabular-nums sm:text-lg">
               {openRequirements.filter((r) => r.status === 'open').length} Requirements
             </p>
           </div>
         </div>
       </section>
 
-      {/* 3. Shop by Industrial Category */}
-      <section className="border-b border-[#E2E8F0] bg-white py-14">
+      {/* 2. 10 Signature Visual Industrial Categories */}
+      <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                Industrial Sectors
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                Core Industrial Sectors
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
-                Shop by Material, Machinery &amp; Asset Category
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                Browse 10 Key Industrial Categories
               </h2>
             </div>
             <Link
@@ -372,48 +601,43 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="mt-7 grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {featuredCategories.map((cat) => {
-              const count = activeListings.filter((l) => l.categorySlug === cat.slug).length;
-              return (
-                <Link
-                  key={cat.id}
-                  to={`/marketplace?category=${cat.slug}`}
-                  className="group flex flex-col overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-[0_1px_2px_rgba(15,35,60,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/50 hover:shadow-[0_12px_24px_-12px_rgba(15,35,60,0.14)]"
-                >
-                  <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                    <AssetVisual
-                      imageUrl={cat.imageUrl}
-                      title={cat.name}
-                      motif={cat.motif}
-                      auctionCode={`HSN ${cat.hsnChapter}`}
-                      className="h-full w-full"
-                    />
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {signatureCategoriesWithCounts.map((cat) => (
+              <Link
+                key={cat.id}
+                to={cat.to}
+                className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B68A2D]/70 hover:shadow-[0_12px_26px_-12px_rgba(9,23,41,0.16)]"
+              >
+                <div className="aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB]">
+                  <AssetVisual
+                    imageUrl={cat.imageUrl}
+                    title={cat.label}
+                    motif="machinery"
+                    auctionCode={`HSN ${cat.hsn}`}
+                    className="h-full w-full transition-transform duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col justify-between p-3.5">
+                  <p className="font-display text-[13.5px] font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-1">
+                    {cat.label}
+                  </p>
+                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
+                    <span className="truncate font-mono text-[#64748B]">HSN {cat.hsn}</span>
+                    <span className="shrink-0 font-mono font-semibold text-[#1E4FD6] tabular-nums">
+                      {cat.count} {cat.count === 1 ? 'item' : 'items'}
+                    </span>
                   </div>
-                  <div className="flex flex-1 flex-col justify-between p-3">
-                    <p className="font-display text-[13px] font-bold leading-snug text-[#0F233C] transition-colors group-hover:text-[#1E4FD6] line-clamp-1">
-                      {cat.name}
-                    </p>
-                    <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                      <span className="truncate font-mono text-[#64748B]">
-                        HSN {cat.hsnChapter}
-                      </span>
-                      <span className="shrink-0 font-mono font-semibold text-[#1E4FD6] tabular-nums">
-                        {count} {count === 1 ? 'listing' : 'listings'}
-                      </span>
-                    </div>
-                  </div>
-                </Link>
-              );
-            })}
+                </div>
+              </Link>
+            ))}
           </div>
 
           {/* Hairline Index for Additional Verticals & Regional Hubs */}
-          <div className="mt-9 grid grid-cols-1 gap-8 border-t border-[#E2E8F0] pt-7 lg:grid-cols-12">
+          <div className="mt-8 grid grid-cols-1 gap-7 border-t border-[#E2E8F0] pt-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <div className="flex items-center justify-between gap-2 pb-3">
-                <h3 className="font-display text-sm font-bold text-[#0F233C]">
-                  Additional Industrial Verticals
+              <div className="flex items-center justify-between gap-2 pb-2.5">
+                <h3 className="font-display text-sm font-bold text-[#091729]">
+                  Specialized Scrap &amp; Machinery Sub-Verticals
                 </h3>
                 <Link
                   to="/categories"
@@ -422,14 +646,14 @@ export const HomePage: React.FC = () => {
                   Full Directory →
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 sm:grid-cols-3 md:grid-cols-4">
-                {remainingCategories.map((cat) => {
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3 md:grid-cols-4">
+                {additionalCategories.map((cat) => {
                   const count = activeListings.filter((l) => l.categorySlug === cat.slug).length;
                   return (
                     <Link
                       key={cat.id}
                       to={`/marketplace?category=${cat.slug}`}
-                      className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-2 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
+                      className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
                     >
                       <span className="truncate">{cat.name}</span>
                       <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
@@ -441,9 +665,9 @@ export const HomePage: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-4 lg:border-l lg:border-[#E2E8F0] lg:pl-8">
-              <div className="flex items-center justify-between gap-2 pb-3">
-                <h3 className="font-display text-sm font-bold text-[#0F233C]">
+            <div className="lg:col-span-4 lg:border-l lg:border-[#E2E8F0] lg:pl-7">
+              <div className="flex items-center justify-between gap-2 pb-2.5">
+                <h3 className="font-display text-sm font-bold text-[#091729]">
                   Regional Supply Hubs
                 </h3>
                 <Link
@@ -453,7 +677,7 @@ export const HomePage: React.FC = () => {
                   All Cities →
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-1">
                 {INDUSTRIAL_HUB_CITIES.map((item) => {
                   const cityCount = activeListings.filter((l) =>
                     l.city.toLowerCase().includes(item.city.toLowerCase())
@@ -462,7 +686,7 @@ export const HomePage: React.FC = () => {
                     <Link
                       key={item.city}
                       to={`/marketplace?city=${encodeURIComponent(item.city)}`}
-                      className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-2 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
+                      className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
                     >
                       <span className="truncate">{item.city}</span>
                       <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
@@ -477,50 +701,48 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
-      {/* 4. Featured Products Showcase */}
-      <section className="border-b border-[#E2E8F0] bg-[#F4F6F9] py-14">
+      {/* 3. Featured & Most Viewed Products */}
+      <section className="border-b border-[#E2E8F0] bg-[#F6F8FB] py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 lg:flex-row lg:items-end">
+          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-4 lg:flex-row lg:items-end">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
                 Curated B2B Procurement
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
                 Featured Industrial Products
               </h2>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
-              {/* Segmented Collection Switcher */}
               <div
                 role="tablist"
-                aria-label="Filter product collection"
-                className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-white p-1 shadow-[0_1px_2px_rgba(15,35,60,0.03)]"
+                aria-label="Filter featured products"
+                className="inline-flex items-center rounded-lg border border-[#E2E8F0] bg-white p-1 shadow-[0_1px_2px_rgba(9,23,41,0.03)]"
               >
                 {(
                   [
                     { id: 'featured', label: 'Featured' },
                     { id: 'trending', label: 'Most Viewed' },
-                    { id: 'recent', label: 'Latest' },
                   ] as const
                 ).map((tab) => {
-                  const isActive = activeShowcaseTab === tab.id;
+                  const isActive = activeFeaturedTab === tab.id;
                   return (
                     <button
                       key={tab.id}
                       type="button"
                       role="tab"
                       aria-selected={isActive}
-                      onClick={() => setActiveShowcaseTab(tab.id)}
+                      onClick={() => setActiveFeaturedTab(tab.id)}
                       className={`relative rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
-                        isActive ? 'text-white' : 'text-[#64748B] hover:text-[#0F233C]'
+                        isActive ? 'text-white' : 'text-[#64748B] hover:text-[#091729]'
                       }`}
                     >
                       {isActive && (
                         <motion.span
-                          layoutId={prefersReducedMotion ? undefined : 'home-showcase-tab'}
+                          layoutId={prefersReducedMotion ? undefined : 'home-featured-tab'}
                           transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-                          className="absolute inset-0 rounded-md bg-[#0F233C]"
+                          className="absolute inset-0 rounded-md bg-[#091729]"
                         />
                       )}
                       <span className="relative z-10">{tab.label}</span>
@@ -532,7 +754,7 @@ export const HomePage: React.FC = () => {
               <div className="flex items-center gap-4">
                 <Link
                   to="/post-ad"
-                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F233C] hover:text-[#1E4FD6] whitespace-nowrap"
+                  className="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-[#091729] hover:text-[#1E4FD6] whitespace-nowrap"
                 >
                   <PlusCircle className="h-3.5 w-3.5 text-[#1E4FD6]" />
                   <span>Post Free Product</span>
@@ -548,147 +770,50 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {displayedShowcaseProducts.map((listing) => (
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {displayedFeaturedProducts.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}
           </div>
-
-          {/* Dedicated Latest Products Strip (Directly visible on homepage) */}
-          {recentlyAddedProducts.length > 0 && (
-            <div className="mt-12 border-t border-[#E2E8F0] pt-10">
-              <div className="flex flex-wrap items-end justify-between gap-4 pb-5">
-                <div>
-                  <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                    Fresh Inventory Arrivals
-                  </p>
-                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C]">
-                    Latest Products Listed
-                  </h2>
-                </div>
-                <Link
-                  to="/marketplace?sort=latest"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4FD6] hover:underline whitespace-nowrap"
-                >
-                  <span>View All Latest Arrivals</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {recentlyAddedProducts.map((listing) => (
-                  <ListingCard key={`latest-${listing.id}`} listing={listing} />
-                ))}
-              </div>
-            </div>
-          )}
         </ScrollReveal>
       </section>
 
-      {/* 5. Buyer Requirements (RFQs) Exchange Section */}
-      <section className="border-b border-[#E2E8F0] bg-white py-14">
+      {/* 4. Latest Marketplace Listings */}
+      <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                <ClipboardList className="h-3.5 w-3.5" />
-                <span>Live Demand Board</span>
+              <p className="text-xs font-bold tracking-wide text-[#1E4FD6] uppercase">
+                Fresh Inventory Arrivals
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
-                Buyer Requirements &amp; Sourcing RFQs
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                Latest Marketplace Listings
               </h2>
-              <p className="mt-1 text-sm text-[#64748B]">
-                Verified industrial companies actively seeking raw materials, CNC machinery, electrical gear, and bulk scrap lots.
-              </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                to={user ? '/dashboard/buyer?tab=requirements' : '/register'}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
-              >
-                <PlusCircle className="h-3.5 w-3.5" />
-                <span>Post Buying Requirement</span>
-              </Link>
-            </div>
+            <Link
+              to="/marketplace?sort=latest"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4FD6] hover:underline whitespace-nowrap"
+            >
+              <span>View All Latest Listings</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           </div>
 
-          {activeOpenRfqs.length === 0 ? (
-            <div className="mt-6 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center">
-              <p className="text-sm font-medium text-[#64748B]">
-                No open buying requirements posted yet. Buyers can post RFQs directly from their Buyer Portal or using the enquiry desk below.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-7 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {activeOpenRfqs.map((req) => (
-                <article
-                  key={req.id}
-                  className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-5 transition-all duration-150 hover:border-[#2563EB]/45 hover:bg-white"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="font-mono font-bold text-[#1E4FD6]">{req.reqCode}</span>
-                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                        Open RFQ
-                      </span>
-                    </div>
-                    <h3 className="mt-2 font-display text-base font-bold text-[#0F233C] line-clamp-2">
-                      {req.title}
-                    </h3>
-                    <p className="mt-1 text-xs font-medium text-[#1E4FD6]">{req.categoryName}</p>
-                    <p className="mt-2 text-xs leading-relaxed text-[#64748B] line-clamp-2">
-                      {req.description}
-                    </p>
-                  </div>
-
-                  <div className="mt-4 space-y-2 border-t border-[#E2E8F0] pt-3 text-xs">
-                    <div className="flex items-center justify-between text-[#334155]">
-                      <span>Required Qty:</span>
-                      <strong className="font-mono text-[#0F233C] tabular-nums">
-                        {req.quantity} {req.unit}
-                      </strong>
-                    </div>
-                    {req.targetBudget && (
-                      <div className="flex items-center justify-between text-[#334155]">
-                        <span>Target Budget:</span>
-                        <strong className="font-mono text-[#0F233C]">{req.targetBudget}</strong>
-                      </div>
-                    )}
-                    <div className="flex items-center justify-between text-[#64748B]">
-                      <span className="inline-flex items-center gap-1 truncate">
-                        <MapPin className="h-3 w-3 shrink-0" />
-                        {req.city}, {req.state}
-                      </span>
-                      <span className="font-mono text-[11px]">
-                        {formatDateShort(req.createdAt)}
-                      </span>
-                    </div>
-                    <div className="pt-1 flex items-center justify-between">
-                      <span className="truncate font-semibold text-[#0F233C]">
-                        {req.buyerCompany}
-                      </span>
-                      <Link
-                        to={user ? '/marketplace?category=' + encodeURIComponent(req.categorySlug) : '/register'}
-                        className="shrink-0 font-bold text-[#1E4FD6] hover:underline"
-                      >
-                        Supply Now →
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {latestProducts.map((listing) => (
+              <ListingCard key={`latest-${listing.id}`} listing={listing} />
+            ))}
+          </div>
         </ScrollReveal>
       </section>
 
-      {/* 6. Featured Machinery & Heavy Equipment */}
-      <section className="border-b border-[#E2E8F0] bg-[#F4F6F9] py-14 lg:py-16">
+      {/* 5. Industrial Machinery Editorial Showcase */}
+      <section className="border-b border-[#E2E8F0] bg-[#F6F8FB] py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-stretch gap-6 lg:grid-cols-12">
             {/* Editorial Machinery Highlight Panel */}
-            <div className="flex flex-col justify-between overflow-hidden rounded-lg border border-[#17304F] bg-[#0F233C] text-white shadow-sm lg:col-span-4">
-              <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-white/10">
+            <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#1B3554] bg-[#091729] text-white shadow-sm lg:col-span-4">
+              <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-[#B68A2D]/30">
                 <img
                   src={WORKSHOP_VMC_IMAGE}
                   alt="Precision automotive workshop operating a VMC CNC machining center"
@@ -696,53 +821,53 @@ export const HomePage: React.FC = () => {
                   className="h-full w-full object-cover"
                 />
                 <div
-                  className="absolute inset-0 bg-gradient-to-t from-[#0F233C] via-[#0F233C]/20 to-transparent"
+                  className="absolute inset-0 bg-gradient-to-t from-[#091729]/90 via-transparent to-transparent"
                   aria-hidden="true"
                 />
               </div>
 
               <div className="flex flex-1 flex-col justify-between p-6">
                 <div>
-                  <p className="text-xs font-semibold tracking-wide text-[#93C5FD]">
+                  <p className="text-xs font-bold tracking-wide text-[#E5D1A4] uppercase">
                     Machinery &amp; Plant Assets
                   </p>
-                  <h2 className="mt-1.5 font-display text-2xl font-bold text-white">
-                    Featured Machinery &amp; CNC Equipment
+                  <h2 className="mt-1 font-display text-2xl font-bold text-white">
+                    Industrial Machinery
                   </h2>
-                  <p className="mt-2.5 text-sm leading-relaxed text-[#CBD5E1]">
+                  <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
                     Pre-owned and unused CNC turning centers, VMC mills, lathes, compressors,
                     transformers, and construction equipment ready for direct buyer inspection.
                   </p>
 
-                  <div className="mt-5 grid grid-cols-2 gap-2 text-xs">
+                  <div className="mt-4 grid grid-cols-2 gap-2 text-xs">
                     <Link
                       to="/marketplace?category=cnc-machines"
-                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#60A5FA] hover:text-white"
+                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#C9972C] hover:text-white"
                     >
                       CNC Machines →
                     </Link>
                     <Link
                       to="/marketplace?category=lathe-machines"
-                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#60A5FA] hover:text-white"
+                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#C9972C] hover:text-white"
                     >
                       Lathe Machines →
                     </Link>
                     <Link
                       to="/marketplace?category=electrical-items"
-                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#60A5FA] hover:text-white"
+                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#C9972C] hover:text-white"
                     >
                       Electrical Gear →
                     </Link>
                     <Link
-                      to="/marketplace?category=construction-equipment"
-                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#60A5FA] hover:text-white"
+                      to="/marketplace?category=industrial-tools"
+                      className="rounded-md border border-white/15 bg-white/5 px-3 py-2 font-semibold text-[#E2E8F0] transition-colors hover:border-[#C9972C] hover:text-white"
                     >
-                      Construction →
+                      Industrial Tools →
                     </Link>
                   </div>
                 </div>
 
-                <div className="mt-6 flex flex-wrap gap-2.5 border-t border-white/15 pt-4">
+                <div className="mt-5 flex flex-wrap gap-2.5 border-t border-white/15 pt-4">
                   <Link
                     to="/marketplace?type=machinery"
                     className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
@@ -752,7 +877,7 @@ export const HomePage: React.FC = () => {
                   </Link>
                   <Link
                     to="/post-ad"
-                    className="inline-flex h-10 items-center justify-center rounded-lg border border-white/25 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/10 whitespace-nowrap"
+                    className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E5D1A4]/40 px-3.5 text-xs font-semibold text-[#E5D1A4] transition-colors hover:bg-white/10 whitespace-nowrap"
                   >
                     List Machine
                   </Link>
@@ -770,58 +895,58 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
-      {/* 7. Scrap & Surplus Materials Exchange */}
-      <section className="border-b border-[#E2E8F0] bg-white py-14 lg:py-16">
+      {/* 6. Scrap and Surplus Materials */}
+      <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-stretch gap-8 lg:grid-cols-12">
+          <div className="grid grid-cols-1 items-stretch gap-7 lg:grid-cols-12">
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
-                <div className="aspect-[16/10] w-full overflow-hidden rounded-lg border border-[#E2E8F0] bg-[#0F233C] shadow-sm">
+                <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#091729] shadow-sm">
                   <img
-                    src={SCRAP_YARD_IMAGE}
+                    src={SCRAP_Yard_IMAGE}
                     alt="Aerial view of organized ferrous, copper, and surplus industrial yard"
                     referrerPolicy="no-referrer"
                     className="h-full w-full object-cover"
                   />
                 </div>
-                <p className="mt-5 text-xs font-semibold tracking-wide text-[#1E4FD6]">
+                <p className="mt-4 text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
                   Ferrous, Non-Ferrous &amp; Plant Inventory
                 </p>
-                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
-                  Scrap &amp; Surplus Materials Desk
+                <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                  Scrap and Surplus Materials
                 </h2>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#64748B]">
+                <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
                   Direct mill scrap arisings and unused factory surplus — CRCA bundles, HMS-1/2
-                  steel, Millberry copper, 6063 aluminium, HDPE polymer scrap, and OEM bearings/valves.
+                  steel, Millberry copper, 6063 aluminium, polymer scrap, raw materials, and packaging stock.
                 </p>
               </div>
 
-              <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <div className="mt-5 flex flex-wrap items-center gap-2.5">
                 <Link
                   to="/marketplace?type=scrap"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#0F233C] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#091729] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
                 >
                   <span>Browse Scrap Lots</span>
                   <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 <Link
                   to="/marketplace?type=surplus"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#2563EB] hover:text-[#1E4FD6] whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
                 >
                   <span>Factory Surplus</span>
                 </Link>
                 <Link
                   to="/post-ad"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#1E4FD6]/40 bg-white px-4 text-xs font-semibold text-[#1E4FD6] transition-colors hover:bg-[#EFF6FF] whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#8A6518] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
                 >
                   <span>List Material Free</span>
                 </Link>
               </div>
             </div>
 
-            <div className="overflow-hidden rounded-lg border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(15,35,60,0.04)] lg:col-span-7">
-              <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3.5">
-                <span className="font-display text-sm font-bold text-[#0F233C]">
+            <div className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.04)] lg:col-span-7">
+              <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#F8FAFC] px-5 py-3">
+                <span className="font-display text-sm font-bold text-[#091729]">
                   Active Scrap &amp; Surplus Materials
                 </span>
                 <span className="text-xs font-medium text-[#64748B]">
@@ -834,12 +959,12 @@ export const HomePage: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className="flex flex-col justify-between gap-4 px-5 py-4 transition-colors duration-150 hover:bg-[#F8FAFC] sm:flex-row sm:items-center"
+                      className="flex flex-col justify-between gap-4 px-5 py-3.5 transition-colors duration-150 hover:bg-[#F6F8FB] sm:flex-row sm:items-center"
                     >
                       <div className="flex min-w-0 items-center gap-4">
                         <Link
                           to={`/listing/${item.id}`}
-                          className="h-16 w-24 shrink-0 overflow-hidden rounded-md border border-[#E2E8F0] bg-[#F4F6F9]"
+                          className="h-14 w-22 shrink-0 overflow-hidden rounded-md border border-[#E2E8F0] bg-[#F6F8FB]"
                         >
                           <AssetVisual
                             imageUrl={item.images[0]}
@@ -861,7 +986,7 @@ export const HomePage: React.FC = () => {
                           </div>
                           <Link
                             to={`/listing/${item.id}`}
-                            className="mt-0.5 block truncate font-display text-sm font-bold text-[#0F233C] transition-colors hover:text-[#1E4FD6]"
+                            className="mt-0.5 block truncate font-display text-sm font-bold text-[#091729] transition-colors hover:text-[#1E4FD6]"
                           >
                             {item.title}
                           </Link>
@@ -873,7 +998,7 @@ export const HomePage: React.FC = () => {
 
                       <div className="flex items-center justify-between gap-4 sm:shrink-0 sm:justify-end">
                         <div className="sm:text-right">
-                          <p className="font-mono text-sm font-bold text-[#0F233C] tabular-nums">
+                          <p className="font-mono text-sm font-bold text-[#091729] tabular-nums">
                             {hasPrice ? formatMoney(item.price, item.currency || 'INR') : 'Price on Request'}
                           </p>
                           <p className="text-[11px] text-[#64748B]">{item.priceUnit}</p>
@@ -895,16 +1020,187 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
-      {/* 8. International Business Opportunities & Cross-Border Trade */}
-      <section className="border-b border-[#17304F] bg-[#0F233C] py-14 lg:py-16 text-white">
+      {/* 7. Verified Manufacturers and Suppliers */}
+      <section className="border-b border-[#E2E8F0] bg-[#F6F8FB] py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col justify-between gap-6 border-b border-white/15 pb-7 lg:flex-row lg:items-end">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                GST &amp; KYC Screened Network
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                Verified Manufacturers and Suppliers
+              </h2>
+            </div>
+            <Link
+              to="/register"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4FD6] hover:underline whitespace-nowrap"
+            >
+              <span>Register &amp; Verify Company Free</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          {displayedSellers.length > 0 && (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {displayedSellers.map((seller) => (
+                <article
+                  key={seller.id}
+                  className="flex h-full flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(9,23,41,0.03)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B68A2D]/60 hover:shadow-[0_12px_26px_-12px_rgba(9,23,41,0.14)]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#B68A2D]">
+                        <Award className="h-3.5 w-3.5" />
+                        <span>Verified Supplier</span>
+                      </span>
+                      <span className="font-mono text-[11px] text-[#64748B]">
+                        Est. {seller.yearEstablished}
+                      </span>
+                    </div>
+
+                    <h3 className="mt-2.5 font-display text-base font-bold text-[#091729] line-clamp-2">
+                      {seller.companyName}
+                    </h3>
+                    <p className="mt-1 text-xs text-[#64748B]">
+                      {seller.city}, {seller.state} · {seller.gstin}
+                    </p>
+                    <p className="mt-2 text-xs font-medium text-[#334155] line-clamp-2">
+                      {seller.businessType}
+                    </p>
+
+                    {seller.categoriesHandled.length > 0 && (
+                      <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#64748B] line-clamp-2">
+                        {seller.categoriesHandled.slice(0, 3).join(' · ')}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3">
+                    <span className="font-mono text-xs font-semibold text-[#091729] tabular-nums">
+                      {seller.activeListingsCount}{' '}
+                      {seller.activeListingsCount === 1 ? 'Active Product' : 'Active Products'}
+                    </span>
+                    <Link
+                      to={`/seller/${seller.id}`}
+                      className="inline-flex items-center gap-1 text-xs font-bold text-[#1E4FD6] hover:underline"
+                    >
+                      <span>Storefront</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </ScrollReveal>
+      </section>
+
+      {/* 8. Latest Buying Requirements (RFQs) */}
+      <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
+        <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-[#1E4FD6] uppercase">
+                <ClipboardList className="h-3.5 w-3.5" />
+                <span>Live Demand Board</span>
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                Latest Buying Requirements
+              </h2>
+              <p className="mt-1 text-sm text-[#64748B]">
+                Industrial buyers actively sourcing raw materials, CNC machinery, electrical gear, and bulk scrap lots.
+              </p>
+            </div>
+            <Link
+              to={user ? '/dashboard/buyer?tab=requirements' : '/register'}
+              className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
+            >
+              <PlusCircle className="h-3.5 w-3.5" />
+              <span>Post Buying Requirement</span>
+            </Link>
+          </div>
+
+          {activeOpenRfqs.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-8 text-center">
+              <p className="text-sm font-medium text-[#64748B]">
+                No open buying requirements posted yet. Buyers can post RFQs directly from their Buyer Portal or using the enquiry desk below.
+              </p>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {activeOpenRfqs.map((req) => (
+                <article
+                  key={req.id}
+                  className="flex h-full flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 transition-all duration-150 hover:border-[#1E4FD6]/45 hover:bg-white"
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-xs">
+                      <span className="font-mono font-bold text-[#1E4FD6]">{req.reqCode}</span>
+                      <span className="text-[11px] font-semibold text-emerald-700">
+                        Open RFQ
+                      </span>
+                    </div>
+                    <h3 className="mt-2 font-display text-base font-bold text-[#091729] line-clamp-2">
+                      {req.title}
+                    </h3>
+                    <p className="mt-1 text-xs font-medium text-[#1E4FD6]">{req.categoryName}</p>
+                    <p className="mt-2 text-xs leading-relaxed text-[#64748B] line-clamp-2">
+                      {req.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 space-y-2 border-t border-[#E2E8F0] pt-3 text-xs">
+                    <div className="flex items-center justify-between text-[#334155]">
+                      <span>Required Qty:</span>
+                      <strong className="font-mono text-[#091729] tabular-nums">
+                        {req.quantity} {req.unit}
+                      </strong>
+                    </div>
+                    {req.targetBudget && (
+                      <div className="flex items-center justify-between text-[#334155]">
+                        <span>Target Budget:</span>
+                        <strong className="font-mono text-[#091729]">{req.targetBudget}</strong>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between text-[#64748B]">
+                      <span className="inline-flex items-center gap-1 truncate">
+                        <MapPin className="h-3 w-3 shrink-0" />
+                        {req.city}, {req.state}
+                      </span>
+                      <span className="font-mono text-[11px]">
+                        {formatDateShort(req.createdAt)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between pt-1">
+                      <span className="truncate font-semibold text-[#091729]">
+                        {req.buyerCompany}
+                      </span>
+                      <Link
+                        to={user ? '/marketplace?category=' + encodeURIComponent(req.categorySlug) : '/register'}
+                        className="shrink-0 font-bold text-[#1E4FD6] hover:underline"
+                      >
+                        Supply Now →
+                      </Link>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </ScrollReveal>
+      </section>
+
+      {/* 9. International Business Opportunities */}
+      <section className="border-b border-[#1B3554] bg-[#091729] py-10 lg:py-12 text-white">
+        <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col justify-between gap-5 border-b border-white/15 pb-6 lg:flex-row lg:items-end">
             <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 text-xs font-semibold tracking-wide text-[#93C5FD]">
-                <Globe className="h-4 w-4" />
+              <div className="inline-flex items-center gap-2 text-xs font-bold tracking-wide text-[#E5D1A4] uppercase">
+                <Globe className="h-4 w-4 text-[#C9972C]" />
                 <span>Cross-Border B2B Export &amp; Import Desk</span>
               </div>
-              <h2 className="mt-1.5 font-display text-2xl font-bold tracking-tight text-white sm:text-3xl">
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
                 International Business Opportunities
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
@@ -919,7 +1215,7 @@ export const HomePage: React.FC = () => {
                 <Link
                   key={term}
                   to={`/marketplace?tradeTerms=${term}`}
-                  className="rounded-md border border-white/20 bg-white/5 px-3 py-2 font-mono text-xs font-semibold text-white transition-colors hover:border-[#60A5FA] hover:bg-[#1E4FD6] whitespace-nowrap"
+                  className="rounded-md border border-white/20 bg-white/5 px-3 py-2 font-mono text-xs font-semibold text-white transition-colors hover:border-[#C9972C] hover:bg-[#1E4FD6] whitespace-nowrap"
                 >
                   {term} Lots
                 </Link>
@@ -927,15 +1223,15 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {exportReadyProducts.map((listing) => (
               <ListingCard key={listing.id} listing={listing} />
             ))}
           </div>
 
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-6">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5">
             <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
-              <ShieldCheck className="h-4 w-4 shrink-0 text-[#93C5FD]" />
+              <ShieldCheck className="h-4 w-4 shrink-0 text-[#E5D1A4]" />
               <span>
                 IEC-ready suppliers, HS Code classification, and multi-currency RFQs with zero platform fees during launch.
               </span>
@@ -943,7 +1239,7 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-wrap gap-3">
               <Link
                 to="/marketplace?exporterOnly=true"
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
               >
                 <span>Explore Export Directory</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -952,129 +1248,91 @@ export const HomePage: React.FC = () => {
                 href={externalAuctionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-2 rounded-lg border border-white/25 px-4 text-xs font-semibold text-white transition-colors hover:bg-white/10 whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#E5D1A4]/40 px-4 text-xs font-semibold text-[#E5D1A4] transition-colors hover:bg-white/10 whitespace-nowrap"
               >
                 <span>Official E-Auctions Portal</span>
-                <ExternalLink className="h-3.5 w-3.5 text-[#93C5FD]" />
+                <ExternalLink className="h-3.5 w-3.5" />
               </a>
             </div>
           </div>
         </ScrollReveal>
       </section>
 
-      {/* 9. Verified Industrial Suppliers Directory */}
-      <section className="border-b border-[#E2E8F0] bg-white py-14 lg:py-16">
+      {/* 10. Official E-Auction Division Showcase (Platform Separation) */}
+      <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          {displayedSellers.length > 0 && (
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                Separated Official Division · Global E-Auction Pvt. Ltd.
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
+                Enterprise E-Auction &amp; E-Procurement Services
+              </h2>
+              <p className="mt-1 max-w-3xl text-sm text-[#64748B]">
+                While GLOBAL E-MARKETPLACE handles open ₹0 classifieds and direct B2B deals, formal PSU, corporate, and SARFAESI bank auctions operate separately through our dedicated E-Auction engine.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to="/auctions"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#091729] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
+              >
+                <span>Explore Global E-Auctions Hub</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+              <a
+                href={externalAuctionUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#8A6518] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
+              >
+                <span>globaleauctions.in</span>
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {highlightAuctionServices.map((srv) => (
+              <article
+                key={srv.id}
+                className="flex h-full flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 transition-colors hover:border-[#B68A2D]/60 hover:bg-white"
+              >
                 <div>
-                  <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                    GST &amp; KYC Screened Network
+                  <span className="font-mono text-[11px] font-bold text-[#B68A2D]">{srv.code}</span>
+                  <h3 className="mt-1.5 font-display text-base font-bold text-[#091729]">
+                    {srv.title}
+                  </h3>
+                  <p className="mt-1 text-xs font-medium text-[#1E4FD6]">{srv.subtitle}</p>
+                  <p className="mt-2 text-xs leading-relaxed text-[#64748B] line-clamp-3">
+                    {srv.description}
                   </p>
-                  <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
-                    Verified Industrial Suppliers
-                  </h2>
                 </div>
-                <Link
-                  to="/register"
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4FD6] hover:underline whitespace-nowrap"
-                >
-                  <span>Register &amp; Verify Company Free</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
-
-              <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-                {displayedSellers.map((seller) => (
-                  <article
-                    key={seller.id}
-                    className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-5 transition-all duration-200 hover:-translate-y-0.5 hover:border-[#2563EB]/45 hover:bg-white hover:shadow-[0_12px_26px_-12px_rgba(15,35,60,0.12)]"
+                <div className="mt-4 border-t border-[#E2E8F0] pt-3">
+                  <Link
+                    to={srv.targetRoute}
+                    className="inline-flex items-center gap-1 text-xs font-bold text-[#1E4FD6] hover:underline"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-xs text-[#1E4FD6]">
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <ShieldCheck className="h-3.5 w-3.5" />
-                          <span>Verified Business</span>
-                        </span>
-                        <span className="font-mono text-[11px] text-[#64748B]">
-                          Est. {seller.yearEstablished}
-                        </span>
-                      </div>
-
-                      <h3 className="mt-2.5 font-display text-base font-bold text-[#0F233C] line-clamp-2">
-                        {seller.companyName}
-                      </h3>
-                      <p className="mt-1 text-xs text-[#64748B]">
-                        {seller.city}, {seller.state} · {seller.gstin}
-                      </p>
-                      <p className="mt-2 text-xs font-medium text-[#334155] line-clamp-2">
-                        {seller.businessType}
-                      </p>
-
-                      {seller.categoriesHandled.length > 0 && (
-                        <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#64748B] line-clamp-2">
-                          {seller.categoriesHandled.slice(0, 3).join(' · ')}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="mt-4 flex items-center justify-between border-t border-[#E2E8F0] pt-3">
-                      <span className="font-mono text-xs font-semibold text-[#0F233C] tabular-nums">
-                        {seller.activeListingsCount}{' '}
-                        {seller.activeListingsCount === 1 ? 'Active Product' : 'Active Products'}
-                      </span>
-                      <Link
-                        to={`/seller/${seller.id}`}
-                        className="inline-flex items-center gap-1 text-xs font-bold text-[#1E4FD6] hover:underline"
-                      >
-                        <span>Storefront</span>
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Official E-Auctions Partner Notice */}
-          <div className="mt-12 flex flex-col justify-between gap-5 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-6 lg:flex-row lg:items-center">
-            <div className="max-w-2xl">
-              <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                Separate Regulated Auction Portal
-              </p>
-              <h3 className="mt-1 font-display text-lg font-bold text-[#0F233C]">
-                Looking for Official Corporate &amp; Bank E-Auctions?
-              </h3>
-              <p className="mt-1.5 text-sm text-[#64748B]">
-                While GLOBAL E-MARKETPLACE provides 100% free direct B2B product discovery, enquiries,
-                and RFQs, audited Forward, Reverse, and SARFAESI e-auctions operate separately on our
-                official auction platform.
-              </p>
-            </div>
-            <a
-              href={externalAuctionUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg bg-[#0F233C] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] whitespace-nowrap"
-            >
-              <span>Visit Official E-Auctions (globaleauctions.in)</span>
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+                    <span>{srv.ctaLabel}</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                </div>
+              </article>
+            ))}
           </div>
         </ScrollReveal>
       </section>
 
-      {/* 10. How GLOBAL E-MARKETPLACE Works */}
-      <section className="border-b border-[#E2E8F0] bg-[#F8FAFC] py-14 lg:py-16">
+      {/* 11. How It Works & Buyer Sourcing Enquiry Desk */}
+      <section className="border-b border-[#E2E8F0] bg-[#F6F8FB] py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
+              <p className="text-xs font-bold tracking-wide text-[#1E4FD6] uppercase">
                 Simple OLX-Speed Posting · Enterprise B2B Sourcing
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C] sm:text-3xl">
+              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
                 How GLOBAL E-MARKETPLACE Works
               </h2>
             </div>
@@ -1088,14 +1346,14 @@ export const HomePage: React.FC = () => {
               </Link>
               <Link
                 to="/post-ad"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#2563EB] hover:text-[#1E4FD6] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] whitespace-nowrap"
               >
                 <span>Post Free Product</span>
               </Link>
             </div>
           </div>
 
-          <div className="mt-7 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
                 step: '01',
@@ -1120,39 +1378,34 @@ export const HomePage: React.FC = () => {
             ].map((item) => (
               <article
                 key={item.step}
-                className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(15,35,60,0.03)]"
+                className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(9,23,41,0.03)]"
               >
                 <div>
-                  <span className="font-mono text-xs font-bold tracking-wider text-[#1E4FD6]">
+                  <span className="font-mono text-xs font-bold tracking-wider text-[#B68A2D]">
                     STEP {item.step}
                   </span>
-                  <h3 className="mt-2 font-display text-base font-bold text-[#0F233C]">
+                  <h3 className="mt-2 font-display text-base font-bold text-[#091729]">
                     {item.title}
                   </h3>
                   <p className="mt-2 text-xs leading-relaxed text-[#64748B]">{item.desc}</p>
                 </div>
-                <div className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] font-semibold text-[#0F233C]">
+                <div className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] font-semibold text-[#091729]">
                   100% Free Launch · Direct B2B Dealings
                 </div>
               </article>
             ))}
           </div>
-        </ScrollReveal>
-      </section>
 
-      {/* 11. Interactive Buyer Enquiry Desk & Corporate Registered Office */}
-      <section className="bg-[#F4F6F9] py-14 lg:py-16">
-        <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-            {/* Buyer Sourcing Enquiry Form (Real Backend Integration) */}
-            <div className="rounded-lg border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_3px_rgba(15,35,60,0.04)] sm:p-8 lg:col-span-7">
-              <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
+          {/* Buyer Enquiry Desk & Corporate Support */}
+          <div className="mt-10 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_3px_rgba(9,23,41,0.04)] sm:p-7 lg:col-span-7">
+              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
                 Buyer Enquiry Desk
               </p>
-              <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#0F233C]">
+              <h3 className="mt-1 font-display text-xl font-bold tracking-tight text-[#091729] sm:text-2xl">
                 Submit an Industrial Material or Machinery Requirement
-              </h2>
-              <p className="mt-2 text-sm text-[#64748B]">
+              </h3>
+              <p className="mt-1.5 text-sm text-[#64748B]">
                 Tell us what machinery, metal scrap, electrical hardware, or export cargo your
                 company needs. Verified suppliers and our trade desk respond directly.
               </p>
@@ -1160,7 +1413,7 @@ export const HomePage: React.FC = () => {
               {enqSuccessCode && (
                 <div
                   role="status"
-                  className="mt-5 flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900"
+                  className="mt-4 flex items-start gap-3 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900"
                 >
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
                   <div>
@@ -1176,16 +1429,16 @@ export const HomePage: React.FC = () => {
               {enqError && (
                 <div
                   role="alert"
-                  className="mt-5 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
+                  className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800"
                 >
                   {enqError}
                 </div>
               )}
 
-              <form onSubmit={handleBuyerEnquirySubmit} className="mt-6 space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <form onSubmit={handleBuyerEnquirySubmit} className="mt-5 space-y-3.5">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F233C]">
+                    <label className="block text-xs font-semibold text-[#091729]">
                       Contact Name *
                     </label>
                     <input
@@ -1194,11 +1447,11 @@ export const HomePage: React.FC = () => {
                       value={enqName}
                       onChange={(e) => setEnqName(e.target.value)}
                       placeholder="e.g. Rajesh Sharma"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F233C]">
+                    <label className="block text-xs font-semibold text-[#091729]">
                       Company Name *
                     </label>
                     <input
@@ -1207,14 +1460,14 @@ export const HomePage: React.FC = () => {
                       value={enqCompany}
                       onChange={(e) => setEnqCompany(e.target.value)}
                       placeholder="e.g. Bharat Precision Works Pvt. Ltd."
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                     />
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F233C]">
+                    <label className="block text-xs font-semibold text-[#091729]">
                       Phone / WhatsApp *
                     </label>
                     <input
@@ -1223,11 +1476,11 @@ export const HomePage: React.FC = () => {
                       value={enqPhone}
                       onChange={(e) => setEnqPhone(e.target.value)}
                       placeholder="+91 98XXXXXXXX"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#0F233C]">
+                    <label className="block text-xs font-semibold text-[#091729]">
                       Business Email *
                     </label>
                     <input
@@ -1236,13 +1489,13 @@ export const HomePage: React.FC = () => {
                       value={enqEmail}
                       onChange={(e) => setEnqEmail(e.target.value)}
                       placeholder="procurement@company.in"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                      className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F233C]">
+                  <label className="block text-xs font-semibold text-[#091729]">
                     Required Product / Material Category *
                   </label>
                   <input
@@ -1251,12 +1504,12 @@ export const HomePage: React.FC = () => {
                     value={enqMaterial}
                     onChange={(e) => setEnqMaterial(e.target.value)}
                     placeholder="e.g. 25 MT CRCA Steel Scrap Bundles or Mazak CNC Turning Center"
-                    className="mt-1.5 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                    className="mt-1 h-10 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#0F233C]">
+                  <label className="block text-xs font-semibold text-[#091729]">
                     Quantity, Specifications &amp; Delivery Location *
                   </label>
                   <textarea
@@ -1265,7 +1518,7 @@ export const HomePage: React.FC = () => {
                     value={enqMessage}
                     onChange={(e) => setEnqMessage(e.target.value)}
                     placeholder="Specify required tonnage/units, technical specs, Incoterms (if export), target city/port, and timeline..."
-                    className="mt-1.5 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2.5 text-sm text-[#0F172A] focus:border-[#2563EB] focus:outline-none"
+                    className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:outline-none"
                   />
                 </div>
 
@@ -1285,22 +1538,21 @@ export const HomePage: React.FC = () => {
               </form>
             </div>
 
-            {/* Registered Corporate Office & Official Contact Card */}
-            <div className="space-y-6 lg:col-span-5">
-              <div className="rounded-lg border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_3px_rgba(15,35,60,0.04)]">
-                <p className="text-xs font-semibold tracking-wide text-[#1E4FD6]">
-                  Global E-Auction Pvt. Ltd.
+            <div className="space-y-5 lg:col-span-5">
+              <div className="rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-6 shadow-[0_1px_3px_rgba(9,23,41,0.04)]">
+                <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                  An Initiative of Global E-Auction Pvt. Ltd.
                 </p>
-                <h3 className="mt-1 font-display text-xl font-bold text-[#0F233C]">
+                <h3 className="mt-1 font-display text-lg font-bold text-[#091729]">
                   Powering Domestic &amp; Cross-Border Industrial Trade
                 </h3>
-                <p className="mt-2.5 text-sm leading-relaxed text-[#64748B]">
+                <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
                   Headquartered in New Delhi with operational sourcing across major Indian
                   industrial clusters and international trade corridors.
                 </p>
 
                 <div className="mt-4 border-t border-[#E2E8F0] pt-4">
-                  <p className="text-xs font-semibold text-[#0F233C]">Registered Office</p>
+                  <p className="text-xs font-semibold text-[#091729]">Registered Office</p>
                   <p className="mt-1 text-sm text-[#334155]">{contactInfo.address}</p>
                   <p className="mt-2 text-xs text-[#64748B]">
                     Official Auction Portal:{' '}
@@ -1315,17 +1567,17 @@ export const HomePage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="mt-5 flex flex-wrap gap-2.5">
+                <div className="mt-4 flex flex-wrap gap-2.5">
                   <Link
                     to="/contact"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0F233C] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6]"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#091729] px-3.5 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6]"
                   >
                     <span>Contact Desk</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                   <Link
                     to="/about"
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#2563EB] hover:text-[#1E4FD6]"
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                   >
                     <span>Company Profile</span>
                   </Link>

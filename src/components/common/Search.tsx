@@ -224,7 +224,7 @@ export const Search: React.FC<SearchProps> = ({
     >
       <form onSubmit={handleSubmit} role="search" aria-label="Global marketplace search">
         {variant === 'header' ? (
-          <div className="flex h-10 w-full items-center overflow-hidden rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] transition-all duration-150 focus-within:border-[#2563EB] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#2563EB]/12">
+          <div className="flex h-10 w-full items-center overflow-hidden rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] shadow-[0_1px_2px_rgba(9,23,41,0.04)] transition-all duration-150 focus-within:border-[#1E4FD6] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#1E4FD6]/15">
             <SearchIcon className="ml-3.5 h-4 w-4 shrink-0 text-[#64748B]" />
             <input
               ref={inputRef}
@@ -236,11 +236,11 @@ export const Search: React.FC<SearchProps> = ({
                 setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search CNC machines, MS scrap, copper, switchgear, cities..."
+              placeholder="Search machinery, CNC lathes, metal scrap, tools, cities..."
               aria-label="Search products, categories, cities, or official auctions"
               aria-expanded={open}
               aria-autocomplete="list"
-              className="h-full w-full bg-transparent px-3 text-xs sm:text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
+              className="h-full w-full bg-transparent px-3 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
             />
             {searchQuery ? (
               <button
@@ -261,7 +261,7 @@ export const Search: React.FC<SearchProps> = ({
             )}
             <button
               type="submit"
-              className="inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1941B3] whitespace-nowrap"
+              className="inline-flex h-full shrink-0 items-center justify-center gap-1.5 bg-[#091729] px-4 text-xs font-semibold text-white transition-colors duration-150 hover:bg-[#1E4FD6] whitespace-nowrap"
             >
               <span>Search</span>
             </button>

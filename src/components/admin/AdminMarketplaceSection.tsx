@@ -781,7 +781,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
                       <span className="font-mono font-bold text-[#1E4FD6]">{req.reqCode}</span>
                       <span className="font-semibold text-[#0F233C]">{req.title}</span>
                       <span
-                        className={`rounded px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                        className={`rounded px-2 py-0.5 text-[11px] font-semibold capitalize ${
                           req.status === 'open'
                             ? 'bg-emerald-50 text-emerald-700'
                             : req.status === 'fulfilled'

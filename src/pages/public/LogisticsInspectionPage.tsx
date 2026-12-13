@@ -104,8 +104,8 @@ export const LogisticsInspectionPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-[#F5F7FA] pb-16">
-      <section className="bg-[#10243A] py-12 text-white">
+    <div className="min-h-screen bg-[#F4F6F9] pb-16">
+      <section className="bg-[#0F233C] py-12 text-white">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F29D38]">
@@ -136,36 +136,36 @@ export const LogisticsInspectionPage: React.FC = () => {
                     <p className="font-mono text-xs font-bold uppercase text-emerald-700">
                       Service Ticket Logged · {submitted.requestCode}
                     </p>
-                    <h2 className="mt-1 font-display text-2xl font-bold text-[#10243A]">
+                    <h2 className="mt-1 font-display text-2xl font-bold text-[#0F233C]">
                       {submitted.serviceType} Request Confirmed
                     </h2>
-                    <p className="mt-2 text-sm text-[#667085]">
+                    <p className="mt-2 text-sm text-[#64748B]">
                       Our operations team has received your dispatch/inspection schedule and will
                       reach out to {submitted.contactPerson} at {submitted.phone}.
                     </p>
                   </div>
                 </div>
 
-                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E5EAF0] bg-[#F5F7FA] p-5 text-xs sm:grid-cols-2">
+                <dl className="mt-6 grid grid-cols-1 gap-4 rounded-xl border border-[#E2E8F0] bg-[#F4F6F9] p-5 text-xs sm:grid-cols-2">
                   <div>
-                    <dt className="text-[#667085]">Request Reference</dt>
-                    <dd className="mt-0.5 font-mono font-bold text-[#10243A]">
+                    <dt className="text-[#64748B]">Request Reference</dt>
+                    <dd className="mt-0.5 font-mono font-bold text-[#0F233C]">
                       {submitted.requestCode}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Service Selected</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">{submitted.serviceType}</dd>
+                    <dt className="text-[#64748B]">Service Selected</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">{submitted.serviceType}</dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Pickup / Yard Location</dt>
-                    <dd className="mt-0.5 font-semibold text-[#172B43]">
+                    <dt className="text-[#64748B]">Pickup / Yard Location</dt>
+                    <dd className="mt-0.5 font-semibold text-[#0F172A]">
                       {submitted.pickupLocation}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-[#667085]">Ticket Status</dt>
-                    <dd className="mt-0.5 font-semibold text-[#2457C5]">{submitted.status}</dd>
+                    <dt className="text-[#64748B]">Ticket Status</dt>
+                    <dd className="mt-0.5 font-semibold text-[#1E4FD6]">{submitted.status}</dd>
                   </div>
                 </dl>
 
@@ -176,7 +176,7 @@ export const LogisticsInspectionPage: React.FC = () => {
                     setMaterialDetails('');
                     setNotes('');
                   }}
-                  className="mt-6 rounded-lg bg-[#2457C5] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1D46A3]"
+                  className="mt-6 rounded-lg bg-[#1E4FD6] px-5 py-2.5 text-xs font-semibold text-white hover:bg-[#1941B3]"
                 >
                   Submit Another Logistics Request
                 </button>
@@ -184,10 +184,10 @@ export const LogisticsInspectionPage: React.FC = () => {
             ) : (
               <form
                 onSubmit={handleSubmit}
-                className="space-y-6 rounded-xl border border-[#E5EAF0] bg-white p-6 shadow-2xs sm:p-8"
+                className="space-y-6 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs sm:p-8"
               >
                 <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-[#667085]">
+                  <label className="block text-xs font-bold uppercase tracking-wider text-[#64748B]">
                     1. Select Service Type *
                   </label>
                   <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -198,12 +198,12 @@ export const LogisticsInspectionPage: React.FC = () => {
                         onClick={() => setServiceType(svc.id)}
                         className={`rounded-xl border p-4 text-left transition-colors ${
                           serviceType === svc.id
-                            ? 'border-[#2457C5] bg-[#2457C5]/5'
-                            : 'border-[#E5EAF0] bg-[#F5F7FA] hover:border-[#2457C5]/50'
+                            ? 'border-[#1E4FD6] bg-[#1E4FD6]/5'
+                            : 'border-[#E2E8F0] bg-[#F4F6F9] hover:border-[#1E4FD6]/50'
                         }`}
                       >
-                        <p className="text-xs font-bold text-[#10243A]">{svc.title}</p>
-                        <p className="mt-1 text-[11px] leading-relaxed text-[#667085]">{svc.desc}</p>
+                        <p className="text-xs font-bold text-[#0F233C]">{svc.title}</p>
+                        <p className="mt-1 text-[11px] leading-relaxed text-[#64748B]">{svc.desc}</p>
                       </button>
                     ))}
                   </div>
@@ -217,7 +217,7 @@ export const LogisticsInspectionPage: React.FC = () => {
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Company Name *
                     </label>
                     <input
@@ -225,11 +225,11 @@ export const LogisticsInspectionPage: React.FC = () => {
                       required
                       value={companyName}
                       onChange={(e) => setCompanyName(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Contact Person *
                     </label>
                     <input
@@ -237,31 +237,31 @@ export const LogisticsInspectionPage: React.FC = () => {
                       required
                       value={contactPerson}
                       onChange={(e) => setContactPerson(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">Phone *</label>
+                    <label className="block text-xs font-semibold text-[#0F172A]">Phone *</label>
                     <input
                       type="tel"
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 font-mono text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">Email *</label>
+                    <label className="block text-xs font-semibold text-[#0F172A]">Email *</label>
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Pickup / Inspection Location *
                     </label>
                     <input
@@ -270,11 +270,11 @@ export const LogisticsInspectionPage: React.FC = () => {
                       value={pickupLocation}
                       onChange={(e) => setPickupLocation(e.target.value)}
                       placeholder="MIDC / GIDC / City, State"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Delivery Location (If Freight)
                     </label>
                     <input
@@ -282,23 +282,23 @@ export const LogisticsInspectionPage: React.FC = () => {
                       value={deliveryLocation}
                       onChange={(e) => setDeliveryLocation(e.target.value)}
                       placeholder="Destination City / Plant"
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#172B43]">
+                    <label className="block text-xs font-semibold text-[#0F172A]">
                       Preferred Inspection / Pickup Date
                     </label>
                     <input
                       type="date"
                       value={preferredDate}
                       onChange={(e) => setPreferredDate(e.target.value)}
-                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                     />
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Listing Code
                       </label>
                       <input
@@ -306,11 +306,11 @@ export const LogisticsInspectionPage: React.FC = () => {
                         value={listingCode}
                         onChange={(e) => setListingCode(e.target.value)}
                         placeholder="IND-..."
-                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-semibold text-[#172B43]">
+                      <label className="block text-xs font-semibold text-[#0F172A]">
                         Auction Code
                       </label>
                       <input
@@ -318,14 +318,14 @@ export const LogisticsInspectionPage: React.FC = () => {
                         value={auctionCode}
                         onChange={(e) => setAuctionCode(e.target.value)}
                         placeholder="GEA-..."
-                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-2.5 font-mono text-xs text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                       />
                     </div>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#172B43]">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
                     Material / Equipment Weight &amp; Dimensions *
                   </label>
                   <textarea
@@ -334,12 +334,12 @@ export const LogisticsInspectionPage: React.FC = () => {
                     value={materialDetails}
                     onChange={(e) => setMaterialDetails(e.target.value)}
                     placeholder="Approximate tonnage, dimensions, crane capacity needed, or lab assay requirements..."
-                    className="mt-1.5 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] p-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                    className="mt-1.5 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#172B43]">
+                  <label className="block text-xs font-semibold text-[#0F172A]">
                     Access / Gate Pass Notes (Optional)
                   </label>
                   <input
@@ -347,7 +347,7 @@ export const LogisticsInspectionPage: React.FC = () => {
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
                     placeholder="Safety PPE rules, weighbridge requirement, loading hours..."
-                    className="mt-1.5 h-10 w-full rounded-lg border border-[#E5EAF0] bg-[#F5F7FA] px-3 text-sm text-[#172B43] focus:border-[#2457C5] focus:bg-white focus:outline-none"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   />
                 </div>
 
@@ -361,15 +361,15 @@ export const LogisticsInspectionPage: React.FC = () => {
                   className="hidden"
                 />
 
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E5EAF0] pt-5">
-                  <span className="inline-flex items-center gap-1.5 text-xs text-[#667085]">
-                    <ClipboardCheck className="h-4 w-4 text-[#2457C5]" />
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#E2E8F0] pt-5">
+                  <span className="inline-flex items-center gap-1.5 text-xs text-[#64748B]">
+                    <ClipboardCheck className="h-4 w-4 text-[#1E4FD6]" />
                     <span>Logged securely with Admin operations desk</span>
                   </span>
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="inline-flex h-11 items-center justify-center rounded-lg bg-[#2457C5] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1D46A3] disabled:opacity-60"
+                    className="inline-flex h-11 items-center justify-center rounded-lg bg-[#1E4FD6] px-6 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3] disabled:opacity-60"
                   >
                     {submitting ? 'Submitting Ticket...' : 'Submit Logistics / Inspection Request'}
                   </button>
@@ -379,12 +379,12 @@ export const LogisticsInspectionPage: React.FC = () => {
           </div>
 
           <div className="space-y-6 lg:col-span-4">
-            <div className="rounded-xl border border-[#E5EAF0] bg-white p-6">
-              <div className="flex items-center gap-2 text-[#10243A]">
-                <ShieldCheck className="h-5 w-5 text-[#2457C5]" />
+            <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
+              <div className="flex items-center gap-2 text-[#0F233C]">
+                <ShieldCheck className="h-5 w-5 text-[#1E4FD6]" />
                 <h3 className="font-display text-base font-bold">Verified Dispatch Standards</h3>
               </div>
-              <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#667085]">
+              <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#64748B]">
                 <li>• Pre-dispatch photographic &amp; weight verification for high-value lots.</li>
                 <li>• Coordination for factory floor dismantling &amp; crane mobilization.</li>
                 <li>• Direct linkage with your Marketplace Listing or Official Auction Lot code.</li>
