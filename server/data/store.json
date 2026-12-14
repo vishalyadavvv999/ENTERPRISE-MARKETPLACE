@@ -26,8 +26,8 @@
       "passwordHash": "b5e0e294ebcadee09906af07eda70b1776ffd22d2afc1fe10b04debdbce4cbf45b1bd6d7da9a00dabbe77d789696804927ff7427dbef85aa5a518ff2a3713b77",
       "passwordSalt": "0665f15dc6d96e58df27a9b95816e531",
       "permissions": [],
-      "lastLoginAt": "2026-12-13T13:59:46.109Z",
-      "lastActiveAt": "2026-12-13T13:59:46.109Z"
+      "lastLoginAt": "2026-12-13T16:44:09.015Z",
+      "lastActiveAt": "2026-12-13T16:44:09.015Z"
     },
     {
       "id": "seller-1",
@@ -1833,6 +1833,23 @@
     }
   ],
   "activityLogs": [
+    {
+      "id": "act-1797180249021-479",
+      "actorId": "buyer-1",
+      "actorName": "Apex Auto Forgings Ltd.",
+      "actorRole": "buyer",
+      "userId": "buyer-1",
+      "userRole": "buyer",
+      "companyName": "Apex Auto Forgings Ltd.",
+      "activityType": "LOGIN_SUCCESS",
+      "recordId": "1df7ca1b-9095-4154-88ff-490e582c99b1",
+      "status": "success",
+      "action": "LOGIN_SUCCESS",
+      "entityType": "auth",
+      "entityId": "buyer-1",
+      "details": "Apex Auto Forgings Ltd. (buyer@globaleauctions.in) signed in.",
+      "createdAt": "2026-12-13T16:44:09.021Z"
+    },
     {
       "id": "act-1797170392042-566",
       "actorId": "admin-1",
@@ -5096,6 +5113,20 @@
   ],
   "sellerPayouts": [],
   "sessions": [
+    {
+      "id": "sess-1797180249019-744",
+      "userId": "buyer-1",
+      "userName": "Rajesh Kulkarni",
+      "userEmail": "buyer@globaleauctions.in",
+      "userRole": "buyer",
+      "companyName": "Apex Auto Forgings Ltd.",
+      "tokenId": "1df7ca1b-9095-4154-88ff-490e582c99b1",
+      "status": "active",
+      "createdAt": "2026-12-13T16:44:09.015Z",
+      "lastActiveAt": "2026-12-13T16:44:09.015Z",
+      "expiresAt": "2026-12-14T04:44:09.018Z",
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/155.0.8059.12 Safari/537.36"
+    },
     {
       "id": "sess-1797170392039-308",
       "userId": "admin-1",

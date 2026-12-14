@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
@@ -735,7 +736,7 @@ export function sanitizeUser(user: StoredUser | User): User {
 }
 
 function buildInitialSeed(): LocalStoreState {
-  const defaultCreds = hashPassword('Global@2026');
+  const defaultCreds = hashPassword(crypto.randomBytes(24).toString('hex'));
   const now = Date.now();
   const users: StoredUser[] = INITIAL_USERS.map((u) => ({
     ...u,

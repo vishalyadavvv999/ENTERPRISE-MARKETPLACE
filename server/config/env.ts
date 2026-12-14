@@ -8,7 +8,7 @@ export const ENV = {
   mongodbUri: (process.env.MONGODB_URI || '').trim(),
   jwtSecret: (process.env.JWT_SECRET || '').trim() || ephemeralJwtSecret,
   freeMarketplaceLaunch: process.env.FREE_MARKETPLACE_LAUNCH !== 'false',
-  allowDemoAuth: process.env.ALLOW_DEMO_AUTH !== 'false',
+  allowDemoAuth: process.env.ALLOW_DEMO_AUTH === 'true',
   corsOrigins: (process.env.CORS_ORIGIN || '')
     .split(',')
     .map((origin) => origin.trim())

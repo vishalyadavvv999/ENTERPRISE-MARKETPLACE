@@ -16,6 +16,8 @@ import { AdminOverviewSection } from '../../components/admin/AdminOverviewSectio
 import { AdminUsersSection } from '../../components/admin/AdminUsersSection';
 import { AdminMarketplaceSection } from '../../components/admin/AdminMarketplaceSection';
 import { AdminWebsiteSettingsSection } from '../../components/admin/AdminWebsiteSettingsSection';
+import { formatAppErrorMessage } from '../../firebase';
+import { isStaffRole } from '../../utils/rbac';
 import {
   AdminEnrichedUser,
   AdminOverviewResponse,
@@ -25,7 +27,7 @@ import {
 type AdminPrimarySection = 'dashboard' | 'users' | 'marketplace' | 'website_settings';
 
 export const AdminDashboard: React.FC = () => {
-  const { user } = useAuth();
+  const { user, authReady } = useAuth();
   const [searchParams] = useSearchParams();
   const {
     listings,
@@ -59,6 +61,8 @@ export const AdminDashboard: React.FC = () => {
     purgeFromRecycleBin,
     refreshAdminAuditData,
     refreshAdminReportsAndTrash,
+    adminLoadError,
+    clearAdminLoadError,
   } = useMarketplace();
 
   const [activeTab, setActiveTab] = useState<AdminPrimarySection>(() => {
@@ -73,25 +77,41 @@ export const AdminDashboard: React.FC = () => {
   const [enrichedUsers, setEnrichedUsers] = useState<AdminEnrichedUser[]>(contextUsers);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
+  useEffect(() => {
+    setEnrichedUsers(contextUsers as AdminEnrichedUser[]);
+  }, [contextUsers]);
+
+  useEffect(() => {
+    if (adminLoadError) {
+      setNotice({ type: 'error', text: adminLoadError });
+    }
+  }, [adminLoadError]);
+
   const loadOverviewAndUsers = useCallback(async () => {
+    if (!authReady || !user || !isStaffRole(user.role)) return;
     setOverviewLoading(true);
     try {
       const [ov, userList] = await Promise.all([
         adminService.getOverview(),
-        adminService.listUsers().catch(() => contextUsers as AdminEnrichedUser[]),
+        adminService.listUsers(),
       ]);
       setOverview(ov);
       setEnrichedUsers(userList);
-    } catch {
-      // Keep existing state if transient network failure
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: formatAppErrorMessage(err, 'Unable to load Admin Dashboard records.'),
+      });
     } finally {
       setOverviewLoading(false);
     }
-  }, [contextUsers]);
+  }, [authReady, user]);
 
   useEffect(() => {
-    loadOverviewAndUsers();
-  }, [loadOverviewAndUsers]);
+    if (authReady && user && isStaffRole(user.role)) {
+      loadOverviewAndUsers();
+    }
+  }, [authReady, user, loadOverviewAndUsers]);
 
   useEffect(() => {
     const t = searchParams.get('tab');
@@ -163,7 +183,10 @@ export const AdminDashboard: React.FC = () => {
           </span>
           <button
             type="button"
-            onClick={() => setNotice(null)}
+            onClick={() => {
+              setNotice(null);
+              clearAdminLoadError();
+            }}
             className="rounded p-1 hover:bg-black/5"
             aria-label="Dismiss notification"
           >
@@ -193,7 +216,7 @@ export const AdminDashboard: React.FC = () => {
           onUpdateRoleAndPermissions={updateUserRoleAndPermissions}
           onReviewVerification={reviewAdminVerification}
           onNotify={(text) => setNotice({ type: 'success', text })}
-          onError={(text) => setNotice({ type: 'error', text })}
+          onError={(text) => setNotice({ type: 'error', text: formatAppErrorMessage(text) })}
         />
       )}
 
@@ -212,7 +235,7 @@ export const AdminDashboard: React.FC = () => {
           onUpdateReport={updateListingReport}
           onUpdateBusinessInquiryStatus={updateBusinessInquiryStatus}
           onNotify={(text) => setNotice({ type: 'success', text })}
-          onError={(text) => setNotice({ type: 'error', text })}
+          onError={(text) => setNotice({ type: 'error', text: formatAppErrorMessage(text) })}
         />
       )}
 
@@ -239,7 +262,7 @@ export const AdminDashboard: React.FC = () => {
           onRefreshAudit={refreshAdminAuditData}
           onRefreshTrash={refreshAdminReportsAndTrash}
           onNotify={(text) => setNotice({ type: 'success', text })}
-          onError={(text) => setNotice({ type: 'error', text })}
+          onError={(text) => setNotice({ type: 'error', text: formatAppErrorMessage(text) })}
         />
       )}
     </DashboardLayout>

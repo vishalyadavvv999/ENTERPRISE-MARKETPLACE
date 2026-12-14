@@ -15,6 +15,10 @@ import {
   verifyPassword,
   verifySessionToken,
 } from '../middleware/auth.ts';
+import {
+  BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL,
+  verifyFirebaseIdToken,
+} from '../middleware/firebaseJwt.ts';
 import { sanitizeUser, store } from '../db/store.ts';
 import type { ActivityLog, SellerPublicProfile, UserRole } from '../../src/types/index.ts';
 
@@ -211,6 +215,147 @@ authRouter.post('/auth/login', async (req, res) => {
   }
 });
 
+authRouter.post('/auth/firebase-google', async (req, res) => {
+  try {
+    const idToken = String(req.body?.idToken || '').trim();
+    if (!idToken) {
+      res.status(400).json({ message: 'Firebase ID token is required.' });
+      return;
+    }
+
+    const claims = await verifyFirebaseIdToken(idToken);
+    if (!claims.email || !claims.email_verified) {
+      res.status(401).json({ message: 'Verified Google email is required.' });
+      return;
+    }
+    const rawRole = String(req.body?.preferredRole || 'buyer').toLowerCase();
+    const safePreferredRole: 'buyer' | 'seller' | 'both' =
+      rawRole === 'seller' ? 'seller' : rawRole === 'both' ? 'both' : 'buyer';
+
+    const nowIso = new Date().toISOString();
+    let account = await store.findUserByEmail(claims.email);
+
+    if (account) {
+      if (account.status === 'suspended') {
+        res.status(403).json({
+          message: 'This corporate account has been suspended by administration.',
+        });
+        return;
+      }
+      account =
+        (await store.updateUser(account.id, {
+          lastLoginAt: nowIso,
+          lastActiveAt: nowIso,
+        })) || account;
+    } else {
+      const isAdminEmail = claims.email === BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL;
+      const role: UserRole = isAdminEmail ? 'admin' : safePreferredRole;
+      const displayName = claims.name || claims.email.split('@')[0] || 'Enterprise Member';
+      const companyName = isAdminEmail
+        ? 'GLOBAL E-AUCTION PRIVATE LIMITED'
+        : `${displayName} Enterprises`;
+      const { hash, salt } = hashPassword(crypto.randomBytes(24).toString('hex'));
+
+      account = await store.createUser({
+        id: `fb-${claims.sub.slice(0, 24)}-${Date.now().toString(36)}`,
+        name: displayName,
+        email: claims.email,
+        phone: '',
+        companyName,
+        gstin: '',
+        pan: '',
+        city: isAdminEmail ? 'New Delhi' : 'Mumbai',
+        state: isAdminEmail ? 'Delhi NCR' : 'Maharashtra',
+        country: 'India',
+        isExporter: false,
+        exportMarkets: [],
+        wishlist: [],
+        role,
+        status: 'verified',
+        verificationStatus: 'approved',
+        subscriptionPlanId: 'plan-free',
+        subscriptionPlanName: 'Free Marketplace Plan',
+        joinedDate: nowIso.slice(0, 10),
+        lastLoginAt: nowIso,
+        lastActiveAt: nowIso,
+        emdBalance: 0,
+        businessType:
+          role === 'admin'
+            ? 'Platform Administration'
+            : role === 'both'
+            ? 'Integrated Industrial Buyer & Seller'
+            : role === 'seller'
+            ? 'Industrial Machinery & Scrap Supplier'
+            : 'Industrial Raw Material & Machinery Buyer',
+        yearEstablished: String(new Date().getFullYear()),
+        aboutCompany: `${companyName} verified via Google Workspace Sign-In on GLOBAL E-MARKETPLACE.`,
+        categoriesHandled: [],
+        permissions: isAdminEmail ? ROLE_DEFAULT_PERMISSIONS.admin : undefined,
+        passwordHash: hash,
+        passwordSalt: salt,
+      });
+
+      await store.logActivity({
+        actorId: account.id,
+        actorName: account.companyName,
+        actorRole: account.role,
+        userId: account.id,
+        userRole: account.role,
+        companyName: account.companyName,
+        activityType: 'USER_REGISTERED',
+        recordId: account.id,
+        status: 'success',
+        action: 'USER_REGISTERED',
+        entityType: 'user',
+        entityId: account.id,
+        details: `Registered ${account.role} account via Google Sign-In (${account.email}).`,
+      });
+    }
+
+    const session = signSessionToken(account);
+    await store.createSession({
+      userId: account.id,
+      userName: account.name,
+      userEmail: account.email,
+      userRole: account.role,
+      companyName: account.companyName,
+      tokenId: session.tokenId,
+      status: 'active',
+      createdAt: nowIso,
+      lastActiveAt: nowIso,
+      expiresAt: session.expiresAt,
+      userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
+    });
+
+    await store.logActivity({
+      actorId: account.id,
+      actorName: account.companyName || account.name,
+      actorRole: account.role,
+      userId: account.id,
+      userRole: account.role,
+      companyName: account.companyName,
+      activityType: 'LOGIN_SUCCESS',
+      recordId: session.tokenId,
+      status: 'success',
+      action: 'LOGIN_SUCCESS',
+      entityType: 'auth',
+      entityId: account.id,
+      details: `${account.companyName} (${account.email}) signed in with Google.`,
+    });
+
+    setSessionCookie(req, res, session.token);
+    res.json({
+      token: session.token,
+      expiresAt: session.expiresAt,
+      user: sanitizeUser(account),
+    });
+  } catch (err) {
+    res.status(401).json({
+      message: (err as Error).message || 'Google Sign-In verification failed.',
+    });
+  }
+});
+
 authRouter.post('/auth/forgot-password', async (req, res) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -259,14 +404,10 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
       details: `Password reset verification code generated for ${user.email}.`,
     });
 
-    const exposeDevHint = (!ENV.isProd || ENV.allowDemoAuth) && !process.env.SMTP_HOST;
     res.json({
       ok: true,
-      message: exposeDevHint
-        ? 'Verification code generated. Enter the 6-digit code below to set a new password.'
-        : 'Verification code sent to your registered email address.',
+      message: 'Verification code sent to your registered email address.',
       expiresInMinutes: 15,
-      ...(exposeDevHint ? { verificationCodeHint: code } : {}),
     });
   } catch {
     res.status(500).json({ message: 'Unable to initiate password reset right now.' });
@@ -352,66 +493,9 @@ authRouter.post('/auth/reset-password', async (req, res) => {
   }
 });
 
-authRouter.post('/auth/demo-role', async (req, res) => {
-  if (!ENV.allowDemoAuth) {
-    res.status(403).json({ message: 'Demo quick sign-in is disabled in this environment.' });
-    return;
-  }
-  const requestedRole = String(req.body?.role || 'buyer').trim() as UserRole;
-  const validRoles = new Set<string>(Object.keys(ROLE_DEFAULT_PERMISSIONS));
-  if (!validRoles.has(requestedRole)) {
-    res.status(400).json({ message: 'Invalid portal role requested.' });
-    return;
-  }
-  const users = await store.listUsers();
-  const matched =
-    users.find((u) => u.role === requestedRole && u.status === 'verified') ||
-    users.find((u) => u.role === requestedRole && u.status !== 'suspended');
-
-  if (!matched) {
-    res.status(404).json({ message: 'No active account found for the requested role.' });
-    return;
-  }
-
-  const nowIso = new Date().toISOString();
-  const updatedUser =
-    (await store.updateUser(matched.id, { lastLoginAt: nowIso, lastActiveAt: nowIso })) || matched;
-  const session = signSessionToken(updatedUser);
-  await store.createSession({
-    userId: updatedUser.id,
-    userName: updatedUser.name,
-    userEmail: updatedUser.email,
-    userRole: updatedUser.role,
-    companyName: updatedUser.companyName,
-    tokenId: session.tokenId,
-    status: 'active',
-    createdAt: nowIso,
-    lastActiveAt: nowIso,
-    expiresAt: session.expiresAt,
-    userAgent: String(req.headers['user-agent'] || '').slice(0, 160),
-  });
-
-  await store.logActivity({
-    actorId: updatedUser.id,
-    actorName: updatedUser.companyName || updatedUser.name,
-    actorRole: updatedUser.role,
-    userId: updatedUser.id,
-    userRole: updatedUser.role,
-    companyName: updatedUser.companyName,
-    activityType: 'LOGIN_SUCCESS',
-    recordId: session.tokenId,
-    status: 'success',
-    action: 'LOGIN_SUCCESS',
-    entityType: 'auth',
-    entityId: updatedUser.id,
-    details: `Portal sign-in for ${updatedUser.companyName} (${updatedUser.role}).`,
-  });
-
-  setSessionCookie(req, res, session.token);
-  res.json({
-    token: session.token,
-    expiresAt: session.expiresAt,
-    user: sanitizeUser(updatedUser),
+authRouter.post('/auth/demo-role', (_req, res) => {
+  res.status(410).json({
+    message: 'Demo quick sign-in has been permanently disabled. Use Firebase Authentication.',
   });
 });
 

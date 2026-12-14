@@ -11,6 +11,7 @@ import {
 import { AdminContactInfo } from '../../types';
 import { buildTelHref, buildWhatsAppHref } from '../common/AdminContactCard';
 import { formatDateTime } from '../../utils/formatters';
+import { formatAppErrorMessage } from '../../firebase';
 
 interface AdminContactConfigurationProps {
   initialConfig: AdminContactInfo;
@@ -116,9 +117,10 @@ export const AdminContactConfiguration: React.FC<AdminContactConfigurationProps>
     } catch (err) {
       setFeedback({
         type: 'error',
-        text:
-          (err as { message?: string }).message ||
-          'Unable to save contact configuration. Please verify your entries.',
+        text: formatAppErrorMessage(
+          err,
+          'Unable to save contact configuration. Please verify your entries.'
+        ),
       });
     } finally {
       setSaving(false);

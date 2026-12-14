@@ -12,7 +12,7 @@ interface RegisterLocationState {
 }
 
 export const RegisterPage: React.FC = () => {
-  const { register } = useAuth();
+  const { register, signInWithGoogle } = useAuth();
   const { toggleWatchlist, watchlist } = useMarketplace();
   const navigate = useNavigate();
   const location = useLocation();
@@ -113,6 +113,25 @@ export const RegisterPage: React.FC = () => {
       setServerError(
         (err as { message?: string }).message || 'Unable to complete registration. Please retry.'
       );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleGoogleRegister = async () => {
+    setServerError('');
+    setLoading(true);
+    try {
+      const created = await signInWithGoogle(form.role);
+      if (locationState?.pendingWishlistId && !watchlist.includes(locationState.pendingWishlistId)) {
+        toggleWatchlist(locationState.pendingWishlistId);
+      }
+      navigate(locationState?.from || getDashboardPath(created.role), { replace: true });
+    } catch (err) {
+      const msg = (err as { message?: string }).message || '';
+      if (!msg.includes('popup-closed-by-user')) {
+        setServerError(msg || 'Google registration could not be completed. Please retry.');
+      }
     } finally {
       setLoading(false);
     }
@@ -436,6 +455,41 @@ export const RegisterPage: React.FC = () => {
             >
               <span>{loading ? 'Creating Business Account...' : 'Create Free Business Account'}</span>
               <ArrowRight className="h-4 w-4" />
+            </button>
+
+            <div className="relative flex items-center py-1">
+              <div className="flex-grow border-t border-[#E2E8F0]" />
+              <span className="mx-3 shrink-0 text-[11px] font-medium text-[#64748B]">
+                or register instantly with Google
+              </span>
+              <div className="flex-grow border-t border-[#E2E8F0]" />
+            </div>
+
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleGoogleRegister}
+              className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-semibold text-[#0F233C] transition-colors hover:border-[#091729] hover:bg-[#F8FAFC] disabled:opacity-60"
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.14H1.02v3.14C3.05 21.2 7.21 24 12 24Z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.03 14.03a7.17 7.17 0 0 1 0-4.06V6.83H1.02a12 12 0 0 0 0 10.34l4.01-3.14Z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.02 6.83l4.01 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
+                />
+              </svg>
+              <span>Continue with Google as {form.role === 'both' ? 'Buyer + Seller' : form.role === 'seller' ? 'Seller' : 'Buyer'}</span>
             </button>
           </form>
 

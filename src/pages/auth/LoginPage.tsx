@@ -9,6 +9,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Lock,
   ShieldCheck,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -18,53 +19,35 @@ import { UserRole } from '../../types';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { canAccessDashboardPath, getDashboardPath } from '../../utils/rbac';
 
-const TEST_ACCOUNTS: {
+const PORTAL_OPTIONS: {
   role: UserRole;
-  title: string;
-  org: string;
-  email: string;
-  seedPass: string;
+  label: string;
+  description: string;
 }[] = [
   {
     role: 'buyer',
-    title: 'Buyer Account',
-    org: 'Apex Auto Forgings Ltd. (Pune)',
-    email: 'buyer@globaleauctions.in',
-    seedPass: 'Global@2026',
+    label: 'Buyer',
+    description: 'Procurement, RFQs, saved products & seller enquiries',
   },
   {
     role: 'seller',
-    title: 'Seller Account',
-    org: 'Bharat Precision Components Pvt. Ltd.',
-    email: 'seller@globaleauctions.in',
-    seedPass: 'Global@2026',
+    label: 'Seller',
+    description: 'Post industrial products, quotations & auction submissions',
   },
   {
     role: 'both',
-    title: 'Buyer + Seller Account',
-    org: 'Deccan Alloy & Engineering Traders Pvt. Ltd.',
-    email: 'both@globaleauctions.in',
-    seedPass: 'Global@2026',
+    label: 'Buyer + Seller',
+    description: 'Combined procurement and inventory selling workspace',
   },
   {
     role: 'admin',
-    title: 'Admin Console',
-    org: 'GLOBAL E-MARKETPLACE Operations',
-    email: 'admin@globaleauctions.in',
-    seedPass: 'Global@2026',
+    label: 'Admin',
+    description: 'Platform governance, KYC approvals & catalogue moderation',
   },
 ];
 
-const STAFF_ACCOUNTS: { role: UserRole; label: string; email: string; seedPass: string }[] = [
-  { role: 'manager', label: 'Operations Manager', email: 'manager@globaleauctions.in', seedPass: 'Global@2026' },
-  { role: 'catalogue_manager', label: 'Catalogue Manager', email: 'catalogue@globaleauctions.in', seedPass: 'Global@2026' },
-  { role: 'auction_manager', label: 'Auction Manager', email: 'auction@globaleauctions.in', seedPass: 'Global@2026' },
-  { role: 'accounts_manager', label: 'Accounts Manager', email: 'accounts@globaleauctions.in', seedPass: 'Global@2026' },
-  { role: 'support_staff', label: 'Support Staff', email: 'support@globaleauctions.in', seedPass: 'Global@2026' },
-];
-
 export const LoginPage: React.FC = () => {
-  const { login } = useAuth();
+  const { login, signInWithGoogle } = useAuth();
   const { toggleWatchlist } = useMarketplace();
   const navigate = useNavigate();
   const location = useLocation();
@@ -83,14 +66,9 @@ export const LoginPage: React.FC = () => {
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // Forgot Password State
+  // Firebase Password Reset State
   const [forgotMode, setForgotMode] = useState(false);
-  const [forgotStep, setForgotStep] = useState<'request' | 'reset'>('request');
   const [resetEmail, setResetEmail] = useState('');
-  const [resetCode, setResetCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmNewPassword, setConfirmNewPassword] = useState('');
-  const [resetCodeHint, setResetCodeHint] = useState('');
 
   const completeAuthenticatedRedirect = async (loggedUser: { role: UserRole }) => {
     if (pendingWishlistId) {
@@ -137,32 +115,28 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handleRealAccountSignIn = async (acct: {
-    role: UserRole;
-    email: string;
-    seedPass: string;
-  }) => {
+  const handleGoogleSignIn = async () => {
     setError('');
     setSuccessMsg('');
-    setForgotMode(false);
-    setSelectedPortalRole(acct.role);
-    setEmail(acct.email);
-    setPassword(acct.seedPass);
     setLoading(true);
     try {
-      const loggedUser = await login({ email: acct.email, password: acct.seedPass });
+      const preferred =
+        selectedPortalRole === 'seller' || selectedPortalRole === 'both'
+          ? selectedPortalRole
+          : 'buyer';
+      const loggedUser = await signInWithGoogle(preferred);
       await completeAuthenticatedRedirect(loggedUser);
     } catch (err) {
-      setError(
-        (err as { message?: string }).message ||
-          'Authentication failed. If you updated this account password, enter the updated password.'
-      );
+      const msg = (err as { message?: string }).message || '';
+      if (!msg.includes('popup-closed-by-user')) {
+        setError(msg || 'Google Sign-In could not be completed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
   };
 
-  const handleRequestResetCode = async (e: React.FormEvent) => {
+  const handleSendPasswordReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
@@ -174,57 +148,10 @@ export const LoginPage: React.FC = () => {
     setLoading(true);
     try {
       const res = await authService.forgotPassword(targetEmail);
-      setResetEmail(targetEmail);
-      setResetCodeHint(res.verificationCodeHint || '');
-      if (res.verificationCodeHint) {
-        setResetCode(res.verificationCodeHint);
-      }
-      setForgotStep('reset');
       setSuccessMsg(res.message);
     } catch (err) {
       setError(
-        (err as { message?: string }).message || 'Could not start password reset for this email.'
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleConfirmPasswordReset = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-    if (!/^\d{6}$/.test(resetCode.trim())) {
-      setError('Enter the 6-digit verification code.');
-      return;
-    }
-    if (newPassword.length < 6) {
-      setError('New password must be at least 6 characters.');
-      return;
-    }
-    if (newPassword !== confirmNewPassword) {
-      setError('New password and confirmation do not match.');
-      return;
-    }
-    setLoading(true);
-    try {
-      const res = await authService.resetPassword({
-        email: resetEmail.trim().toLowerCase(),
-        resetCode: resetCode.trim(),
-        newPassword,
-      });
-      setForgotMode(false);
-      setForgotStep('request');
-      setEmail(resetEmail.trim().toLowerCase());
-      setPassword(newPassword);
-      setResetCode('');
-      setNewPassword('');
-      setConfirmNewPassword('');
-      setResetCodeHint('');
-      setSuccessMsg(res.message);
-    } catch (err) {
-      setError(
-        (err as { message?: string }).message || 'Verification failed. Please check your reset code.'
+        (err as { message?: string }).message || 'Could not send password reset email.'
       );
     } finally {
       setLoading(false);
@@ -235,13 +162,13 @@ export const LoginPage: React.FC = () => {
     <div className="min-h-[calc(100vh-4rem)] bg-[#F4F6F9] py-10 sm:py-12">
       <div className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          {/* Left Panel: Real Sign In or Forgot Password */}
+          {/* Left Panel: Firebase Sign In or Password Reset */}
           <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-xs sm:p-8 lg:col-span-7">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-4">
               <BrandLogo variant="light" showTagline />
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span>Encrypted Session Auth</span>
+                <span>Persistent Cloud Auth</span>
               </span>
             </div>
 
@@ -274,26 +201,24 @@ export const LoginPage: React.FC = () => {
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
                   <div>
                     <label className="block text-xs font-semibold text-[#0F233C]">
-                      Portal Account Type
+                      Select Workspace Role
                     </label>
                     <div className="mt-1.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      {TEST_ACCOUNTS.map((acct) => (
+                      {PORTAL_OPTIONS.map((opt) => (
                         <button
-                          key={acct.role}
+                          key={opt.role}
                           type="button"
                           onClick={() => {
-                            setSelectedPortalRole(acct.role);
-                            setEmail(acct.email);
-                            setPassword('');
+                            setSelectedPortalRole(opt.role);
                             setError('');
                           }}
                           className={`rounded-lg border px-3 py-2 text-xs font-semibold transition-colors whitespace-nowrap ${
-                            selectedPortalRole === acct.role
+                            selectedPortalRole === opt.role
                               ? 'border-[#0F233C] bg-[#0F233C] text-white'
                               : 'border-[#E2E8F0] bg-[#F4F6F9] text-[#0F172A] hover:bg-white hover:border-[#1E4FD6]/40'
                           }`}
                         >
-                          {acct.title.replace(' Account', '').replace(' Console', '')}
+                          {opt.label}
                         </button>
                       ))}
                     </div>
@@ -332,7 +257,6 @@ export const LoginPage: React.FC = () => {
                           setSuccessMsg('');
                           setResetEmail(email);
                           setForgotMode(true);
-                          setForgotStep('request');
                         }}
                         className="text-xs font-semibold text-[#1E4FD6] hover:underline"
                       >
@@ -367,6 +291,41 @@ export const LoginPage: React.FC = () => {
                   >
                     <span>{loading ? 'Verifying Credentials...' : 'Sign In to Workspace'}</span>
                     <ArrowRight className="h-4 w-4" />
+                  </button>
+
+                  <div className="relative my-3 flex items-center">
+                    <div className="flex-grow border-t border-[#E2E8F0]" />
+                    <span className="mx-3 shrink-0 text-[11px] font-medium text-[#64748B]">
+                      or continue with Google
+                    </span>
+                    <div className="flex-grow border-t border-[#E2E8F0]" />
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={handleGoogleSignIn}
+                    className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-[#CBD5E1] bg-white text-sm font-semibold text-[#0F233C] transition-colors hover:border-[#091729] hover:bg-[#F8FAFC] disabled:opacity-60"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.14H1.02v3.14C3.05 21.2 7.21 24 12 24Z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.03 14.03a7.17 7.17 0 0 1 0-4.06V6.83H1.02a12 12 0 0 0 0 10.34l4.01-3.14Z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.79 0 3.4.62 4.67 1.82l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.8 1.02 6.83l4.01 3.14C6.01 6.94 8.76 4.75 12 4.75Z"
+                      />
+                    </svg>
+                    <span>Continue with Google</span>
                   </button>
                 </form>
 
@@ -405,9 +364,7 @@ export const LoginPage: React.FC = () => {
                       Reset Account Password
                     </h1>
                     <p className="text-xs text-[#64748B]">
-                      {forgotStep === 'request'
-                        ? 'Enter your registered email to receive a 6-digit reset verification code.'
-                        : 'Enter the 6-digit verification code and choose a strong new password.'}
+                      Enter your registered email address to receive a secure password reset link.
                     </p>
                   </div>
                 </div>
@@ -429,172 +386,74 @@ export const LoginPage: React.FC = () => {
                   </div>
                 )}
 
-                {forgotStep === 'request' ? (
-                  <form onSubmit={handleRequestResetCode} className="mt-5 space-y-4">
-                    <div>
-                      <label
-                        htmlFor="reset-email"
-                        className="block text-xs font-semibold text-[#0F233C]"
-                      >
-                        Registered Corporate Email *
-                      </label>
-                      <input
-                        id="reset-email"
-                        type="email"
-                        value={resetEmail}
-                        onChange={(e) => setResetEmail(e.target.value)}
-                        placeholder="name@company.com"
-                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-                    <button
-                      type="submit"
-                      disabled={loading}
-                      className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] text-sm font-semibold text-white hover:bg-[#183FA8] disabled:opacity-60"
+                <form onSubmit={handleSendPasswordReset} className="mt-5 space-y-4">
+                  <div>
+                    <label
+                      htmlFor="reset-email"
+                      className="block text-xs font-semibold text-[#0F233C]"
                     >
-                      <span>{loading ? 'Sending Code...' : 'Send 6-Digit Reset Code'}</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
-                  </form>
-                ) : (
-                  <form onSubmit={handleConfirmPasswordReset} className="mt-5 space-y-4">
-                    {resetCodeHint && (
-                      <div className="rounded-lg border border-[#CBD5E1] bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#0F233C]">
-                        <span className="font-semibold">Verification Code: </span>
-                        <span className="font-mono font-bold tracking-wider tabular-nums text-[#1E4FD6]">
-                          {resetCodeHint}
-                        </span>
-                        <span className="ml-2 text-[#64748B]">(Valid 15 minutes)</span>
-                      </div>
-                    )}
-
-                    <div>
-                      <label
-                        htmlFor="reset-code-input"
-                        className="block text-xs font-semibold text-[#0F233C]"
-                      >
-                        6-Digit Verification Code *
-                      </label>
-                      <input
-                        id="reset-code-input"
-                        type="text"
-                        maxLength={6}
-                        value={resetCode}
-                        onChange={(e) => setResetCode(e.target.value.replace(/\D/g, ''))}
-                        placeholder="Enter 6-digit code"
-                        className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm tracking-widest text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                      />
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div>
-                        <label
-                          htmlFor="reset-new-password"
-                          className="block text-xs font-semibold text-[#0F233C]"
-                        >
-                          New Password (Min 6 chars) *
-                        </label>
-                        <input
-                          id="reset-new-password"
-                          type="password"
-                          value={newPassword}
-                          onChange={(e) => setNewPassword(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label
-                          htmlFor="reset-confirm-password"
-                          className="block text-xs font-semibold text-[#0F233C]"
-                        >
-                          Confirm New Password *
-                        </label>
-                        <input
-                          id="reset-confirm-password"
-                          type="password"
-                          value={confirmNewPassword}
-                          onChange={(e) => setConfirmNewPassword(e.target.value)}
-                          className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="submit"
-                        disabled={loading}
-                        className="flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-sm font-semibold text-white hover:bg-[#183FA8] disabled:opacity-60"
-                      >
-                        <span>{loading ? 'Updating Password...' : 'Update Password & Continue'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setForgotStep('request')}
-                        className="h-10 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#0F233C] hover:bg-[#F8FAFC]"
-                      >
-                        Resend Code
-                      </button>
-                    </div>
-                  </form>
-                )}
+                      Registered Corporate Email *
+                    </label>
+                    <input
+                      id="reset-email"
+                      type="email"
+                      value={resetEmail}
+                      onChange={(e) => setResetEmail(e.target.value)}
+                      placeholder="name@company.com"
+                      className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] text-sm font-semibold text-white hover:bg-[#183FA8] disabled:opacity-60"
+                  >
+                    <span>{loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </form>
               </div>
             )}
           </div>
 
-          {/* Right Panel: Verified Portal Accounts (Authenticated via Real Login Endpoint) */}
+          {/* Right Panel: Enterprise Role Isolation & Admin Access Guide */}
           <div className="rounded-xl border border-[#0B1B30] bg-[#0F233C] p-6 text-white shadow-xs sm:p-7 lg:col-span-5">
             <div className="flex items-center gap-2 text-xs font-semibold text-[#60A5FA]">
               <ShieldCheck className="h-4 w-4" />
               <span>Role-Isolated Business Portals</span>
             </div>
             <h2 className="mt-2 font-display text-lg font-bold text-white">
-              Verified Workspace Credentials
+              Enterprise Access &amp; Security
             </h2>
             <p className="mt-1.5 text-xs leading-relaxed text-slate-300">
-              Select any pre-verified business portal below to authenticate using standard password verification and inspect its dedicated dashboard.
+              Your credentials and role permissions are persisted securely in Firebase Authentication and Cloud Firestore across refreshes and deployments.
             </p>
 
             <div className="mt-5 space-y-2.5">
-              {TEST_ACCOUNTS.map((item) => (
-                <button
+              {PORTAL_OPTIONS.map((item) => (
+                <div
                   key={item.role}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleRealAccountSignIn(item)}
-                  className="flex w-full items-center justify-between rounded-lg border border-white/15 bg-[#152D4B] p-3.5 text-left transition-colors hover:border-[#60A5FA] hover:bg-[#1B3A61] disabled:opacity-60"
+                  className="rounded-lg border border-white/15 bg-[#152D4B] p-3.5"
                 >
-                  <div className="min-w-0 pr-2">
-                    <p className="text-sm font-semibold text-white">{item.title}</p>
-                    <p className="mt-0.5 flex items-center gap-1.5 truncate text-xs text-slate-300">
-                      <Building2 className="h-3 w-3 shrink-0 text-[#60A5FA]" />
-                      <span className="truncate">{item.org}</span>
-                    </p>
-                    <p className="mt-0.5 font-mono text-[11px] text-slate-400">
-                      {item.email}
-                    </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-sm font-semibold text-white">{item.label} Portal</p>
+                    <Building2 className="h-4 w-4 shrink-0 text-[#60A5FA]" />
                   </div>
-                  <ArrowRight className="h-4 w-4 shrink-0 text-[#60A5FA]" />
-                </button>
-              ))}
-
-              <div className="pt-2">
-                <p className="mb-2 text-[11px] font-semibold text-slate-300">
-                  Departmental Staff Access
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  {STAFF_ACCOUNTS.map((staff) => (
-                    <button
-                      key={staff.role}
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleRealAccountSignIn(staff)}
-                      className="rounded-lg border border-white/15 bg-[#152D4B]/80 px-3 py-2 text-left text-xs font-semibold text-white transition-colors hover:border-[#60A5FA] hover:bg-[#1B3A61] disabled:opacity-60"
-                    >
-                      {staff.label}
-                    </button>
-                  ))}
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">
+                    {item.description}
+                  </p>
                 </div>
+              ))}
+            </div>
+
+            <div className="mt-5 rounded-lg border border-white/15 bg-[#102946] p-3.5 text-xs text-slate-300">
+              <div className="flex items-center gap-2 font-semibold text-[#FBBF24]">
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>Admin Console Access</span>
               </div>
+              <p className="mt-1.5 leading-relaxed">
+                Authorized administrators sign in via Email/Password or Google Sign-In using an admin-verified email (<span className="font-mono text-white">globaleauction47@gmail.com</span> or an admin-granted staff account) to manage <span className="font-mono text-white">/dashboard/admin</span>.
+              </p>
             </div>
           </div>
         </div>

@@ -12,6 +12,7 @@ import { MarketplaceProvider } from './context/MarketplaceContext';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
+import { FirebaseErrorBoundary } from './components/common/FirebaseErrorBoundary';
 import { PageTransition } from './components/common/MotionPrimitives';
 
 import { HomePage } from './pages/public/HomePage';
@@ -83,75 +84,77 @@ const PublicLayout: React.FC = () => (
 
 export default function App() {
   return (
-    <AuthProvider>
-      <MarketplaceProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <Routes>
-            {/* Public Website & Marketplace Routes */}
-            <Route element={<PublicLayout />}>
-              <Route path="/" element={<HomePage />} />
-              <Route path="/marketplace" element={<MarketplacePage />} />
-              <Route path="/listing/:id" element={<ListingDetailPage />} />
-              <Route path="/post-ad" element={<PostListingPage />} />
-              <Route path="/seller/:id" element={<SellerProfilePage />} />
-              <Route path="/auctions" element={<AuctionsHubPage />} />
-              <Route path="/live-auctions" element={<LiveAuctionsPage />} />
-              <Route path="/upcoming-auctions" element={<UpcomingAuctionsPage />} />
-              <Route path="/categories" element={<CategoriesPage />} />
-              <Route path="/saved" element={<SavedProductsPage />} />
-              <Route path="/compare" element={<ComparePage />} />
-              <Route path="/auction/:id" element={<ProductDetailPage />} />
-              <Route path="/about" element={<AboutPage />} />
-              <Route path="/services" element={<ServicesPage />} />
-              <Route path="/contact" element={<ContactPage />} />
-              <Route path="/sell-through-global" element={<SellThroughGlobalPage />} />
-              <Route path="/request-auction" element={<SellThroughGlobalPage />} />
-              <Route path="/logistics-inspection" element={<LogisticsInspectionPage />} />
-              <Route path="/pricing" element={<PricingPlansPage />} />
-              <Route path="/bulk-upload" element={<BulkUploadPage />} />
-              <Route path="/login" element={<LoginPage />} />
-              <Route path="/register" element={<RegisterPage />} />
-            </Route>
+    <FirebaseErrorBoundary>
+      <AuthProvider>
+        <MarketplaceProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <Routes>
+              {/* Public Website & Marketplace Routes */}
+              <Route element={<PublicLayout />}>
+                <Route path="/" element={<HomePage />} />
+                <Route path="/marketplace" element={<MarketplacePage />} />
+                <Route path="/listing/:id" element={<ListingDetailPage />} />
+                <Route path="/post-ad" element={<PostListingPage />} />
+                <Route path="/seller/:id" element={<SellerProfilePage />} />
+                <Route path="/auctions" element={<AuctionsHubPage />} />
+                <Route path="/live-auctions" element={<LiveAuctionsPage />} />
+                <Route path="/upcoming-auctions" element={<UpcomingAuctionsPage />} />
+                <Route path="/categories" element={<CategoriesPage />} />
+                <Route path="/saved" element={<SavedProductsPage />} />
+                <Route path="/compare" element={<ComparePage />} />
+                <Route path="/auction/:id" element={<ProductDetailPage />} />
+                <Route path="/about" element={<AboutPage />} />
+                <Route path="/services" element={<ServicesPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/sell-through-global" element={<SellThroughGlobalPage />} />
+                <Route path="/request-auction" element={<SellThroughGlobalPage />} />
+                <Route path="/logistics-inspection" element={<LogisticsInspectionPage />} />
+                <Route path="/pricing" element={<PricingPlansPage />} />
+                <Route path="/bulk-upload" element={<BulkUploadPage />} />
+                <Route path="/login" element={<LoginPage />} />
+                <Route path="/register" element={<RegisterPage />} />
+              </Route>
 
-            {/* Role-Protected Dashboards */}
-            <Route
-              path="/dashboard/buyer"
-              element={
-                <ProtectedRoute allowedRoles={['buyer']}>
-                  <BuyerDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/seller"
-              element={
-                <ProtectedRoute allowedRoles={['seller']}>
-                  <SellerDashboard />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/both"
-              element={
-                <ProtectedRoute allowedRoles={['both']}>
-                  <DualPortalPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/dashboard/admin"
-              element={
-                <ProtectedRoute allowedRoles={STAFF_ROLES}>
-                  <AdminDashboard />
-                </ProtectedRoute>
-              }
-            />
+              {/* Role-Protected Dashboards */}
+              <Route
+                path="/dashboard/buyer"
+                element={
+                  <ProtectedRoute allowedRoles={['buyer']}>
+                    <BuyerDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/seller"
+                element={
+                  <ProtectedRoute allowedRoles={['seller']}>
+                    <SellerDashboard />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/both"
+                element={
+                  <ProtectedRoute allowedRoles={['both']}>
+                    <DualPortalPage />
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/dashboard/admin"
+                element={
+                  <ProtectedRoute allowedRoles={STAFF_ROLES}>
+                    <AdminDashboard />
+                  </ProtectedRoute>
+                }
+              />
 
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </MarketplaceProvider>
-    </AuthProvider>
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </MarketplaceProvider>
+      </AuthProvider>
+    </FirebaseErrorBoundary>
   );
 }

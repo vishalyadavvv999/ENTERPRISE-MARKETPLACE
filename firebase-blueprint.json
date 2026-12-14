@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted staff/admin RBAC grant document.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "manager", "catalogue_manager", "auction_manager", "accounts_manager", "support_staff"]
+        },
+        "permissions": { "type": "array", "items": { "type": "string", "maxLength": 64 } },
+        "email": { "type": "string", "maxLength": 160 },
+        "grantedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "grantedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Non-PII corporate identity profile for an authenticated marketplace user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "role": {
+          "type": "string",
+          "enum": ["buyer", "seller", "both", "admin", "manager", "catalogue_manager", "auction_manager", "accounts_manager", "support_staff"]
+        },
+        "status": { "type": "string", "enum": ["pending", "verified", "suspended"] },
+        "verificationStatus": { "type": "string", "enum": ["unverified", "pending", "approved", "rejected"] },
+        "businessType": { "type": "string", "maxLength": 160 },
+        "yearEstablished": { "type": "string", "maxLength": 10 },
+        "aboutCompany": { "type": "string", "maxLength": 1500 },
+        "categoriesHandled": { "type": "array", "items": { "type": "string", "maxLength": 80 } },
+        "isExporter": { "type": "boolean" },
+        "iecCode": { "type": "string", "maxLength": 32 },
+        "exportMarkets": { "type": "array", "items": { "type": "string", "maxLength": 60 } },
+        "subscriptionPlanId": { "type": "string", "maxLength": 64 },
+        "subscriptionPlanName": { "type": "string", "maxLength": 120 },
+        "featuredProfile": { "type": "boolean" },
+        "emdBalance": { "type": "number" },
+        "permissions": { "type": "array", "items": { "type": "string", "maxLength": 64 } },
+        "joinedDate": { "type": "string", "maxLength": 32 },
+        "lastLoginAt": { "type": "string", "maxLength": 64 },
+        "lastActiveAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "companyName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Strictly isolated PII contact & tax details accessible only to owner or staff.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "gstin": { "type": "string", "maxLength": 20 },
+        "pan": { "type": "string", "maxLength": 16 },
+        "bankAccount": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "updatedAt"]
+    },
+    "PublicSellerProfile": {
+      "title": "PublicSellerProfile",
+      "description": "Non-PII public verified seller business directory entry.",
+      "type": "object",
+      "properties": {
+        "sellerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 120 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "country": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string", "enum": ["buyer", "seller", "both", "admin"] },
+        "status": { "type": "string", "enum": ["pending", "verified", "suspended"] },
+        "isExporter": { "type": "boolean" },
+        "exportMarkets": { "type": "array", "items": { "type": "string" } },
+        "isFeaturedProfile": { "type": "boolean" },
+        "subscriptionPlanName": { "type": "string", "maxLength": 120 },
+        "joinedDate": { "type": "string", "maxLength": 32 },
+        "businessType": { "type": "string", "maxLength": 160 },
+        "yearEstablished": { "type": "string", "maxLength": 10 },
+        "aboutCompany": { "type": "string", "maxLength": 1500 },
+        "categoriesHandled": { "type": "array", "items": { "type": "string" } },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["sellerId", "name", "companyName", "status", "updatedAt"]
+    },
+    "WishlistItem": {
+      "title": "WishlistItem",
+      "description": "User-saved industrial product bookmark.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "listingId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "categoryName": { "type": "string", "maxLength": 80 },
+        "city": { "type": "string", "maxLength": 80 },
+        "price": { "type": "number" },
+        "currency": { "type": "string", "maxLength": 8 },
+        "savedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "listingId", "title", "savedAt"]
+    },
+    "SavedSearchItem": {
+      "title": "SavedSearchItem",
+      "description": "Cloud-synced saved search query owned by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "queryText": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "queryText", "createdAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Industrial marketplace category definition.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "slug": { "type": "string", "maxLength": 80 },
+        "name": { "type": "string", "maxLength": 120 },
+        "primaryGroup": { "type": "string", "maxLength": 120 },
+        "shortDesc": { "type": "string", "maxLength": 320 },
+        "hsnChapter": { "type": "string", "maxLength": 40 },
+        "lotCount": { "type": "number" },
+        "motif": { "type": "string", "maxLength": 40 },
+        "listingType": { "type": "string", "enum": ["scrap", "machinery", "equipment", "surplus"] },
+        "imageUrl": { "type": "string", "maxLength": 300000 },
+        "featuredSubcategories": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "slug", "name", "shortDesc"]
+    },
+    "MarketplaceListing": {
+      "title": "MarketplaceListing",
+      "description": "Industrial product or scrap ad published by verified sellers or staff.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "listingCode": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "minLength": 3, "maxLength": 240 },
+        "categoryId": { "type": "string", "maxLength": 128 },
+        "categorySlug": { "type": "string", "maxLength": 80 },
+        "categoryName": { "type": "string", "maxLength": 120 },
+        "listingType": { "type": "string", "enum": ["scrap", "machinery", "equipment", "surplus"] },
+        "condition": { "type": "string", "maxLength": 60 },
+        "price": { "type": "number" },
+        "priceUnit": { "type": "string", "maxLength": 40 },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "maxLength": 40 },
+        "city": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "sold", "paused", "draft"] },
+        "moderationStatus": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "isDeleted": { "type": "boolean" },
+        "views": { "type": "number" },
+        "inquiriesCount": { "type": "number" },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "title", "categorySlug", "sellerId", "status", "moderationStatus", "isDeleted", "createdAt"]
+    },
+    "ProductInquiry": {
+      "title": "ProductInquiry",
+      "description": "Direct B2B inquiry between buyer and listing seller.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "message": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "replied", "closed"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "listingId", "buyerId", "sellerId", "message", "status", "createdAt"]
+    },
+    "BuyerEnquiryCloud": {
+      "title": "BuyerEnquiryCloud",
+      "description": "Authenticated buyer sourcing enquiry scoped strictly to buyer and staff.",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "interestedMaterial": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "inquiryMessage": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "companyName", "interestedMaterial", "inquiryMessage", "status", "createdAt", "updatedAt"]
+    },
+    "BusinessInquiry": {
+      "title": "BusinessInquiry",
+      "description": "General contact or auction service business inquiry submitted on public forms.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "companyName": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "interestedMaterial": { "type": "string", "minLength": 2, "maxLength": 200 },
+        "inquiryMessage": { "type": "string", "minLength": 5, "maxLength": 2500 },
+        "status": { "type": "string", "enum": ["new", "reviewed", "resolved"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "name", "companyName", "phone", "email", "interestedMaterial", "inquiryMessage", "status", "createdAt"]
+    },
+    "PurchaseRequirement": {
+      "title": "PurchaseRequirement",
+      "description": "Buyer RFQ posted for verified suppliers.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 220 },
+        "categorySlug": { "type": "string", "maxLength": 80 },
+        "status": { "type": "string", "enum": ["open", "quoted", "fulfilled", "closed"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "buyerId", "title", "categorySlug", "status", "createdAt"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Formal B2B price quotation between buyer and seller.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "buyerId": { "type": "string", "maxLength": 128 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["requested", "quoted", "accepted", "declined", "expired"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "listingId", "buyerId", "sellerId", "status", "createdAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Corporate KYC submission for Verified Business badge.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "companyName": { "type": "string", "maxLength": 160 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "submittedAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "companyName", "status", "submittedAt"]
+    },
+    "AuctionLot": {
+      "title": "AuctionLot",
+      "description": "Official Global E-Auction schedule & catalogue lot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "auctionCode": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 240 },
+        "sellerId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["upcoming", "live", "completed", "pending_approval", "rejected"] },
+        "isDeleted": { "type": "boolean" }
+      },
+      "required": ["id", "auctionCode", "title", "status"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable platform audit log record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "actorId": { "type": "string", "maxLength": 128 },
+        "action": { "type": "string", "maxLength": 100 },
+        "entityType": { "type": "string", "maxLength": 64 },
+        "timestamp": { "type": "string" }
+      },
+      "required": ["id", "actorId", "action", "entityType", "timestamp"]
+    },
+    "UserSession": {
+      "title": "UserSession",
+      "description": "Authenticated login session audit record.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "userRole": { "type": "string", "maxLength": 40 },
+        "status": { "type": "string", "enum": ["active", "expired", "logged_out"] },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "userId", "userRole", "status", "createdAt"]
+    },
+    "MediaObject": {
+      "title": "MediaObject",
+      "description": "Compressed image or document payload stored safely under Firestore 1MB limit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "ownerUid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 200 },
+        "mimeType": { "type": "string", "maxLength": 120 },
+        "dataUrl": { "type": "string", "maxLength": 750000 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["id", "ownerUid", "name", "mimeType", "dataUrl", "createdAt"]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Platform or user-targeted notification item.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "timestamp": { "type": "string" },
+        "read": { "type": "boolean" },
+        "type": {
+          "type": "string",
+          "enum": ["outbid", "price_alert", "inquiry", "seller_response", "bid", "approval", "auction_published", "auction_reminder", "catalogue_update", "emd", "system"]
+        },
+        "targetRoute": { "type": "string", "maxLength": 200 },
+        "listingId": { "type": "string", "maxLength": 128 },
+        "auctionId": { "type": "string", "maxLength": 128 },
+        "catalogueId": { "type": "string", "maxLength": 128 },
+        "isPublicBroadcast": { "type": "boolean" },
+        "recipientRoles": { "type": "array", "items": { "type": "string" } }
+      },
+      "required": ["id", "title", "message", "timestamp", "read", "type"]
+    },
+    "SiteConfigDoc": {
+      "title": "SiteConfigDoc",
+      "description": "Platform configuration (main), monetization settings (settings), contact info (contactInfo), payment config (paymentConfig), and seed metadata (_seedMeta).",
+      "type": "object",
+      "properties": {
+        "siteTitle": { "type": "string", "maxLength": 160 },
+        "siteTagline": { "type": "string", "maxLength": 400 },
+        "logoText": { "type": "string", "maxLength": 120 },
+        "banners": { "type": "array" },
+        "featuredListingIds": { "type": "array" },
+        "featuredCategorySlugs": { "type": "array" },
+        "freeLaunchPhase": { "type": "boolean" },
+        "financialModulesEnabled": { "type": "boolean" },
+        "contactPersonName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "email": { "type": "string", "maxLength": 160 },
+        "provider": { "type": "string", "maxLength": 64 },
+        "seededAt": { "type": "string", "format": "date-time" },
+        "seededBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string" }
+      }
+    }
+  },
+  "firestore": {
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Staff/admin RBAC grant records." },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Non-PII corporate user profile." },
+    "/users/{userId}/private/{docId}": { "schema": { "$ref": "#/entities/UserPrivateInfo" }, "description": "Strictly isolated PII contact & tax info." },
+    "/users/{userId}/wishlist/{listingId}": { "schema": { "$ref": "#/entities/WishlistItem" }, "description": "Cloud wishlist items." },
+    "/users/{userId}/savedSearches/{searchId}": { "schema": { "$ref": "#/entities/SavedSearchItem" }, "description": "Cloud saved search queries." },
+    "/publicSellers/{sellerId}": { "schema": { "$ref": "#/entities/PublicSellerProfile" }, "description": "Non-PII verified supplier directory." },
+    "/categories/{categoryId}": { "schema": { "$ref": "#/entities/Category" }, "description": "Industrial product categories." },
+    "/listings/{listingId}": { "schema": { "$ref": "#/entities/MarketplaceListing" }, "description": "Marketplace listings." },
+    "/productInquiries/{inquiryId}": { "schema": { "$ref": "#/entities/ProductInquiry" }, "description": "Direct buyer-seller product inquiries." },
+    "/inquiries/{inquiryId}": { "schema": { "$ref": "#/entities/BuyerEnquiryCloud" }, "description": "Authenticated buyer sourcing enquiries." },
+    "/businessInquiries/{inquiryId}": { "schema": { "$ref": "#/entities/BusinessInquiry" }, "description": "Contact & auction enquiries." },
+    "/requirements/{requirementId}": { "schema": { "$ref": "#/entities/PurchaseRequirement" }, "description": "Buyer RFQs." },
+    "/quotations/{quotationId}": { "schema": { "$ref": "#/entities/Quotation" }, "description": "B2B price quotations." },
+    "/verifications/{verificationId}": { "schema": { "$ref": "#/entities/VerificationRequest" }, "description": "Corporate KYC requests." },
+    "/auctions/{auctionId}": { "schema": { "$ref": "#/entities/AuctionLot" }, "description": "Official e-auction schedules and catalogues." },
+    "/emdRecords/{emdId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Pre-bid EMD records." },
+    "/transactions/{txId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Historical auction transactions." },
+    "/catalogues/{catalogueId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Uploaded auction catalogue imports." },
+    "/auctionLeads/{leadId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Sell through Global E-Auction leads." },
+    "/logisticsRequests/{requestId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Logistics & inspection requests." },
+    "/listingReports/{reportId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Abuse/report submissions." },
+    "/subscriptionPlans/{planId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Marketplace membership plans." },
+    "/planRequests/{requestId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Membership activation requests." },
+    "/adCampaigns/{campaignId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Promotional banner campaigns." },
+    "/listingOrders/{orderId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "B2B negotiation orders." },
+    "/revenueTransactions/{txId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Invoice & payment records." },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/NotificationItem" }, "description": "Platform notifications." },
+    "/activityLogs/{logId}": { "schema": { "$ref": "#/entities/ActivityLog" }, "description": "Audit logs for admin & user activity." },
+    "/sessions/{sessionId}": { "schema": { "$ref": "#/entities/UserSession" }, "description": "Active & historical login sessions." },
+    "/siteConfig/{docId}": { "schema": { "$ref": "#/entities/SiteConfigDoc" }, "description": "Website banners, settings, contact info & seed sentinel." },
+    "/media/{mediaId}": { "schema": { "$ref": "#/entities/MediaObject" }, "description": "Compressed uploaded media assets." }
+  }
+}

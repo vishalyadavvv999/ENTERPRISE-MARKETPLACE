@@ -1,10 +1,26 @@
 import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+} from 'firebase/firestore';
+import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import { INDUSTRIAL_CATEGORIES } from '../data/categories';
+import type {
   AttachmentFile,
   AuctionLead,
   AuctionLeadStatus,
+  Category,
   LogisticsRequest,
   LogisticsRequestStatus,
   LogisticsServiceType,
+  MarketplaceListing,
   PaymentGatewayConfig,
   PlanRequest,
   PurchaseRequirement,
@@ -13,7 +29,19 @@ import {
   SubscriptionPlan,
   VerificationRequest,
 } from '../types';
-import { apiClient } from './apiClient';
+import {
+  DEFAULT_PAYMENT_CONFIG_DOC,
+  DEFAULT_SUBSCRIPTION_PLANS,
+  clampStr,
+  hydrateUserFromFirestore,
+  isBootstrappedAdminFbUser,
+  logActivityToFirestore,
+  makeRecordId,
+  requireCurrentFirebaseUser,
+  stripUndefined,
+  syncPublicSellerProfile,
+  toSafeId,
+} from './firestoreCore';
 
 export interface CreateAuctionLeadPayload {
   companyName: string;
@@ -53,61 +81,228 @@ export interface CreateLogisticsRequestPayload {
   website?: string;
 }
 
+function normalizeLead(raw: Record<string, unknown>): AuctionLead {
+  const statusRaw = String(raw.status || 'New');
+  return {
+    ...(raw as unknown as AuctionLead),
+    status: (statusRaw === 'new' ? 'New' : statusRaw) as AuctionLeadStatus,
+  };
+}
+
+function normalizeLogistics(raw: Record<string, unknown>): LogisticsRequest {
+  const statusRaw = String(raw.status || 'New');
+  return {
+    ...(raw as unknown as LogisticsRequest),
+    status: (statusRaw === 'new' ? 'New' : statusRaw) as LogisticsRequestStatus,
+  };
+}
+
+function normalizeRequirement(raw: Record<string, unknown>): PurchaseRequirement {
+  return {
+    ...(raw as unknown as PurchaseRequirement),
+    reqCode: String(raw.reqCode || raw.requirementCode || raw.id || ''),
+    status: (raw.status as PurchaseRequirement['status']) || 'open',
+  };
+}
+
+function normalizeQuotation(raw: Record<string, unknown>): Quotation {
+  return {
+    ...(raw as unknown as Quotation),
+    quoteCode: String(raw.quoteCode || raw.quotationCode || raw.id || ''),
+    listingCode: String(raw.listingCode || raw.listingId || ''),
+    buyerEmail: String(raw.buyerEmail || ''),
+    buyerPhone: String(raw.buyerPhone || ''),
+  };
+}
+
+async function isCurrentUserStaff(): Promise<boolean> {
+  const fbUser = auth.currentUser;
+  if (!fbUser) return false;
+  if (isBootstrappedAdminFbUser(fbUser)) return true;
+  const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
+  return Boolean(adminSnap?.exists());
+}
+
 export const enterpriseService = {
   // Auction Leads ("Sell Through Global E-Auction")
   async submitAuctionLead(payload: CreateAuctionLeadPayload): Promise<AuctionLead> {
-    const { data } = await apiClient.post<{ lead: AuctionLead }>('/auction-leads', payload);
-    return data.lead;
+    if (payload.website && payload.website.trim()) {
+      throw new Error('Invalid submission detected.');
+    }
+    const id = makeRecordId('lead');
+    const nowIso = new Date().toISOString();
+    const fbUser = auth.currentUser;
+    const record: Record<string, unknown> = stripUndefined({
+      id,
+      leadCode: `GEA-L-${String(Date.now()).slice(-6)}`,
+      companyName: clampStr(payload.companyName, 160),
+      contactPerson: clampStr(payload.contactPerson, 120),
+      phone: clampStr(payload.phone, 32),
+      email: clampStr(payload.email, 160),
+      gstNumber: clampStr(payload.gstNumber, 20) || undefined,
+      materialCategory: clampStr(payload.materialCategory, 120),
+      materialDescription: clampStr(payload.materialDescription, 2000),
+      estimatedQuantity: clampStr(payload.estimatedQuantity, 80),
+      unit: clampStr(payload.unit, 40),
+      location: clampStr(payload.location, 160),
+      expectedValue: clampStr(payload.expectedValue, 80) || undefined,
+      attachments: Array.isArray(payload.attachments) ? payload.attachments.slice(0, 6) : [],
+      remarks: clampStr(payload.remarks, 1000) || undefined,
+      auctionTypeRequested: payload.auctionTypeRequested || 'Forward Auction (FA)',
+      status: 'new', // Firestore rule requires incoming().status == 'new'
+      userId: fbUser?.uid,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    try {
+      await setDoc(doc(db, 'auctionLeads', id), record);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `auctionLeads/${id}`);
+    }
+
+    if (fbUser) {
+      await logActivityToFirestore({
+        actorId: fbUser.uid,
+        actorName: String(record.contactPerson || 'Seller'),
+        actorRole: 'seller',
+        userId: fbUser.uid,
+        companyName: String(record.companyName || ''),
+        activityType: 'AUCTION_LEAD_SUBMITTED',
+        recordId: id,
+        status: 'success',
+        action: 'AUCTION_LEAD_SUBMITTED',
+        entityType: 'auction',
+        entityId: id,
+        details: `Submitted auction lead ${String(record.leadCode)} for ${String(record.materialCategory)}.`,
+      });
+    }
+
+    return normalizeLead(record);
   },
 
   async listMyAuctionLeads(): Promise<AuctionLead[]> {
-    const { data } = await apiClient.get<{ leads: AuctionLead[] }>('/my/auction-leads');
-    return data.leads;
+    const fbUser = requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'auctionLeads'), where('userId', '==', fbUser.uid), limit(100))
+      );
+      return snap.docs
+        .map((d) => normalizeLead(d.data()))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'auctionLeads');
+    }
   },
 
   async listAdminAuctionLeads(): Promise<AuctionLead[]> {
-    const { data } = await apiClient.get<{ leads: AuctionLead[] }>('/admin/auction-leads');
-    return data.leads;
+    requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(query(collection(db, 'auctionLeads'), limit(200)));
+      return snap.docs
+        .map((d) => normalizeLead(d.data()))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'auctionLeads');
+    }
   },
 
   async updateAdminAuctionLead(
     id: string,
     payload: { status?: AuctionLeadStatus; assignedTo?: string; adminNotes?: string }
   ): Promise<AuctionLead> {
-    const { data } = await apiClient.patch<{ lead: AuctionLead }>(
-      `/admin/auction-leads/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.lead;
+    requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'lead');
+    const ref = doc(db, 'auctionLeads', safeId);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error('Auction lead not found.');
+      const existing = normalizeLead(snap.data());
+      const updates = stripUndefined({
+        status: payload.status || existing.status,
+        assignedTo: payload.assignedTo ?? existing.assignedTo,
+        adminNotes: payload.adminNotes ?? existing.adminNotes,
+        updatedAt: new Date().toISOString(),
+      });
+      await updateDoc(ref, updates);
+      return normalizeLead({ ...existing, ...updates });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Auction lead not found.') throw error;
+      handleFirestoreError(error, OperationType.UPDATE, `auctionLeads/${safeId}`);
+    }
   },
 
   // Logistics & Inspection Requests
   async submitLogisticsRequest(
     payload: CreateLogisticsRequestPayload
   ): Promise<LogisticsRequest> {
-    const { data } = await apiClient.post<{ request: LogisticsRequest }>(
-      '/logistics-requests',
-      payload
-    );
-    return data.request;
+    if (payload.website && payload.website.trim()) {
+      throw new Error('Invalid submission detected.');
+    }
+    const id = makeRecordId('logreq');
+    const fbUser = auth.currentUser;
+    const record: Record<string, unknown> = stripUndefined({
+      id,
+      requestCode: `LOG-${String(Date.now()).slice(-6)}`,
+      serviceType: payload.serviceType,
+      companyName: clampStr(payload.companyName, 160),
+      contactPerson: clampStr(payload.contactPerson, 120),
+      phone: clampStr(payload.phone, 32),
+      email: clampStr(payload.email, 160),
+      materialDetails: clampStr(payload.materialDetails, 1500),
+      pickupLocation: clampStr(payload.pickupLocation, 200),
+      deliveryLocation: clampStr(payload.deliveryLocation, 200) || undefined,
+      preferredDate: clampStr(payload.preferredDate, 40) || undefined,
+      listingCode: clampStr(payload.listingCode, 64) || undefined,
+      auctionCode: clampStr(payload.auctionCode, 64) || undefined,
+      notes: clampStr(payload.notes, 1000) || undefined,
+      status: 'new', // Firestore rule requires incoming().status == 'new'
+      userId: fbUser?.uid,
+      createdAt: new Date().toISOString(),
+    });
+
+    try {
+      await setDoc(doc(db, 'logisticsRequests', id), record);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `logisticsRequests/${id}`);
+    }
+    return normalizeLogistics(record);
   },
 
   async listAdminLogisticsRequests(): Promise<LogisticsRequest[]> {
-    const { data } = await apiClient.get<{ requests: LogisticsRequest[] }>(
-      '/admin/logistics-requests'
-    );
-    return data.requests;
+    requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(query(collection(db, 'logisticsRequests'), limit(200)));
+      return snap.docs
+        .map((d) => normalizeLogistics(d.data()))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'logisticsRequests');
+    }
   },
 
   async updateAdminLogisticsRequest(
     id: string,
     payload: { status?: LogisticsRequestStatus; assignedTo?: string; adminNotes?: string }
   ): Promise<LogisticsRequest> {
-    const { data } = await apiClient.patch<{ request: LogisticsRequest }>(
-      `/admin/logistics-requests/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.request;
+    requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'logreq');
+    const ref = doc(db, 'logisticsRequests', safeId);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error('Logistics request not found.');
+      const existing = normalizeLogistics(snap.data());
+      const updates = stripUndefined({
+        status: payload.status || existing.status,
+        assignedTo: payload.assignedTo ?? existing.assignedTo,
+        adminNotes: payload.adminNotes ?? existing.adminNotes,
+      });
+      await updateDoc(ref, updates);
+      return normalizeLogistics({ ...existing, ...updates });
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Logistics request not found.') throw error;
+      handleFirestoreError(error, OperationType.UPDATE, `logisticsRequests/${safeId}`);
+    }
   },
 
   // Business Verification
@@ -115,11 +310,24 @@ export const enterpriseService = {
     verificationStatus: string;
     requests: VerificationRequest[];
   }> {
-    const { data } = await apiClient.get<{
-      verificationStatus: string;
-      requests: VerificationRequest[];
-    }>('/verification/me');
-    return data;
+    const fbUser = requireCurrentFirebaseUser();
+    const [user, snap] = await Promise.all([
+      hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null),
+      getDocs(query(collection(db, 'verifications'), where('userId', '==', fbUser.uid), limit(25))),
+    ]);
+    const requests = snap.docs
+      .map((d) => d.data() as VerificationRequest)
+      .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
+    return {
+      verificationStatus:
+        user?.verificationStatus ||
+        (requests[0]?.status === 'approved'
+          ? 'approved'
+          : requests[0]?.status === 'pending'
+          ? 'pending'
+          : 'unverified'),
+      requests,
+    };
   },
 
   async submitVerification(payload: {
@@ -128,35 +336,171 @@ export const enterpriseService = {
     address: string;
     documentUrls: { label: string; url: string }[];
   }): Promise<{ request: VerificationRequest }> {
-    const { data } = await apiClient.post<{ request: VerificationRequest }>(
-      '/verification/request',
-      payload
-    );
-    return data;
+    const fbUser = requireCurrentFirebaseUser();
+    const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+    const id = makeRecordId('ver');
+    const record: VerificationRequest = stripUndefined({
+      id,
+      userId: fbUser.uid,
+      userName: actor?.name || fbUser.displayName || 'Applicant',
+      userEmail: actor?.email || fbUser.email || '',
+      companyName: clampStr(payload.companyName, 160),
+      gstin: clampStr(payload.gstin, 20).toUpperCase(),
+      address: clampStr(payload.address, 400),
+      documentUrls: Array.isArray(payload.documentUrls) ? payload.documentUrls.slice(0, 6) : [],
+      status: 'pending',
+      submittedAt: new Date().toISOString(),
+    });
+
+    try {
+      await setDoc(doc(db, 'verifications', id), record);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `verifications/${id}`);
+    }
+
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: record.userName || 'User',
+      actorRole: actor?.role || 'seller',
+      userId: fbUser.uid,
+      companyName: record.companyName,
+      activityType: 'KYC_SUBMITTED',
+      recordId: id,
+      status: 'success',
+      action: 'KYC_SUBMITTED',
+      entityType: 'verification',
+      entityId: id,
+      details: `Submitted KYC business verification packet (${record.gstin}).`,
+    });
+
+    return { request: record };
   },
 
   async listAdminVerifications(): Promise<VerificationRequest[]> {
-    const { data } = await apiClient.get<{ verifications: VerificationRequest[] }>(
-      '/admin/verifications'
-    );
-    return data.verifications;
+    requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(query(collection(db, 'verifications'), limit(200)));
+      return snap.docs
+        .map((d) => d.data() as VerificationRequest)
+        .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'verifications');
+    }
   },
 
   async reviewAdminVerification(
     id: string,
     payload: { status: 'approved' | 'rejected'; reviewNotes?: string }
   ): Promise<VerificationRequest> {
-    const { data } = await apiClient.patch<{ verification: VerificationRequest }>(
-      `/admin/verifications/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.verification;
+    const fbUser = requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'ver');
+    const ref = doc(db, 'verifications', safeId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Verification request not found.');
+    const existing = snap.data() as VerificationRequest;
+    const nowIso = new Date().toISOString();
+
+    const updated: VerificationRequest = {
+      ...existing,
+      status: payload.status,
+      reviewNotes: clampStr(payload.reviewNotes, 1000) || existing.reviewNotes,
+      reviewedAt: nowIso,
+    };
+
+    try {
+      await setDoc(ref, stripUndefined(updated));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `verifications/${safeId}`);
+    }
+
+    const userSnap = await getDoc(doc(db, 'users', existing.userId)).catch(() => null);
+    if (userSnap?.exists()) {
+      const nextAccountStatus = payload.status === 'approved' ? 'verified' : userSnap.data().status || 'pending';
+      try {
+        await updateDoc(doc(db, 'users', existing.userId), {
+          verificationStatus: payload.status,
+          status: nextAccountStatus,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${existing.userId}`);
+      }
+
+      const hydratedTarget = await hydrateUserFromFirestore(existing.userId).catch(() => null);
+      if (hydratedTarget) {
+        await syncPublicSellerProfile(hydratedTarget).catch(() => {});
+      }
+
+      if (payload.status === 'approved') {
+        const listingsSnap = await getDocs(
+          query(collection(db, 'listings'), where('sellerId', '==', existing.userId), limit(150))
+        ).catch(() => null);
+        if (listingsSnap) {
+          await Promise.all(
+            listingsSnap.docs.map((ld) => updateDoc(ld.ref, { sellerVerified: true }).catch(() => {}))
+          );
+        }
+      }
+    }
+
+    const notifId = makeRecordId('notif-kyc');
+    await setDoc(doc(db, 'notifications', notifId), {
+      id: notifId,
+      userId: existing.userId,
+      title: `KYC Verification ${payload.status === 'approved' ? 'Approved' : 'Reviewed'}`,
+      message:
+        payload.status === 'approved'
+          ? `Congratulations! ${existing.companyName} is now a Verified Business on GLOBAL E-MARKETPLACE.`
+          : `KYC review note for ${existing.companyName}: ${payload.reviewNotes || 'Please update documents and resubmit.'}`,
+      timestamp: nowIso,
+      read: false,
+      type: 'approval',
+      targetRoute: '/dashboard/seller',
+    }).catch(() => {});
+
+    const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: actor?.name || 'Admin',
+      actorRole: actor?.role || 'admin',
+      activityType: `KYC_${payload.status.toUpperCase()}`,
+      recordId: safeId,
+      status: 'success',
+      action: `KYC_${payload.status.toUpperCase()}`,
+      entityType: 'verification',
+      entityId: safeId,
+      details: `${payload.status === 'approved' ? 'Approved' : 'Rejected'} KYC for ${existing.companyName}.`,
+    });
+
+    return updated;
   },
 
   // Quotations
   async listMyQuotations(): Promise<Quotation[]> {
-    const { data } = await apiClient.get<{ quotations: Quotation[] }>('/quotations/mine');
-    return data.quotations;
+    const fbUser = requireCurrentFirebaseUser();
+    const isStaff = await isCurrentUserStaff();
+    try {
+      if (isStaff) {
+        const snap = await getDocs(query(collection(db, 'quotations'), limit(200)));
+        return snap.docs
+          .map((d) => normalizeQuotation(d.data()))
+          .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+      }
+      const [buyerSnap, sellerSnap] = await Promise.all([
+        getDocs(query(collection(db, 'quotations'), where('buyerId', '==', fbUser.uid), limit(150))),
+        getDocs(query(collection(db, 'quotations'), where('sellerId', '==', fbUser.uid), limit(150))),
+      ]);
+      const map = new Map<string, Quotation>();
+      for (const snap of [buyerSnap, sellerSnap]) {
+        snap.docs.forEach((d) => {
+          const item = normalizeQuotation(d.data());
+          map.set(item.id || d.id, item);
+        });
+      }
+      return Array.from(map.values()).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'quotations');
+    }
   },
 
   async requestQuotation(payload: {
@@ -165,8 +509,80 @@ export const enterpriseService = {
     requestedPrice?: number;
     buyerNotes?: string;
   }): Promise<Quotation> {
-    const { data } = await apiClient.post<{ quotation: Quotation }>('/quotations', payload);
-    return data.quotation;
+    const fbUser = requireCurrentFirebaseUser();
+    const safeListingId = toSafeId(payload.listingId, 'lst');
+    const listingSnap = await getDoc(doc(db, 'listings', safeListingId));
+    if (!listingSnap.exists()) {
+      throw new Error('Listing not found for quotation request.');
+    }
+    const listing = listingSnap.data() as MarketplaceListing;
+    const buyer = await hydrateUserFromFirestore(fbUser.uid, fbUser);
+    const id = makeRecordId('qt');
+    const quotationCode = `RFQ-Q-${String(Date.now()).slice(-6)}`;
+    const nowIso = new Date().toISOString();
+
+    // Strict adherence to Firestore rules isValidQuotation hasOnly whitelist
+    const firestoreRecord = stripUndefined({
+      id,
+      quotationCode,
+      listingId: listing.id,
+      listingTitle: clampStr(listing.title, 200),
+      buyerId: fbUser.uid,
+      buyerName: clampStr(buyer?.name || fbUser.displayName, 120, 'Buyer'),
+      buyerCompany: clampStr(buyer?.companyName, 160, 'Enterprise Buyer'),
+      sellerId: toSafeId(listing.sellerId, 'seller'),
+      sellerCompany: clampStr(listing.sellerCompany, 160, 'Supplier'),
+      quantity: clampStr(payload.quantity, 80, '1 Lot'),
+      requestedPrice:
+        typeof payload.requestedPrice === 'number' && Number.isFinite(payload.requestedPrice)
+          ? payload.requestedPrice
+          : undefined,
+      buyerNotes: clampStr(payload.buyerNotes, 1000) || undefined,
+      status: 'requested' as QuotationStatus,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    });
+
+    try {
+      await setDoc(doc(db, 'quotations', id), firestoreRecord);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `quotations/${id}`);
+    }
+
+    const qtNotifId = makeRecordId('notif-qt');
+    await setDoc(doc(db, 'notifications', qtNotifId), {
+      id: qtNotifId,
+      userId: listing.sellerId,
+      title: `Quotation Requested · ${quotationCode}`,
+      message: `${firestoreRecord.buyerCompany} requested a quote for "${listing.title}" (${firestoreRecord.quantity}).`,
+      timestamp: nowIso,
+      read: false,
+      type: 'inquiry',
+      targetRoute: '/dashboard/seller',
+      listingId: listing.id,
+    }).catch(() => {});
+
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: firestoreRecord.buyerName,
+      actorRole: buyer?.role || 'buyer',
+      userId: fbUser.uid,
+      companyName: firestoreRecord.buyerCompany,
+      activityType: 'QUOTATION_REQUESTED',
+      recordId: id,
+      status: 'success',
+      action: 'QUOTATION_REQUESTED',
+      entityType: 'quotation',
+      entityId: id,
+      details: `Requested formal quotation ${quotationCode} for "${listing.title}".`,
+    });
+
+    return normalizeQuotation({
+      ...firestoreRecord,
+      listingCode: listing.listingCode,
+      buyerEmail: buyer?.email || fbUser.email || '',
+      buyerPhone: buyer?.phone || '',
+    });
   },
 
   async updateQuotation(
@@ -180,26 +596,80 @@ export const enterpriseService = {
       status?: QuotationStatus;
     }
   ): Promise<Quotation> {
-    const { data } = await apiClient.patch<{ quotation: Quotation }>(
-      `/quotations/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.quotation;
+    const fbUser = requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'qt');
+    const ref = doc(db, 'quotations', safeId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Quotation not found.');
+    const existing = snap.data();
+    const nowIso = new Date().toISOString();
+
+    const merged = stripUndefined({
+      ...existing,
+      quotedUnitPrice: payload.quotedUnitPrice ?? existing.quotedUnitPrice,
+      gstPercent: payload.gstPercent ?? existing.gstPercent,
+      validityDays: payload.validityDays ?? existing.validityDays,
+      deliveryTerms:
+        payload.deliveryTerms !== undefined
+          ? clampStr(payload.deliveryTerms, 200)
+          : existing.deliveryTerms,
+      sellerNotes:
+        payload.sellerNotes !== undefined
+          ? clampStr(payload.sellerNotes, 1000)
+          : existing.sellerNotes,
+      status: payload.status || (payload.quotedUnitPrice ? 'quoted' : existing.status),
+      updatedAt: nowIso,
+    });
+
+    try {
+      await setDoc(ref, merged);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `quotations/${safeId}`);
+    }
+
+    const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: actor?.name || 'User',
+      actorRole: actor?.role || 'seller',
+      activityType: `QUOTATION_${String(merged.status).toUpperCase()}`,
+      recordId: safeId,
+      status: 'success',
+      action: `QUOTATION_${String(merged.status).toUpperCase()}`,
+      entityType: 'quotation',
+      entityId: safeId,
+      details: `Updated quotation ${String(existing.quotationCode || safeId)} to ${merged.status}.`,
+    });
+
+    return normalizeQuotation(merged);
   },
 
   // Purchase Requirements (RFQs)
   async listOpenRequirements(): Promise<PurchaseRequirement[]> {
-    const { data } = await apiClient.get<{ requirements: PurchaseRequirement[] }>(
-      '/requirements'
-    );
-    return data.requirements;
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'requirements'), where('status', 'in', ['open', 'quoted']), limit(150))
+      );
+      return snap.docs
+        .map((d) => normalizeRequirement(d.data()))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'requirements');
+    }
   },
 
   async listMyRequirements(): Promise<PurchaseRequirement[]> {
-    const { data } = await apiClient.get<{ requirements: PurchaseRequirement[] }>(
-      '/requirements/mine'
-    );
-    return data.requirements;
+    const fbUser = requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'requirements'), where('buyerId', '==', fbUser.uid), limit(150))
+      );
+      return snap.docs
+        .map((d) => normalizeRequirement(d.data()))
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'requirements');
+    }
   },
 
   async createRequirement(payload: {
@@ -214,39 +684,135 @@ export const enterpriseService = {
     isBulkOrder?: boolean;
     deliveryTimeline?: string;
   }): Promise<PurchaseRequirement> {
-    const { data } = await apiClient.post<{ requirement: PurchaseRequirement }>(
-      '/requirements',
-      payload
-    );
-    return data.requirement;
+    const fbUser = requireCurrentFirebaseUser();
+    const buyer = await hydrateUserFromFirestore(fbUser.uid, fbUser);
+    const catsSnap = await getDocs(query(collection(db, 'categories'), limit(80))).catch(() => null);
+    const cats: Category[] =
+      catsSnap && !catsSnap.empty
+        ? catsSnap.docs.map((d) => d.data() as Category)
+        : INDUSTRIAL_CATEGORIES;
+    const cat = cats.find((c) => c.slug === payload.categorySlug);
+
+    const id = makeRecordId('req');
+    const requirementCode = `RFQ-${String(Date.now()).slice(-6)}`;
+    const nowIso = new Date().toISOString();
+
+    // Strict adherence to Firestore rules isValidRequirement hasOnly whitelist
+    const firestoreRecord = stripUndefined({
+      id,
+      requirementCode,
+      buyerId: fbUser.uid,
+      buyerName: clampStr(buyer?.name || fbUser.displayName, 120, 'Buyer'),
+      buyerCompany: clampStr(buyer?.companyName, 160, 'Industrial Buyer'),
+      buyerEmail: clampStr(buyer?.email || fbUser.email, 160, ''),
+      buyerPhone: clampStr(buyer?.phone, 32, ''),
+      title: clampStr(payload.title, 220),
+      categorySlug: clampStr(payload.categorySlug, 80, 'machinery'),
+      categoryName: cat?.name || payload.categorySlug,
+      quantity: clampStr(payload.quantity, 80),
+      unit: clampStr(payload.unit, 40),
+      targetBudget: clampStr(payload.targetBudget, 80) || undefined,
+      city: clampStr(payload.city, 80),
+      state: clampStr(payload.state, 80),
+      description: clampStr(payload.description, 2000),
+      isBulkOrder: Boolean(payload.isBulkOrder),
+      deliveryTimeline: clampStr(payload.deliveryTimeline, 100) || undefined,
+      status: 'open' as const,
+      createdAt: nowIso,
+    });
+
+    if (String(firestoreRecord.title).length < 3) {
+      throw new Error('Requirement title must be at least 3 characters.');
+    }
+
+    try {
+      await setDoc(doc(db, 'requirements', id), firestoreRecord);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `requirements/${id}`);
+    }
+
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: String(firestoreRecord.buyerName),
+      actorRole: buyer?.role || 'buyer',
+      userId: fbUser.uid,
+      companyName: String(firestoreRecord.buyerCompany),
+      activityType: 'REQUIREMENT_POSTED',
+      recordId: id,
+      status: 'success',
+      action: 'REQUIREMENT_POSTED',
+      entityType: 'requirement',
+      entityId: id,
+      details: `Posted RFQ ${requirementCode}: "${String(firestoreRecord.title)}" (${payload.quantity} ${payload.unit}).`,
+    });
+
+    return normalizeRequirement(firestoreRecord);
   },
 
   async updateRequirementStatus(
     id: string,
     status: PurchaseRequirement['status']
   ): Promise<PurchaseRequirement> {
-    const { data } = await apiClient.patch<{ requirement: PurchaseRequirement }>(
-      `/requirements/${encodeURIComponent(id)}`,
-      { status }
-    );
-    return data.requirement;
+    const fbUser = requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'req');
+    const ref = doc(db, 'requirements', safeId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) throw new Error('Requirement not found.');
+    const existing = snap.data();
+    await updateDoc(ref, { status });
+    const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+    await logActivityToFirestore({
+      actorId: fbUser.uid,
+      actorName: actor?.name || 'User',
+      actorRole: actor?.role || 'buyer',
+      activityType: 'REQUIREMENT_STATUS_UPDATED',
+      recordId: safeId,
+      status: 'success',
+      action: 'REQUIREMENT_STATUS_UPDATED',
+      entityType: 'requirement',
+      entityId: safeId,
+      details: `Updated RFQ ${safeId} status to ${status}.`,
+    });
+    return normalizeRequirement({ ...existing, status });
   },
 
   // Subscription Plans & Payment Config
   async listPlans(): Promise<SubscriptionPlan[]> {
-    const { data } = await apiClient.get<{ plans: SubscriptionPlan[] }>('/plans');
-    return data.plans;
+    try {
+      const snap = await getDocs(query(collection(db, 'subscriptionPlans'), limit(50)));
+      if (!snap.empty) {
+        return snap.docs.map((d) => d.data() as SubscriptionPlan);
+      }
+      const seedSnap = await getDoc(doc(db, 'siteConfig', '_seedMeta')).catch(() => null);
+      if (!seedSnap?.exists()) {
+        return [...DEFAULT_SUBSCRIPTION_PLANS];
+      }
+      return [];
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'subscriptionPlans');
+    }
   },
 
   async updateAdminPlan(
     id: string,
     payload: Partial<SubscriptionPlan>
   ): Promise<SubscriptionPlan> {
-    const { data } = await apiClient.put<{ plan: SubscriptionPlan }>(
-      `/admin/plans/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.plan;
+    requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'plan');
+    const ref = doc(db, 'subscriptionPlans', safeId);
+    try {
+      const snap = await getDoc(ref);
+      const base = snap.exists()
+        ? (snap.data() as SubscriptionPlan)
+        : DEFAULT_SUBSCRIPTION_PLANS.find((p) => p.id === safeId);
+      if (!base) throw new Error('Plan not found.');
+      const merged: SubscriptionPlan = stripUndefined({ ...base, ...payload, id: safeId });
+      await setDoc(ref, merged);
+      return merged;
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Plan not found.') throw error;
+      handleFirestoreError(error, OperationType.UPDATE, `subscriptionPlans/${safeId}`);
+    }
   },
 
   async requestPlanActivation(
@@ -254,58 +820,124 @@ export const enterpriseService = {
     notes?: string,
     autoRenew?: boolean
   ): Promise<PlanRequest> {
-    const { data } = await apiClient.post<{ planRequest: PlanRequest }>('/plans/request', {
-      planId,
-      notes,
-      autoRenew,
+    const fbUser = requireCurrentFirebaseUser();
+    const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser);
+    const plans = await this.listPlans();
+    const plan = plans.find((p) => p.id === planId);
+    if (!plan) throw new Error('Subscription plan not found.');
+    const id = makeRecordId('preq');
+    const reqRecord: PlanRequest = stripUndefined({
+      id,
+      userId: fbUser.uid,
+      companyName: actor?.companyName || 'Enterprise',
+      email: actor?.email || fbUser.email || '',
+      phone: actor?.phone || '',
+      planId: plan.id,
+      planName: plan.name,
+      amountINR: plan.priceMonthlyINR,
+      autoRenew: Boolean(autoRenew),
+      status: plan.priceMonthlyINR === 0 ? 'active' : 'awaiting_payment',
+      notes: clampStr(notes, 500) || undefined,
+      createdAt: new Date().toISOString(),
     });
-    return data.planRequest;
+    try {
+      await setDoc(doc(db, 'planRequests', id), reqRecord);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, `planRequests/${id}`);
+    }
+    return reqRecord;
   },
 
   async listMyPlanRequests(): Promise<PlanRequest[]> {
-    const { data } = await apiClient.get<{ planRequests: PlanRequest[] }>('/plans/my-requests');
-    return data.planRequests;
+    const fbUser = requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'planRequests'), where('userId', '==', fbUser.uid), limit(50))
+      );
+      return snap.docs
+        .map((d) => d.data() as PlanRequest)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'planRequests');
+    }
   },
 
   async listAdminPlanRequests(): Promise<PlanRequest[]> {
-    const { data } = await apiClient.get<{ planRequests: PlanRequest[] }>(
-      '/admin/plan-requests'
-    );
-    return data.planRequests;
+    requireCurrentFirebaseUser();
+    try {
+      const snap = await getDocs(query(collection(db, 'planRequests'), limit(200)));
+      return snap.docs
+        .map((d) => d.data() as PlanRequest)
+        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+    } catch (error) {
+      handleFirestoreError(error, OperationType.LIST, 'planRequests');
+    }
   },
 
   async updateAdminPlanRequest(
     id: string,
     payload: { status: PlanRequest['status']; notes?: string }
   ): Promise<PlanRequest> {
-    const { data } = await apiClient.patch<{ planRequest: PlanRequest }>(
-      `/admin/plan-requests/${encodeURIComponent(id)}`,
-      payload
-    );
-    return data.planRequest;
+    requireCurrentFirebaseUser();
+    const safeId = toSafeId(id, 'preq');
+    const ref = doc(db, 'planRequests', safeId);
+    try {
+      const snap = await getDoc(ref);
+      if (!snap.exists()) throw new Error('Plan request not found.');
+      const existing = snap.data() as PlanRequest;
+      const updated: PlanRequest = stripUndefined({
+        ...existing,
+        status: payload.status,
+        notes: payload.notes ?? existing.notes,
+      });
+      await setDoc(ref, updated);
+      if (payload.status === 'active') {
+        try {
+          await updateDoc(doc(db, 'users', existing.userId), {
+            subscriptionPlanId: existing.planId,
+            subscriptionPlanName: existing.planName,
+            updatedAt: serverTimestamp(),
+          });
+        } catch (userError) {
+          handleFirestoreError(userError, OperationType.UPDATE, `users/${existing.userId}`);
+        }
+      }
+      return updated;
+    } catch (error) {
+      if (error instanceof Error && error.message === 'Plan request not found.') throw error;
+      handleFirestoreError(error, OperationType.UPDATE, `planRequests/${safeId}`);
+    }
   },
 
   async getPublicPaymentConfig(): Promise<PaymentGatewayConfig> {
-    const { data } = await apiClient.get<{ paymentConfig: PaymentGatewayConfig }>(
-      '/payment-settings'
-    );
-    return data.paymentConfig;
+    return this.getAdminPaymentConfig();
   },
 
   async getAdminPaymentConfig(): Promise<PaymentGatewayConfig> {
-    const { data } = await apiClient.get<{ paymentConfig: PaymentGatewayConfig }>(
-      '/admin/payment-settings'
-    );
-    return data.paymentConfig;
+    try {
+      const snap = await getDoc(doc(db, 'siteConfig', 'paymentConfig'));
+      if (!snap.exists()) return { ...DEFAULT_PAYMENT_CONFIG_DOC };
+      return { ...DEFAULT_PAYMENT_CONFIG_DOC, ...(snap.data() as Partial<PaymentGatewayConfig>) };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, 'siteConfig/paymentConfig');
+    }
   },
 
   async updateAdminPaymentConfig(
     payload: Partial<PaymentGatewayConfig>
   ): Promise<PaymentGatewayConfig> {
-    const { data } = await apiClient.put<{ paymentConfig: PaymentGatewayConfig }>(
-      '/admin/payment-settings',
-      payload
-    );
-    return data.paymentConfig;
+    requireCurrentFirebaseUser();
+    const current = await this.getAdminPaymentConfig();
+    const next: PaymentGatewayConfig = stripUndefined({
+      ...current,
+      ...payload,
+      updatedAt: new Date().toISOString(),
+    });
+    try {
+      await setDoc(doc(db, 'siteConfig', 'paymentConfig'), next);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, 'siteConfig/paymentConfig');
+    }
+    return next;
   },
 };

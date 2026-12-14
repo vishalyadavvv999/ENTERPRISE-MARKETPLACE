@@ -2,6 +2,10 @@ import crypto from 'crypto';
 import type { Request, Response, NextFunction } from 'express';
 import { ENV } from '../config/env.ts';
 import { store } from '../db/store.ts';
+import {
+  resolveFirebaseStaffClaims,
+  verifyFirebaseIdToken,
+} from './firebaseJwt.ts';
 import type { StaffPermission, StaffRole, User, UserRole } from '../../src/types/index.ts';
 
 export const SESSION_COOKIE_NAME = 'gea_session';
@@ -58,6 +62,7 @@ export interface AuthTokenPayload {
   permissions?: string[];
   jti?: string;
   exp: number;
+  isFirebaseAuth?: boolean;
 }
 
 export interface AuthenticatedRequest extends Request {
@@ -236,6 +241,26 @@ async function validateAndTouchPayload(
   return { valid: true };
 }
 
+async function authenticateFirebaseBearer(token: string): Promise<AuthTokenPayload | null> {
+  try {
+    const claims = await verifyFirebaseIdToken(token);
+    const staff = await resolveFirebaseStaffClaims(token, claims);
+    return {
+      sub: claims.sub,
+      role: staff.role,
+      email: claims.email,
+      permissions:
+        staff.permissions.length > 0
+          ? staff.permissions
+          : ROLE_DEFAULT_PERMISSIONS[staff.role] || [],
+      exp: claims.exp,
+      isFirebaseAuth: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export async function requireAuth(
   req: AuthenticatedRequest,
   res: Response,
@@ -248,17 +273,24 @@ export async function requireAuth(
       return;
     }
     const payload = verifySessionToken(token);
-    if (!payload) {
+    if (payload) {
+      const check = await validateAndTouchPayload(payload);
+      if (!check.valid) {
+        clearSessionCookie(req, res);
+        res.status(401).json({ message: check.reason || 'Session expired. Please sign in again.' });
+        return;
+      }
+      req.authUser = payload;
+      next();
+      return;
+    }
+
+    const fbPayload = await authenticateFirebaseBearer(token);
+    if (!fbPayload) {
       res.status(401).json({ message: 'Session expired or invalid. Please sign in again.' });
       return;
     }
-    const check = await validateAndTouchPayload(payload);
-    if (!check.valid) {
-      clearSessionCookie(req, res);
-      res.status(401).json({ message: check.reason || 'Session expired. Please sign in again.' });
-      return;
-    }
-    req.authUser = payload;
+    req.authUser = fbPayload;
     next();
   } catch (err) {
     next(err);
@@ -278,6 +310,11 @@ export async function optionalAuth(
         const check = await validateAndTouchPayload(payload);
         if (check.valid) {
           req.authUser = payload;
+        }
+      } else {
+        const fbPayload = await authenticateFirebaseBearer(token);
+        if (fbPayload) {
+          req.authUser = fbPayload;
         }
       }
     }
@@ -325,6 +362,25 @@ export function requirePermission(...requiredPermissions: StaffPermission[]) {
         return;
       }
       if (req.authUser.role === 'admin') {
+        next();
+        return;
+      }
+      if (req.authUser.isFirebaseAuth) {
+        if (!isStaffRole(req.authUser.role)) {
+          res.status(403).json({ message: 'Staff account permission denied.' });
+          return;
+        }
+        const effective =
+          Array.isArray(req.authUser.permissions) && req.authUser.permissions.length > 0
+            ? req.authUser.permissions
+            : ROLE_DEFAULT_PERMISSIONS[req.authUser.role] || [];
+        const allowed = requiredPermissions.some((perm) => effective.includes(perm));
+        if (!allowed) {
+          res.status(403).json({
+            message: 'You do not have departmental permission for this operation.',
+          });
+          return;
+        }
         next();
         return;
       }

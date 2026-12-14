@@ -44,9 +44,8 @@ import {
 import { INITIAL_AUCTIONS } from '../data/mockAuctions';
 import { INITIAL_LISTINGS } from '../data/mockListings';
 import { INDUSTRIAL_CATEGORIES } from '../data/categories';
-import { INITIAL_NOTIFICATIONS, INITIAL_USERS } from '../data/mockUsers';
+import { INITIAL_NOTIFICATIONS } from '../data/mockUsers';
 import { useAuth } from './AuthContext';
-import { authService } from '../services/authService';
 import {
   listingService,
   CreateListingPayload,
@@ -68,7 +67,17 @@ import {
   EnquiriesHubResponse,
   ecosystemService,
 } from '../services/ecosystemService';
+import {
+  createCloudBuyerEnquiry,
+  fetchCloudSavedSearches,
+  fetchCloudWishlistIds,
+  removeCloudSearchQuery,
+  removeCloudWishlistItem,
+  saveCloudSearchQuery,
+  upsertCloudWishlistItem,
+} from '../services/firebaseSyncService';
 import { hasPermission, isBuyerCapableRole, isStaffRole } from '../utils/rbac';
+import { formatAppErrorMessage } from '../firebase';
 
 interface MarketplaceContextValue {
   // Free OLX-style Buy & Sell Marketplace
@@ -379,6 +388,8 @@ interface MarketplaceContextValue {
   auctionSubmissions: AuctionSubmissionBundle[];
   enquiriesHub: EnquiriesHubResponse | null;
   ecosystemOverview: EcosystemOverviewData | null;
+  adminLoadError: string | null;
+  clearAdminLoadError: () => void;
   refreshEcosystemData: () => Promise<void>;
   submitListingForAuction: (
     listingId: string,
@@ -596,7 +607,7 @@ const INITIAL_PRICE_ALERTS: CategoryPriceAlert[] = [
 ];
 
 export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user } = useAuth();
+  const { user, firebaseUser, authReady } = useAuth();
 
   const [listings, setListings] = useState<MarketplaceListing[]>(INITIAL_LISTINGS);
   const [listingsLoading, setListingsLoading] = useState(true);
@@ -608,7 +619,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const [auctions, setAuctions] = useState<AuctionLot[]>(INITIAL_AUCTIONS);
   const [categories, setCategories] = useState<Category[]>(INDUSTRIAL_CATEGORIES);
-  const [users, setUsers] = useState<User[]>(INITIAL_USERS);
+  const [users, setUsers] = useState<User[]>([]);
   const [emdRecords, setEmdRecords] = useState<EmdRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
@@ -654,6 +665,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [auctionSubmissions, setAuctionSubmissions] = useState<AuctionSubmissionBundle[]>([]);
   const [enquiriesHub, setEnquiriesHub] = useState<EnquiriesHubResponse | null>(null);
   const [ecosystemOverview, setEcosystemOverview] = useState<EcosystemOverviewData | null>(null);
+  const [adminLoadError, setAdminLoadError] = useState<string | null>(null);
+  const clearAdminLoadError = useCallback(() => setAdminLoadError(null), []);
 
   const [recentlyViewedIds, setRecentlyViewedIds] = useState<string[]>(() => {
     try {
@@ -771,14 +784,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   const refreshCatalogues = useCallback(async () => {
-    if (!hasPermission(user, 'manage_catalogues', 'manage_auctions')) return;
+    if (!authReady || !hasPermission(user, 'manage_catalogues', 'manage_auctions')) return;
     try {
       const list = await catalogueService.list();
       setCatalogues(list);
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      setAdminLoadError((prev) => prev || formatAppErrorMessage(err, 'Unable to load auction catalogues.'));
     }
-  }, [user]);
+  }, [authReady, user]);
 
   const refreshNotifications = useCallback(async () => {
     if (!user) {
@@ -789,12 +802,12 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const list = await ecosystemService.listNotifications();
       setNotifications(list);
     } catch {
-      // Non-fatal
+      // Non-fatal for non-staff notifications badge
     }
   }, [user]);
 
   const refreshEcosystemData = useCallback(async () => {
-    if (!isStaffRole(user?.role)) {
+    if (!authReady || !isStaffRole(user?.role)) {
       setAuctionSubmissions([]);
       setEnquiriesHub(null);
       setEcosystemOverview(null);
@@ -807,7 +820,6 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ecosystemService
             .listAuctionSubmissions()
             .then((subs) => setAuctionSubmissions(subs))
-            .catch(() => {})
         );
       }
       if (hasPermission(user, 'manage_enquiries')) {
@@ -815,20 +827,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           ecosystemService
             .fetchEnquiriesHub()
             .then((hub) => setEnquiriesHub(hub))
-            .catch(() => {})
         );
       }
       tasks.push(
         ecosystemService
           .fetchEcosystemOverview()
           .then((ov) => setEcosystemOverview(ov))
-          .catch(() => {})
       );
       await Promise.all(tasks);
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      setAdminLoadError((prev) => prev || formatAppErrorMessage(err, 'Unable to load ecosystem overview.'));
     }
-  }, [user]);
+  }, [authReady, user]);
 
   const refreshMonetizationData = useCallback(async () => {
     try {
@@ -930,7 +940,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [refreshListings, refreshAuctions]);
 
   const refreshAdminReportsAndTrash = useCallback(async () => {
-    if (!hasPermission(user, 'moderate_listings', 'manage_auctions', 'manage_catalogues')) return;
+    if (!authReady || !hasPermission(user, 'moderate_listings', 'manage_auctions', 'manage_catalogues')) return;
     try {
       const [reports, trash] = await Promise.all([
         adminService.listListingReports(),
@@ -938,29 +948,24 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       ]);
       setListingReports(reports);
       setRecycleBin(trash);
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      setAdminLoadError((prev) => prev || formatAppErrorMessage(err, 'Unable to load reports and recycle bin.'));
     }
-  }, [user]);
+  }, [authReady, user]);
 
   // Refresh user-specific inquiries, notifications, auction records & staff console data on login
   useEffect(() => {
+    if (!authReady) return;
+
     refreshAuctions();
     refreshInquiries();
     refreshMonetizationData();
     refreshNotifications();
 
-    if (user) {
-      authService
-        .getWishlist()
-        .then((serverList) => {
-          if (Array.isArray(serverList)) {
-            setWatchlist(Array.from(new Set(serverList)));
-          }
-        })
-        .catch(() => {});
-    } else {
+    if (!user) {
       setWatchlist([]);
+      setUsers([]);
+      setAdminLoadError(null);
       try {
         localStorage.removeItem(STORAGE_KEYS.watchlist);
       } catch {
@@ -968,63 +973,86 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       }
     }
 
+    if (firebaseUser?.uid) {
+      const fbUid = firebaseUser.uid;
+      fetchCloudWishlistIds(fbUid)
+        .then((cloudIds) => {
+          setWatchlist(Array.from(new Set(cloudIds)));
+        })
+        .catch(() => {});
+
+      fetchCloudSavedSearches(fbUid)
+        .then((cloudQueries) => {
+          if (cloudQueries.length > 0) {
+            setSavedSearches((prev) => Array.from(new Set([...cloudQueries, ...prev])).slice(0, 15));
+          }
+        })
+        .catch(() => {});
+    }
+
     if (isStaffRole(user?.role)) {
+      setAdminLoadError(null);
+      const captureStaffErr = (fallback: string) => (err: unknown) => {
+        setAdminLoadError((prev) => prev || formatAppErrorMessage(err, fallback));
+      };
       if (hasPermission(user, 'manage_users')) {
         adminService
           .listUsers()
           .then((u) => setUsers(u))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load user directory.'));
         enterpriseService
           .listAdminVerifications()
           .then((vers) => setAdminVerifications(vers))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load KYC verifications.'));
       }
       if (hasPermission(user, 'manage_content')) {
         contactService
           .getAdminContactInfo()
           .then((info) => setAdminContactInfo(info))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load admin contact settings.'));
       }
       if (hasPermission(user, 'manage_enquiries')) {
         contactService
           .listBusinessInquiries()
           .then((inqs) => setBusinessInquiries(inqs))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load business enquiries.'));
         enterpriseService
           .listAdminLogisticsRequests()
           .then((reqs) => setAdminLogisticsRequests(reqs))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load logistics requests.'));
       }
       if (hasPermission(user, 'manage_auctions', 'manage_enquiries')) {
         enterpriseService
           .listAdminAuctionLeads()
           .then((leads) => setAdminAuctionLeads(leads))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load auction leads.'));
       }
       if (hasPermission(user, 'manage_accounts')) {
         enterpriseService
           .listAdminPlanRequests()
           .then((pr) => setAdminPlanRequests(pr))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load plan requests.'));
         enterpriseService
           .getAdminPaymentConfig()
           .then((cfg) => setPaymentConfig(cfg))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load payment configuration.'));
       }
       if (hasPermission(user, 'manage_auctions', 'view_reports')) {
         adminService
           .listBids()
           .then((bids) => setAdminBids(bids))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load bid audit records.'));
         adminService
           .listActivityLogs()
           .then((logs) => setActivityLogs(logs))
-          .catch(() => {});
+          .catch(captureStaffErr('Unable to load activity logs.'));
       }
       refreshCatalogues();
       refreshAdminReportsAndTrash();
       refreshEcosystemData();
     } else {
+      setAdminLoadError(null);
+      setUsers([]);
       setAdminBids([]);
       setActivityLogs([]);
       setListingReports([]);
@@ -1035,6 +1063,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   }, [
     user,
+    firebaseUser,
+    authReady,
     refreshAuctions,
     refreshInquiries,
     refreshCatalogues,
@@ -1196,15 +1226,25 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     ].slice(0, 8));
   }, []);
 
-  const toggleSavedSearch = useCallback((query: string) => {
-    const clean = query.trim();
-    if (!clean) return;
-    setSavedSearches((prev) =>
-      prev.some((q) => q.toLowerCase() === clean.toLowerCase())
-        ? prev.filter((q) => q.toLowerCase() !== clean.toLowerCase())
-        : [clean, ...prev].slice(0, 10)
-    );
-  }, []);
+  const toggleSavedSearch = useCallback(
+    (queryText: string) => {
+      const clean = queryText.trim();
+      if (!clean) return;
+      const alreadySaved = savedSearches.some((q) => q.toLowerCase() === clean.toLowerCase());
+      setSavedSearches((prev) =>
+        alreadySaved
+          ? prev.filter((q) => q.toLowerCase() !== clean.toLowerCase())
+          : [clean, ...prev].slice(0, 10)
+      );
+      if (authReady && firebaseUser?.uid) {
+        const op = alreadySaved
+          ? removeCloudSearchQuery(firebaseUser.uid, clean)
+          : saveCloudSearchQuery(firebaseUser.uid, clean);
+        op.catch(() => {});
+      }
+    },
+    [savedSearches, authReady, firebaseUser]
+  );
 
   const requestQuotation: MarketplaceContextValue['requestQuotation'] = async (payload) => {
     const created = await enterpriseService.requestQuotation(payload);
@@ -1599,19 +1639,33 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, []);
 
   const toggleWatchlist = (itemId: string) => {
-    if (!user) {
+    if (!user || !firebaseUser?.uid) {
       openWishlistAuthPrompt(itemId);
       return;
     }
     const previous = watchlist;
-    const next = previous.includes(itemId)
+    const isRemoving = previous.includes(itemId);
+    const next = isRemoving
       ? previous.filter((id) => id !== itemId)
       : Array.from(new Set([itemId, ...previous]));
     setWatchlist(next);
-    authService
-      .toggleWishlist(itemId)
-      .then((serverList) => setWatchlist(Array.from(new Set(serverList))))
-      .catch(() => setWatchlist(previous));
+
+    if (isRemoving) {
+      removeCloudWishlistItem(firebaseUser.uid, itemId).catch(() => setWatchlist(previous));
+    } else {
+      const matchedListing = listings.find((l) => l.id === itemId);
+      upsertCloudWishlistItem(
+        firebaseUser.uid,
+        matchedListing || {
+          id: itemId,
+          title: 'Saved Industrial Product',
+          categoryName: 'Industrial',
+          city: 'India',
+          price: 0,
+          currency: 'INR',
+        }
+      ).catch(() => setWatchlist(previous));
+    }
   };
 
   const isWatched = (itemId: string) => Boolean(user) && watchlist.includes(itemId);
@@ -1736,7 +1790,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const refreshAdminAuditData = useCallback(async () => {
-    if (!hasPermission(user, 'manage_auctions', 'view_reports')) return;
+    if (!authReady || !hasPermission(user, 'manage_auctions', 'view_reports')) return;
     try {
       const [bids, logs] = await Promise.all([
         adminService.listBids(),
@@ -1744,10 +1798,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       ]);
       setAdminBids(bids);
       setActivityLogs(logs);
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      setAdminLoadError((prev) => prev || formatAppErrorMessage(err, 'Unable to refresh audit logs.'));
     }
-  }, [user]);
+  }, [authReady, user]);
 
   const addCategory: MarketplaceContextValue['addCategory'] = async (cat) => {
     const created = await adminService.createCategory(cat);
@@ -1815,28 +1869,16 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     message,
     options
   ) => {
-    if (isStaffRole(user?.role)) {
-      const created = await ecosystemService.broadcastNotification({
-        title,
-        message,
-        targetRoute: options?.targetRoute,
-        recipientRoles: options?.recipientRoles,
-      });
-      setNotifications((prev) => [created, ...prev]);
-      return;
+    if (!isStaffRole(user?.role)) {
+      throw new Error('Only authorized administrators or staff can broadcast platform announcements.');
     }
-    setNotifications((prev) => [
-      {
-        id: `notif-${Date.now()}`,
-        title,
-        message,
-        timestamp: new Date().toISOString(),
-        read: false,
-        type: 'system',
-        targetRoute: options?.targetRoute,
-      },
-      ...prev,
-    ]);
+    const created = await ecosystemService.broadcastNotification({
+      title,
+      message,
+      targetRoute: options?.targetRoute,
+      recipientRoles: options?.recipientRoles,
+    });
+    setNotifications((prev) => [created, ...prev]);
   };
 
   const submitListingForAuction: MarketplaceContextValue['submitListingForAuction'] = async (
@@ -1919,6 +1961,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     payload: SubmitBusinessInquiryPayload
   ): Promise<BusinessInquiry> => {
     const created = await contactService.submitBusinessInquiry(payload);
+    if (authReady && firebaseUser?.uid) {
+      createCloudBuyerEnquiry(firebaseUser.uid, {
+        companyName: payload.companyName,
+        interestedMaterial: payload.interestedMaterial,
+        inquiryMessage: payload.inquiryMessage,
+      }).catch(() => {});
+    }
     if (hasPermission(user, 'manage_enquiries')) {
       contactService
         .listBusinessInquiries()
@@ -2162,6 +2211,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         auctionSubmissions,
         enquiriesHub,
         ecosystemOverview,
+        adminLoadError,
+        clearAdminLoadError,
         refreshEcosystemData,
         submitListingForAuction,
         reviewAuctionSubmission,

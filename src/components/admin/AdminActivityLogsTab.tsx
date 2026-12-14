@@ -3,10 +3,12 @@ import { Calendar, CheckCircle2, Clock, RefreshCw, Search, Shield, XCircle } fro
 import { ActivityLog, UserSession } from '../../types';
 import { adminService } from '../../services/adminService';
 import { formatDateTime } from '../../utils/formatters';
+import { formatAppErrorMessage } from '../../firebase';
 
 interface AdminActivityLogsTabProps {
   logs: ActivityLog[];
   onRefresh: () => Promise<void>;
+  onError?: (msg: string) => void;
 }
 
 const ENTITY_FILTERS: { id: string; label: string }[] = [
@@ -23,6 +25,7 @@ const ENTITY_FILTERS: { id: string; label: string }[] = [
 export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
   logs: initialLogs,
   onRefresh,
+  onError,
 }) => {
   const [logs, setLogs] = useState<ActivityLog[]>(initialLogs);
   const [sessions, setSessions] = useState<UserSession[]>([]);
@@ -49,22 +52,26 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
           startDate: startDate || undefined,
           endDate: endDate || undefined,
         }),
-        adminService.listSessions().catch(() => [] as UserSession[]),
+        adminService.listSessions(),
       ]);
       setLogs(filteredLogs);
       setSessions(sessionList);
       await onRefresh();
+    } catch (err) {
+      onError?.(formatAppErrorMessage(err, 'Unable to load user sessions and activity logs.'));
     } finally {
       setRefreshing(false);
     }
-  }, [companyFilter, activityTypeFilter, startDate, endDate, onRefresh]);
+  }, [companyFilter, activityTypeFilter, startDate, endDate, onRefresh, onError]);
 
   useEffect(() => {
     adminService
       .listSessions()
       .then((list) => setSessions(list))
-      .catch(() => {});
-  }, []);
+      .catch((err) => {
+        onError?.(formatAppErrorMessage(err, 'Unable to load active user sessions.'));
+      });
+  }, [onError]);
 
   const activeSessions = useMemo(
     () => sessions.filter((s) => s.status === 'active'),

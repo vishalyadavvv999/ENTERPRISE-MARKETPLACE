@@ -1,5 +1,4 @@
 import { EmdRecord, TransactionRecord } from '../types';
-import { apiClient } from './apiClient';
 import { auctionService } from './auctionService';
 
 export const paymentService = {
@@ -14,9 +13,7 @@ export const paymentService = {
   },
 
   async recordEmd(auctionId: string): Promise<EmdRecord> {
-    const { data } = await apiClient.post<{ emdRecord: EmdRecord }>(
-      `/auctions/${encodeURIComponent(auctionId)}/register`
-    );
-    return data.emdRecord;
+    const res = await auctionService.registerWithEmd(auctionId);
+    return res.emdRecord;
   },
 };

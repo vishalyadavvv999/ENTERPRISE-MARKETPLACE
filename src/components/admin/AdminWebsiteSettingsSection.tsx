@@ -36,6 +36,7 @@ import { AdminActivityLogsTab } from './AdminActivityLogsTab';
 import { AdminUsersPermissionsTab } from './AdminUsersPermissionsTab';
 import { AdminRecycleBinTab } from './AdminRecycleBinTab';
 import { formatDateTime } from '../../utils/formatters';
+import { auth, formatAppErrorMessage } from '../../firebase';
 
 interface AdminWebsiteSettingsSectionProps {
   initialSubTab?: string;
@@ -193,7 +194,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       await onUpdateSiteConfig({ banners: bannersDraft });
       onNotify('Homepage banners updated across the live site.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Unable to save banners.');
+      onError(formatAppErrorMessage(err, 'Unable to save banners.'));
     } finally {
       setSaving(false);
     }
@@ -208,7 +209,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       );
       onNotify(`Uploaded banner image for Slide ${idx + 1}. Click Save Banners to publish.`);
     } catch (err) {
-      onError((err as { message?: string }).message || 'Banner image upload failed.');
+      onError(formatAppErrorMessage(err, 'Banner image upload failed.'));
     } finally {
       setUploadingSlideIdx(null);
     }
@@ -226,7 +227,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       }
       onNotify('Featured products, categories & announcement bar updated.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Failed to save featured items.');
+      onError(formatAppErrorMessage(err, 'Failed to save featured items.'));
     } finally {
       setSaving(false);
     }
@@ -239,7 +240,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       await onUpdateSiteConfig(brandingForm);
       onNotify('Website branding & content updated.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Failed to save branding.');
+      onError(formatAppErrorMessage(err, 'Failed to save branding.'));
     } finally {
       setSaving(false);
     }
@@ -261,7 +262,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       });
       onNotify('Website configuration & session inactivity settings saved.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Failed to save configuration.');
+      onError(formatAppErrorMessage(err, 'Failed to save configuration.'));
     } finally {
       setSaving(false);
     }
@@ -282,7 +283,41 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       setBroadcastForm({ title: '', message: '', targetRoute: '/marketplace', audience: 'all' });
       onNotify('Platform announcement notification broadcast sent.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Broadcast failed.');
+      onError(formatAppErrorMessage(err, 'Broadcast failed.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleExportZip = async () => {
+    setSaving(true);
+    try {
+      const idToken = await auth.currentUser?.getIdToken(true).catch(() => null);
+      const headers: Record<string, string> = {};
+      if (idToken) {
+        headers.Authorization = `Bearer ${idToken}`;
+      }
+      const res = await fetch('/api/export-zip', {
+        method: 'GET',
+        headers,
+        credentials: 'include',
+      });
+      if (!res.ok) {
+        const errData = (await res.json().catch(() => ({}))) as { message?: string };
+        throw new Error(errData.message || 'Unable to export source archive.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'global-e-auction-marketplace-source.zip';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      onNotify('Full codebase ZIP archive downloaded.');
+    } catch (err) {
+      onError(formatAppErrorMessage(err, 'Unable to package source archive.'));
     } finally {
       setSaving(false);
     }
@@ -386,7 +421,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       }
       onNotify('Excel (.xlsx) report downloaded.');
     } catch (err) {
-      onError((err as { message?: string }).message || 'Unable to generate Excel report.');
+      onError(formatAppErrorMessage(err, 'Unable to generate Excel report.'));
     }
   };
 
@@ -937,7 +972,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
 
       {/* 7. Activity Logs & Sessions */}
       {subTab === 'activity_logs' && (
-        <AdminActivityLogsTab logs={activityLogs} onRefresh={onRefreshAudit} />
+        <AdminActivityLogsTab logs={activityLogs} onRefresh={onRefreshAudit} onError={onError} />
       )}
 
       {/* 8. Admin Permissions */}
@@ -1051,13 +1086,15 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
               <span>{saving ? 'Saving...' : 'Save Website Configuration'}</span>
             </button>
 
-            <a
-              href="/api/export-zip"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+            <button
+              type="button"
+              onClick={handleExportZip}
+              disabled={saving}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-4 font-semibold text-[#0F233C] hover:border-[#1E4FD6] disabled:opacity-60"
             >
               <Download className="h-3.5 w-3.5 text-[#1E4FD6]" />
               <span>Export Full Codebase Backup (.zip)</span>
-            </a>
+            </button>
           </div>
         </form>
       )}
