@@ -37,6 +37,7 @@ import { AdminUsersPermissionsTab } from './AdminUsersPermissionsTab';
 import { AdminRecycleBinTab } from './AdminRecycleBinTab';
 import { formatDateTime } from '../../utils/formatters';
 import { auth, formatAppErrorMessage } from '../../firebase';
+import { backupService, type FirestoreBackupBundle } from '../../services/backupService';
 
 interface AdminWebsiteSettingsSectionProps {
   initialSubTab?: string;
@@ -111,6 +112,11 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
 }) => {
   const [subTab, setSubTab] = useState<SettingsSubTab>('banners');
   const [saving, setSaving] = useState(false);
+  const [backupProgress, setBackupProgress] = useState('');
+  const [lastBackupMeta, setLastBackupMeta] = useState<FirestoreBackupBundle['metadata'] | null>(
+    null
+  );
+  const [lastBackupWarnings, setLastBackupWarnings] = useState<string[]>([]);
 
   // Banners form
   const [bannersDraft, setBannersDraft] = useState<WebsiteBannerSlide[]>(siteConfig.banners || []);
@@ -422,6 +428,53 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       onNotify('Excel (.xlsx) report downloaded.');
     } catch (err) {
       onError(formatAppErrorMessage(err, 'Unable to generate Excel report.'));
+    }
+  };
+
+  const handleExportFirestoreBackup = async (mode: 'full' | 'genuine_only') => {
+    if (currentUserRole !== 'admin') {
+      onError('Only an authenticated Super Admin can run a full Firestore backup.');
+      return;
+    }
+    setSaving(true);
+    setBackupProgress('Verifying Super Admin authorization...');
+    setLastBackupWarnings([]);
+    try {
+      const bundle = await backupService.exportFirestoreBackup(mode, (msg) =>
+        setBackupProgress(msg)
+      );
+      const warnings = bundle.collectionStats
+        .filter((s) => Boolean(s.error))
+        .map((s) => `${s.collection}: ${s.error}`);
+      setLastBackupMeta(bundle.metadata);
+      setLastBackupWarnings(warnings);
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const filename =
+        mode === 'genuine_only'
+          ? `gea-firestore-genuine-only-${dateStr}.json`
+          : `gea-firestore-full-backup-${dateStr}.json`;
+
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+        type: 'application/json;charset=utf-8',
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+
+      onNotify(
+        `Local Firestore backup downloaded (${bundle.metadata.totalDocumentsExported} docs; ${bundle.metadata.genuineDocumentsCount} genuine, ${bundle.metadata.seedModifiedDocumentsCount} modified, ${bundle.metadata.seedBaselineDocumentsCount} seed baseline).`
+      );
+    } catch (err) {
+      onError(formatAppErrorMessage(err, 'Unable to complete Super Admin Firestore backup.'));
+    } finally {
+      setSaving(false);
+      setBackupProgress('');
     }
   };
 
@@ -967,6 +1020,63 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
               </div>
             ))}
           </div>
+
+          {currentUserRole === 'admin' && (
+            <div className="mt-6 rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] p-5 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F233C]">
+                    <ShieldCheck className="h-4 w-4 text-[#1E4FD6]" />
+                    <span>Super Admin Pre-Migration Firestore Backup (Local JSON Only)</span>
+                  </div>
+                  <p className="mt-1 text-xs text-[#64748B]">
+                    Read-only export across all 28 collections and user subcollections (private PII, wishlist, saved searches) with UID email relationships and non-destructive genuine-vs-seed classification. Files download directly to your computer and are never stored publicly.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleExportFirestoreBackup('genuine_only')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-3.5 text-xs font-semibold text-white hover:bg-[#183FA8] disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Export Genuine &amp; Modified (.json)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleExportFirestoreBackup('full')}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#0F233C] px-3.5 text-xs font-semibold text-white hover:bg-[#152D4B] disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Export Full Lossless Snapshot (.json)</span>
+                  </button>
+                </div>
+              </div>
+
+              {backupProgress && (
+                <p className="text-xs font-medium text-[#1E4FD6]">{backupProgress}</p>
+              )}
+
+              {lastBackupMeta && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900">
+                  Last export ({lastBackupMeta.mode}) from{' '}
+                  <span className="font-mono">{lastBackupMeta.sourceProjectId}</span>:{' '}
+                  <strong>{lastBackupMeta.totalDocumentsExported}</strong> exported (
+                  <strong>{lastBackupMeta.genuineDocumentsCount}</strong> genuine,{' '}
+                  <strong>{lastBackupMeta.seedModifiedDocumentsCount}</strong> seed-modified,{' '}
+                  <strong>{lastBackupMeta.seedBaselineDocumentsCount}</strong> seed-baseline).
+                </div>
+              )}
+
+              {lastBackupWarnings.length > 0 && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900">
+                  Partial collection warnings: {lastBackupWarnings.join(' | ')}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
