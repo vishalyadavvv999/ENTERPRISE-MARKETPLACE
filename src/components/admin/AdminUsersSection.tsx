@@ -1,19 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   Activity,
-  BadgeCheck,
+  AlertTriangle,
   Building2,
+  Check,
   CheckCircle2,
+  Copy,
   Download,
   ExternalLink,
   Eye,
   Globe,
+  Pencil,
   RefreshCw,
   RotateCcw,
+  Save,
   Search,
   ShieldCheck,
   UserCheck,
+  UserSearch,
   UserX,
   X,
   XCircle,
@@ -26,7 +30,9 @@ import {
 } from '../../types';
 import {
   AdminEnrichedUser,
+  AdminUidInspectionResult,
   AdminUserDetailProfile,
+  MissingUserProfileSignal,
   adminService,
 } from '../../services/adminService';
 import {
@@ -36,10 +42,13 @@ import {
   isStaffRole,
 } from '../../utils/rbac';
 import { formatDateShort, formatDateTime, formatINR } from '../../utils/formatters';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
+import { formatAppErrorMessage } from '../../firebase';
 
 interface AdminUsersSectionProps {
   users: AdminEnrichedUser[];
   verifications: VerificationRequest[];
+  missingProfiles?: MissingUserProfileSignal[];
   currentUserRole?: UserRole;
   initialSubTab?: string;
   onRefresh: () => Promise<void>;
@@ -75,6 +84,7 @@ const PAGE_SIZE = 12;
 export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
   users,
   verifications,
+  missingProfiles = [],
   currentUserRole,
   initialSubTab,
   onRefresh,
@@ -86,16 +96,53 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
   onError,
 }) => {
   const isSuperAdmin = currentUserRole === 'admin';
+  const canEditProfiles = isStaffRole(currentUserRole);
   const [subTab, setSubTab] = useState<UserSubTab>('all');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [copiedUid, setCopiedUid] = useState<string | null>(null);
+
+  const handleCopyUid = (uid: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(uid).catch(() => {});
+    }
+    setCopiedUid(uid);
+    window.setTimeout(() => {
+      setCopiedUid((prev) => (prev === uid ? null : prev));
+    }, 1800);
+  };
 
   // Role & permissions inline editor
   const [editingUserId, setEditingUserId] = useState<string | null>(null);
   const [roleDraft, setRoleDraft] = useState<UserRole>('buyer');
   const [permsDraft, setPermsDraft] = useState<string[]>([]);
+
+  // In-place profile recovery / edit panel
+  const [editingProfileId, setEditingProfileId] = useState<string | null>(null);
+  const [profileDraft, setProfileDraft] = useState({
+    name: '',
+    companyName: '',
+    email: '',
+    phone: '',
+    city: '',
+    state: '',
+    country: 'India',
+    businessType: '',
+    gstin: '',
+    pan: '',
+    isExporter: false,
+    iecCode: '',
+    role: 'buyer' as UserRole,
+  });
+
+  // Read-only UID verification panel
+  const [uidLookupOpen, setUidLookupOpen] = useState(false);
+  const [uidQuery, setUidQuery] = useState('');
+  const [uidLoading, setUidLoading] = useState(false);
+  const [uidResult, setUidResult] = useState<AdminUidInspectionResult | null>(null);
+  const [uidError, setUidError] = useState('');
 
   // User profile modal
   const [profileLoading, setProfileLoading] = useState(false);
@@ -143,9 +190,12 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
       if (subTab === 'staff' && !isStaffRole(u.role)) return false;
       if (!q) return true;
       return (
+        u.id.toLowerCase().includes(q) ||
         u.name.toLowerCase().includes(q) ||
         u.companyName.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
+        u.role.toLowerCase().includes(q) ||
+        (ROLE_LABELS[u.role] || '').toLowerCase().includes(q) ||
         (u.phone || '').toLowerCase().includes(q) ||
         (u.businessType || '').toLowerCase().includes(q) ||
         (u.city || '').toLowerCase().includes(q) ||
@@ -178,13 +228,37 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
       const detail = await adminService.getUserProfile(userId);
       setSelectedProfile(detail);
     } catch (err) {
-      onError((err as { message?: string }).message || 'Unable to load detailed user profile.');
+      onError(formatAppErrorMessage(err, 'Unable to load detailed user profile.'));
     } finally {
       setProfileLoading(false);
     }
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const columns = [
+      'User ID',
+      'User Name',
+      'Company Name',
+      'Role',
+      'Email Address',
+      'Mobile Number',
+      'Business Category',
+      'City',
+      'State',
+      'Country',
+      'Exporter',
+      'GSTIN',
+      'Registration Date',
+      'Last Login',
+      'Last Active',
+      'Session State',
+      'Account Status',
+      'Verification Status',
+      'Products Posted',
+      'Enquiries Sent',
+      'Enquiries Received',
+      'Recorded Activity Count',
+    ];
     const rows = filteredUsers.map((u) => ({
       'User ID': u.id,
       'User Name': u.name,
@@ -209,17 +283,20 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
       'Enquiries Received': u.enquiriesReceived ?? 0,
       'Recorded Activity Count': u.businessActivityCount ?? 0,
     }));
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Users Directory');
-    XLSX.writeFile(
-      workbook,
-      `global-e-marketplace-users-${new Date().toISOString().slice(0, 10)}.xlsx`
-    );
-    onNotify(`Exported ${rows.length} user record(s) to Excel (.xlsx).`);
+    try {
+      const { downloadWorkbookXlsx } = await import('../../utils/spreadsheetUtils');
+      await downloadWorkbookXlsx(
+        [{ name: 'Users Directory', columns, rows }],
+        `global-e-marketplace-users-${new Date().toISOString().slice(0, 10)}.xlsx`
+      );
+      onNotify(`Exported ${rows.length} user record(s) to Excel (.xlsx).`);
+    } catch (err) {
+      onError(formatAppErrorMessage(err, 'Unable to export Excel (.xlsx) file.'));
+    }
   };
 
   const startRoleEdit = (u: AdminEnrichedUser) => {
+    setEditingProfileId(null);
     setEditingUserId(u.id);
     setRoleDraft(u.role);
     setPermsDraft(
@@ -229,16 +306,102 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
     );
   };
 
+  const startProfileEdit = (u: User) => {
+    setEditingUserId(null);
+    setEditingProfileId(u.id);
+    setProfileDraft({
+      name: u.name || '',
+      companyName: u.companyName || '',
+      email: u.email || '',
+      phone: u.phone || '',
+      city: u.city || '',
+      state: u.state || '',
+      country: u.country || 'India',
+      businessType: u.businessType || '',
+      gstin: u.gstin || '',
+      pan: u.pan || '',
+      isExporter: Boolean(u.isExporter),
+      iecCode: u.iecCode || '',
+      role: u.role,
+    });
+  };
+
   const handleSaveRole = async (u: AdminEnrichedUser) => {
     setBusyId(u.id);
     try {
       await onUpdateRoleAndPermissions(u.id, roleDraft, permsDraft);
       setEditingUserId(null);
-      onNotify(`Updated role & permissions for ${u.companyName}.`);
+      onNotify(`Updated role (${ROLE_LABELS[roleDraft]}) & permissions for ${u.companyName}.`);
+      await onRefresh();
     } catch (err) {
-      onError((err as { message?: string }).message || 'Unable to update role.');
+      onError(formatAppErrorMessage(err, 'Unable to update role.'));
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleSaveProfileRecovery = async (u: AdminEnrichedUser) => {
+    setBusyId(u.id);
+    try {
+      const updated = await adminService.updateUserProfileByAdmin(u.id, {
+        name: profileDraft.name,
+        companyName: profileDraft.companyName,
+        email: profileDraft.email,
+        phone: profileDraft.phone,
+        city: profileDraft.city,
+        state: profileDraft.state,
+        country: profileDraft.country,
+        businessType: profileDraft.businessType,
+        gstin: profileDraft.gstin,
+        pan: profileDraft.pan,
+        isExporter: profileDraft.isExporter,
+        iecCode: profileDraft.iecCode,
+        ...(isSuperAdmin ? { role: profileDraft.role } : {}),
+      });
+      setEditingProfileId(null);
+      if (uidResult?.uid === u.id) {
+        setUidResult((prev) =>
+          prev
+            ? {
+                ...prev,
+                status: 'synced',
+                hasUserDoc: true,
+                hasPrivateContactDoc: true,
+                user: updated,
+                rawRole: updated.role,
+              }
+            : null
+        );
+      }
+      onNotify(
+        `Saved in-place profile update for ${updated.companyName} (${ROLE_LABELS[updated.role] || updated.role}).`
+      );
+      await onRefresh();
+    } catch (err) {
+      onError(formatAppErrorMessage(err, 'Unable to update user profile.'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleInspectUid = async (overrideUid?: string) => {
+    const targetUid = (overrideUid ?? uidQuery).trim();
+    if (!targetUid) {
+      setUidError('Paste a Firebase UID to inspect.');
+      return;
+    }
+    setUidLookupOpen(true);
+    setUidQuery(targetUid);
+    setUidLoading(true);
+    setUidError('');
+    try {
+      const res = await adminService.inspectUserByUid(targetUid);
+      setUidResult(res);
+    } catch (err) {
+      setUidResult(null);
+      setUidError(formatAppErrorMessage(err, 'Unable to inspect Firebase UID.'));
+    } finally {
+      setUidLoading(false);
     }
   };
 
@@ -283,10 +446,26 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                   setSearch(e.target.value);
                   setPage(1);
                 }}
-                placeholder="Name, company, email, phone, location..."
+                placeholder="Name, company, email, role, UID..."
                 className="h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-3 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
               />
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setUidLookupOpen((prev) => !prev);
+                setUidError('');
+              }}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition-colors ${
+                uidLookupOpen
+                  ? 'border-[#1E4FD6] bg-[#EFF6FF] text-[#1E4FD6]'
+                  : 'border-[#E2E8F0] bg-white text-[#0F233C] hover:bg-[#F4F6F9]'
+              }`}
+            >
+              <UserSearch className="h-3.5 w-3.5" />
+              <span>Verify UID</span>
+            </button>
 
             <button
               type="button"
@@ -337,6 +516,215 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Read-Only UID Verification & Recovery Lookup */}
+      {uidLookupOpen && (
+        <div className="rounded-xl border border-[#CBD5E1] bg-white p-5 text-xs space-y-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="font-display text-sm font-bold text-[#0F233C]">
+                Verify Account by Firebase UID (Read-Only Lookup)
+              </h2>
+              <p className="mt-0.5 text-[#64748B]">
+                Check an exact Firebase Authentication UID across profile, private contact, admin RBAC, seller directory, sessions, KYC, and activity logs without modifying or duplicating records.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setUidLookupOpen(false)}
+              className="rounded p-1 text-[#64748B] hover:bg-[#F1F5F9] hover:text-[#0F233C]"
+              aria-label="Close UID verification panel"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleInspectUid();
+            }}
+            className="flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={uidQuery}
+              onChange={(e) => setUidQuery(e.target.value)}
+              placeholder="Paste Firebase Auth UID (e.g. abc123XYZ...)"
+              className="h-9 flex-1 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="submit"
+              disabled={uidLoading}
+              className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white hover:bg-[#183FA8] disabled:opacity-50"
+            >
+              <UserSearch className="h-3.5 w-3.5" />
+              <span>{uidLoading ? 'Checking...' : 'Inspect UID'}</span>
+            </button>
+          </form>
+
+          {uidError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">
+              {uidError}
+            </div>
+          )}
+
+          {uidResult && (
+            <div
+              className={`rounded-lg border p-3.5 space-y-2 ${
+                uidResult.status === 'synced'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
+                  : uidResult.status === 'missing_private_contact' ||
+                    uidResult.status === 'missing_profile_with_signals'
+                  ? 'border-amber-300 bg-amber-50 text-amber-950'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#0F233C]'
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-0.5">
+                  <p className="font-semibold">
+                    {uidResult.status === 'synced'
+                      ? 'Synced — Profile & private contact document found'
+                      : uidResult.status === 'missing_private_contact'
+                      ? 'Partial — Profile exists, but private/contact document is missing'
+                      : uidResult.status === 'missing_profile_with_signals'
+                      ? 'Missing users/<UID> profile — Activity records found in Firestore'
+                      : 'No Firestore profile or activity records found for this UID'}
+                  </p>
+                  <p className="font-mono text-[11px] opacity-85">
+                    UID: {uidResult.uid} · Sessions: {uidResult.sessionsCount} · KYC:{' '}
+                    {uidResult.verificationsCount} · Activity: {uidResult.activityLogsCount}
+                    {uidResult.hasAdminDoc ? ' · /admins record' : ''}
+                    {uidResult.hasPublicSellerDoc ? ' · /publicSellers card' : ''}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {uidResult.user && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => void openUserProfile(uidResult.uid)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#CBD5E1] bg-white px-2.5 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+                      >
+                        <Eye className="h-3.5 w-3.5 text-[#1E4FD6]" />
+                        <span>Open Profile</span>
+                      </button>
+                      {canEditProfiles && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSubTab('all');
+                            setSearch(uidResult.uid);
+                            setPage(1);
+                            startProfileEdit(uidResult.user!);
+                            if (!users.some((u) => u.id === uidResult.uid)) {
+                              void onRefresh();
+                            }
+                          }}
+                          className="inline-flex h-8 items-center gap-1 rounded-lg bg-[#0F233C] px-2.5 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit / Recover</span>
+                        </button>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              {uidResult.user ? (
+                <p className="text-[11px]">
+                  <strong>{uidResult.user.companyName}</strong> ({uidResult.user.name}) ·{' '}
+                  {uidResult.user.email || 'Email missing'} ·{' '}
+                  {ROLE_LABELS[uidResult.user.role] || uidResult.user.role}
+                  {uidResult.rawRole && uidResult.rawRole !== uidResult.user.role
+                    ? ` (stored as "${uidResult.rawRole}")`
+                    : ''}{' '}
+                  · Status: <span className="capitalize">{uidResult.user.status}</span>
+                </p>
+              ) : (
+                <p className="text-[11px] leading-relaxed">
+                  {uidResult.signal
+                    ? `Detected in ${uidResult.signal.sources.join(', ')}${
+                        uidResult.signal.companyName || uidResult.signal.name
+                          ? ` (${[uidResult.signal.companyName, uidResult.signal.name].filter(Boolean).join(' · ')})`
+                          : ''
+                      }${uidResult.signal.email ? ` · ${uidResult.signal.email}` : ''}. `
+                    : ''}
+                  To recover without creating a duplicate account, have the user sign in once on the login page using their existing email and select their intended role (e.g. Buyer + Seller) so the app recreates <span className="font-mono">users/{uidResult.uid}</span> automatically, or create that document under the exact same UID in Firebase Console.
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Incomplete / Missing Firestore Profile Advisory */}
+      {missingProfiles.length > 0 && (
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+            <div className="min-w-0 flex-1 space-y-2">
+              <div>
+                <h2 className="font-display text-sm font-bold text-amber-950">
+                  {missingProfiles.length} Account UID{missingProfiles.length === 1 ? '' : 's'} Missing a Firestore Profile Document
+                </h2>
+                <p className="mt-0.5 text-amber-900">
+                  The following UIDs appear in sessions, verifications, seller cards, admin records, or activity logs, but have no matching <span className="font-mono">users/&lt;UID&gt;</span> document. Ask the user to sign in once to recreate their profile automatically, or create the document in Firebase Console.
+                </p>
+              </div>
+              <div className="divide-y divide-amber-200/80 rounded-lg border border-amber-200 bg-white">
+                {missingProfiles.slice(0, 10).map((mp) => (
+                  <div
+                    key={mp.uid}
+                    className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#0F233C]">
+                        {mp.companyName || mp.name || 'Unnamed Account'}
+                        {mp.companyName && mp.name ? ` · ${mp.name}` : ''}
+                        {mp.email ? ` (${mp.email})` : ''}
+                      </p>
+                      <p className="font-mono text-[11px] text-[#475569]">
+                        UID: {mp.uid}
+                        {mp.role ? ` · ${ROLE_LABELS[mp.role] || mp.role}` : ''}
+                        {' · '}Found in: {mp.sources.join(', ')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleInspectUid(mp.uid)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2 py-1 text-[11px] font-semibold text-[#1E4FD6] hover:border-[#1E4FD6]"
+                      >
+                        <UserSearch className="h-3 w-3" />
+                        <span>Inspect</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleCopyUid(mp.uid)}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2 py-1 text-[11px] font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+                      >
+                        {copiedUid === mp.uid ? (
+                          <>
+                            <Check className="h-3 w-3 text-emerald-700" />
+                            <span>Copied</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="h-3 w-3" />
+                            <span>Copy UID</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* KYC Verification Queue View */}
       {subTab === 'kyc' ? (
@@ -400,16 +788,22 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                   {ver.documentUrls && ver.documentUrls.length > 0 && (
                     <div className="flex flex-wrap gap-2">
                       {ver.documentUrls.map((doc, idx) => (
-                        <a
+                        <button
                           key={idx}
-                          href={doc.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
+                          type="button"
+                          onClick={() =>
+                            void openOrDownloadMedia(doc.url, doc.label).catch((err) => {
+                              onError(
+                                (err as { message?: string }).message ||
+                                  'Unable to open KYC verification document.'
+                              );
+                            })
+                          }
                           className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1 text-xs font-medium text-[#1E4FD6] hover:underline"
                         >
                           <span>{doc.label}</span>
                           <ExternalLink className="h-3 w-3" />
-                        </a>
+                        </button>
                       ))}
                     </div>
                   )}
@@ -504,6 +898,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 ) : (
                   paginatedUsers.map((u) => {
                     const isEditing = editingUserId === u.id;
+                    const isEditingProfile = editingProfileId === u.id;
                     return (
                       <React.Fragment key={u.id}>
                         <tr className="hover:bg-[#F8FAFC]">
@@ -518,6 +913,24 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                               )}
                             </div>
                             <p className="mt-0.5 text-[#334155]">{u.name}</p>
+                            <div className="mt-0.5 flex items-center gap-1 text-[10px] text-[#64748B]">
+                              <span className="max-w-[155px] truncate font-mono" title={u.id}>
+                                UID: {u.id}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleCopyUid(u.id)}
+                                className="rounded p-0.5 text-[#64748B] hover:bg-[#E2E8F0]/60 hover:text-[#0F233C]"
+                                title="Copy Firebase UID"
+                                aria-label={`Copy UID for ${u.name}`}
+                              >
+                                {copiedUid === u.id ? (
+                                  <Check className="h-3 w-3 text-emerald-700" />
+                                ) : (
+                                  <Copy className="h-3 w-3" />
+                                )}
+                              </button>
+                            </div>
                             {u.isExporter && (
                               <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1E4FD6]">
                                 <Globe className="h-3 w-3" /> Exporter
@@ -527,7 +940,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                           </td>
 
                           <td className="py-3 pr-3 align-top">
-                            <p className="text-[#091729]">{u.email}</p>
+                            <p className="text-[#091729]">{u.email || '—'}</p>
                             <p className="font-mono text-[11px] text-[#475569]">{u.phone || '—'}</p>
                             <p className="mt-0.5 text-[11px] text-[#64748B]">
                               {[u.city, u.state, u.country || 'India'].filter(Boolean).join(', ')}
@@ -542,7 +955,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                                   : 'bg-[#F6F8FB] text-[#091729]'
                               }`}
                             >
-                              {ROLE_LABELS[u.role]}
+                              {ROLE_LABELS[u.role] || u.role}
                             </span>
                             <p className="mt-1 text-[11px] text-[#64748B]">
                               {u.businessType || 'Industrial Enterprise'}
@@ -612,7 +1025,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                                       onNotify(`${u.companyName} approved & verified.`);
                                       await onRefresh();
                                     } catch (err) {
-                                      onError((err as { message?: string }).message || 'Failed.');
+                                      onError(formatAppErrorMessage(err, 'Failed to approve account.'));
                                     } finally {
                                       setBusyId(null);
                                     }
@@ -635,7 +1048,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                                       onNotify(`${u.companyName} restored.`);
                                       await onRefresh();
                                     } catch (err) {
-                                      onError((err as { message?: string }).message || 'Restore failed.');
+                                      onError(formatAppErrorMessage(err, 'Restore failed.'));
                                     } finally {
                                       setBusyId(null);
                                     }
@@ -657,7 +1070,7 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                                         onNotify(`${u.companyName} suspended.`);
                                         await onRefresh();
                                       } catch (err) {
-                                        onError((err as { message?: string }).message || 'Suspend failed.');
+                                        onError(formatAppErrorMessage(err, 'Suspend failed.'));
                                       } finally {
                                         setBusyId(null);
                                       }
@@ -668,6 +1081,21 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                                     <span>Suspend</span>
                                   </button>
                                 )
+                              )}
+
+                              {canEditProfiles && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    isEditingProfile
+                                      ? setEditingProfileId(null)
+                                      : startProfileEdit(u)
+                                  }
+                                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1 text-xs font-medium text-[#334155] hover:bg-[#F4F6F9]"
+                                >
+                                  <Pencil className="h-3.5 w-3.5 text-[#1E4FD6]" />
+                                  <span>{isEditingProfile ? 'Close' : 'Edit'}</span>
+                                </button>
                               )}
 
                               {isSuperAdmin && (
@@ -685,6 +1113,269 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                             </div>
                           </td>
                         </tr>
+
+                        {canEditProfiles && isEditingProfile && (
+                          <tr className="bg-[#F8FAFC]">
+                            <td colSpan={7} className="p-4">
+                              <form
+                                onSubmit={(e) => {
+                                  e.preventDefault();
+                                  void handleSaveProfileRecovery(u);
+                                }}
+                                className="space-y-3"
+                              >
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div>
+                                    <p className="font-display text-xs font-bold text-[#0F233C]">
+                                      Edit / Recover Account Profile (In Place)
+                                    </p>
+                                    <p className="text-[11px] text-[#64748B]">
+                                      Updates existing UID{' '}
+                                      <span className="font-mono text-[#0F233C]">{u.id}</span> in place without creating a duplicate account.
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Contact Name *
+                                    </label>
+                                    <input
+                                      type="text"
+                                      required
+                                      maxLength={120}
+                                      value={profileDraft.name}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, name: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Company Name *
+                                    </label>
+                                    <input
+                                      type="text"
+                                      required
+                                      maxLength={160}
+                                      value={profileDraft.companyName}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({
+                                          ...p,
+                                          companyName: e.target.value,
+                                        }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Email Address *
+                                    </label>
+                                    <input
+                                      type="email"
+                                      required
+                                      maxLength={160}
+                                      value={profileDraft.email}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, email: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Phone / Mobile
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={32}
+                                      value={profileDraft.phone}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, phone: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      City
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={80}
+                                      value={profileDraft.city}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, city: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      State
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={80}
+                                      value={profileDraft.state}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, state: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Country
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={80}
+                                      value={profileDraft.country}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({ ...p, country: e.target.value }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      Business Type
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={160}
+                                      value={profileDraft.businessType}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({
+                                          ...p,
+                                          businessType: e.target.value,
+                                        }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      GSTIN
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={20}
+                                      value={profileDraft.gstin}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({
+                                          ...p,
+                                          gstin: e.target.value.toUpperCase(),
+                                        }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 font-mono text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  <div>
+                                    <label className="block text-[11px] font-semibold text-[#475569]">
+                                      PAN
+                                    </label>
+                                    <input
+                                      type="text"
+                                      maxLength={16}
+                                      value={profileDraft.pan}
+                                      onChange={(e) =>
+                                        setProfileDraft((p) => ({
+                                          ...p,
+                                          pan: e.target.value.toUpperCase(),
+                                        }))
+                                      }
+                                      className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 font-mono text-xs text-[#0F172A]"
+                                    />
+                                  </div>
+                                  {isSuperAdmin && (
+                                    <div>
+                                      <label className="block text-[11px] font-semibold text-[#475569]">
+                                        Account Role
+                                      </label>
+                                      <select
+                                        value={profileDraft.role}
+                                        onChange={(e) =>
+                                          setProfileDraft((p) => ({
+                                            ...p,
+                                            role: e.target.value as UserRole,
+                                          }))
+                                        }
+                                        className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 text-xs font-semibold text-[#0F233C]"
+                                      >
+                                        <optgroup label="Marketplace Participants">
+                                          <option value="buyer">Buyer</option>
+                                          <option value="seller">Seller</option>
+                                          <option value="both">Buyer + Seller</option>
+                                        </optgroup>
+                                        <optgroup label="Staff &amp; Admin">
+                                          <option value="manager">Manager</option>
+                                          <option value="catalogue_manager">Catalogue Manager</option>
+                                          <option value="auction_manager">Auction Manager</option>
+                                          <option value="accounts_manager">Accounts Manager</option>
+                                          <option value="support_staff">Support Staff</option>
+                                          <option value="admin">Super Admin</option>
+                                        </optgroup>
+                                      </select>
+                                    </div>
+                                  )}
+                                  <div className="flex flex-col justify-end gap-1.5">
+                                    <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#0F233C]">
+                                      <input
+                                        type="checkbox"
+                                        checked={profileDraft.isExporter}
+                                        onChange={(e) =>
+                                          setProfileDraft((p) => ({
+                                            ...p,
+                                            isExporter: e.target.checked,
+                                          }))
+                                        }
+                                      />
+                                      <span>International Exporter</span>
+                                    </label>
+                                    {profileDraft.isExporter && (
+                                      <input
+                                        type="text"
+                                        maxLength={32}
+                                        placeholder="IEC Code"
+                                        value={profileDraft.iecCode}
+                                        onChange={(e) =>
+                                          setProfileDraft((p) => ({
+                                            ...p,
+                                            iecCode: e.target.value.toUpperCase(),
+                                          }))
+                                        }
+                                        className="h-8 w-full rounded-lg border border-[#E2E8F0] bg-white px-2.5 font-mono text-xs text-[#0F172A]"
+                                      />
+                                    )}
+                                  </div>
+                                </div>
+
+                                <div className="flex flex-wrap justify-end gap-2 pt-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingProfileId(null)}
+                                    className="h-9 rounded-lg border border-[#E2E8F0] bg-white px-3.5 text-xs font-semibold text-[#475569] hover:bg-[#F1F5F9]"
+                                  >
+                                    Cancel
+                                  </button>
+                                  <button
+                                    type="submit"
+                                    disabled={busyId === u.id}
+                                    className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white hover:bg-[#183FA8] disabled:opacity-50"
+                                  >
+                                    <Save className="h-3.5 w-3.5" />
+                                    <span>{busyId === u.id ? 'Saving...' : 'Save Profile Changes'}</span>
+                                  </button>
+                                </div>
+                              </form>
+                            </td>
+                          </tr>
+                        )}
 
                         {isSuperAdmin && isEditing && (
                           <tr className="bg-[#F8FAFC]">
@@ -816,18 +1507,38 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                 </h3>
                 {selectedProfile && (
                   <p className="text-xs text-slate-300">
-                    {selectedProfile.user.name} · {selectedProfile.user.email} ·{' '}
-                    {ROLE_LABELS[selectedProfile.user.role]}
+                    {selectedProfile.user.name} · {selectedProfile.user.email || 'No email on file'} ·{' '}
+                    {ROLE_LABELS[selectedProfile.user.role] || selectedProfile.user.role} ·{' '}
+                    <span className="font-mono text-slate-200">UID: {selectedProfile.user.id}</span>
                   </p>
                 )}
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedProfile(null)}
-                className="rounded-lg border border-white/20 p-1.5 text-white hover:bg-white/10"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {selectedProfile && canEditProfiles && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedProfile.user;
+                      setSelectedProfile(null);
+                      setSubTab('all');
+                      setSearch(target.id);
+                      setPage(1);
+                      startProfileEdit(target);
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    <span>Edit / Recover</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSelectedProfile(null)}
+                  className="rounded-lg border border-white/20 p-1.5 text-white hover:bg-white/10"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-6 text-xs">
@@ -886,6 +1597,18 @@ export const AdminUsersSection: React.FC<AdminUsersSectionProps> = ({
                           ? 'Active Session Online'
                           : 'Offline'}
                       </p>
+                      <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#475569]">
+                        <span className="truncate font-mono" title={selectedProfile.user.id}>
+                          UID: {selectedProfile.user.id}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleCopyUid(selectedProfile.user.id)}
+                          className="shrink-0 rounded border border-[#E2E8F0] bg-white px-1.5 py-0.5 text-[10px] font-semibold text-[#0F233C] hover:border-[#1E4FD6]"
+                        >
+                          {copiedUid === selectedProfile.user.id ? 'Copied' : 'Copy'}
+                        </button>
+                      </div>
                     </div>
                   </div>
 

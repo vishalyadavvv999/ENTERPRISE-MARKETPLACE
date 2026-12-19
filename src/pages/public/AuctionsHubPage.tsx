@@ -341,7 +341,7 @@ export const AuctionsHubPage: React.FC = () => {
               </h2>
               <p className="mt-1 text-sm text-[#64748B]">
                 Verified lots scheduled by GLOBAL E-AUCTION PRIVATE LIMITED and admin-approved
-                DOC, DOCX, XLS, XLSX, or PDF catalogues.
+                DOC, DOCX, XLSX, CSV, or PDF catalogues.
               </p>
             </div>
 

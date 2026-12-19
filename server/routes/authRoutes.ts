@@ -16,7 +16,7 @@ import {
   verifySessionToken,
 } from '../middleware/auth.ts';
 import {
-  BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL,
+  resolveFirebaseStaffClaims,
   verifyFirebaseIdToken,
 } from '../middleware/firebaseJwt.ts';
 import { sanitizeUser, store } from '../db/store.ts';
@@ -248,10 +248,11 @@ authRouter.post('/auth/firebase-google', async (req, res) => {
           lastActiveAt: nowIso,
         })) || account;
     } else {
-      const isAdminEmail = claims.email === BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL;
-      const role: UserRole = isAdminEmail ? 'admin' : safePreferredRole;
+      const staffClaims = await resolveFirebaseStaffClaims(idToken, claims);
+      const isAuthorizedStaff = isStaffRole(staffClaims.role);
+      const role: UserRole = isAuthorizedStaff ? staffClaims.role : safePreferredRole;
       const displayName = claims.name || claims.email.split('@')[0] || 'Enterprise Member';
-      const companyName = isAdminEmail
+      const companyName = isAuthorizedStaff
         ? 'GLOBAL E-AUCTION PRIVATE LIMITED'
         : `${displayName} Enterprises`;
       const { hash, salt } = hashPassword(crypto.randomBytes(24).toString('hex'));
@@ -264,8 +265,8 @@ authRouter.post('/auth/firebase-google', async (req, res) => {
         companyName,
         gstin: '',
         pan: '',
-        city: isAdminEmail ? 'New Delhi' : 'Mumbai',
-        state: isAdminEmail ? 'Delhi NCR' : 'Maharashtra',
+        city: isAuthorizedStaff ? 'New Delhi' : 'Mumbai',
+        state: isAuthorizedStaff ? 'Delhi NCR' : 'Maharashtra',
         country: 'India',
         isExporter: false,
         exportMarkets: [],
@@ -290,7 +291,11 @@ authRouter.post('/auth/firebase-google', async (req, res) => {
         yearEstablished: String(new Date().getFullYear()),
         aboutCompany: `${companyName} verified via Google Workspace Sign-In on GLOBAL E-MARKETPLACE.`,
         categoriesHandled: [],
-        permissions: isAdminEmail ? ROLE_DEFAULT_PERMISSIONS.admin : undefined,
+        permissions: isAuthorizedStaff
+          ? staffClaims.permissions.length > 0
+            ? staffClaims.permissions
+            : ROLE_DEFAULT_PERMISSIONS[role]
+          : undefined,
         passwordHash: hash,
         passwordSalt: salt,
       });
@@ -356,6 +361,10 @@ authRouter.post('/auth/firebase-google', async (req, res) => {
   }
 });
 
+const RESET_RATE_WINDOW_MS = 15 * 60 * 1000;
+const RESET_MAX_FAILED_ATTEMPTS = 5;
+const resetFailedAttempts = new Map<string, number[]>();
+
 authRouter.post('/auth/forgot-password', async (req, res) => {
   try {
     const email = String(req.body?.email || '').trim().toLowerCase();
@@ -366,7 +375,11 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
 
     const user = await store.findUserByEmail(email);
     if (!user) {
-      res.status(404).json({ message: 'No business account found with this email address.' });
+      res.json({
+        ok: true,
+        message: 'If an account matches this email address, a verification code has been issued.',
+        expiresInMinutes: 15,
+      });
       return;
     }
     if (user.status === 'suspended') {
@@ -406,7 +419,7 @@ authRouter.post('/auth/forgot-password', async (req, res) => {
 
     res.json({
       ok: true,
-      message: 'Verification code sent to your registered email address.',
+      message: 'If an account matches this email address, a verification code has been issued.',
       expiresInMinutes: 15,
     });
   } catch {
@@ -433,9 +446,24 @@ authRouter.post('/auth/reset-password', async (req, res) => {
       return;
     }
 
+    const resetKey = `${email}|${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    const nowMs = Date.now();
+    const recentFails = (resetFailedAttempts.get(resetKey) || []).filter(
+      (ts) => nowMs - ts < RESET_RATE_WINDOW_MS
+    );
+    if (recentFails.length >= RESET_MAX_FAILED_ATTEMPTS) {
+      resetFailedAttempts.set(resetKey, recentFails);
+      res.status(429).json({
+        message: 'Too many invalid verification attempts. Please wait 15 minutes and request a new code.',
+      });
+      return;
+    }
+
     const user = await store.findUserByEmail(email);
     if (!user || !user.passwordResetHash || !user.passwordResetExpiresAt) {
-      res.status(400).json({ message: 'No active password reset request found for this account.' });
+      recentFails.push(nowMs);
+      resetFailedAttempts.set(resetKey, recentFails);
+      res.status(400).json({ message: 'Invalid or expired verification code. Please check and try again.' });
       return;
     }
     if (user.status === 'suspended') {
@@ -445,6 +473,8 @@ authRouter.post('/auth/reset-password', async (req, res) => {
 
     const expMs = Date.parse(user.passwordResetExpiresAt);
     if (!Number.isFinite(expMs) || expMs < Date.now()) {
+      recentFails.push(nowMs);
+      resetFailedAttempts.set(resetKey, recentFails);
       res.status(400).json({ message: 'Verification code has expired. Please request a new code.' });
       return;
     }
@@ -456,9 +486,15 @@ authRouter.post('/auth/reset-password', async (req, res) => {
     const a = Buffer.from(expectedHash, 'hex');
     const b = Buffer.from(user.passwordResetHash, 'hex');
     if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      recentFails.push(nowMs);
+      resetFailedAttempts.set(resetKey, recentFails);
+      if (recentFails.length >= RESET_MAX_FAILED_ATTEMPTS) {
+        await store.updateUser(user.id, { passwordResetHash: '', passwordResetExpiresAt: '' });
+      }
       res.status(400).json({ message: 'Invalid verification code. Please check and try again.' });
       return;
     }
+    resetFailedAttempts.delete(resetKey);
 
     const { hash, salt } = hashPassword(newPassword);
     await store.updateUser(user.id, {

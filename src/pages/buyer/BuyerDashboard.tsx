@@ -30,6 +30,7 @@ import { BusinessVerificationPanel } from '../../components/common/BusinessVerif
 import { BuyerActivityPanel } from '../../components/buyer/BuyerActivityPanel';
 import { MarketplaceListing, QuotationStatus } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/formatters';
+import { formatAppErrorMessage } from '../../firebase';
 
 type BuyerTab =
   | 'dashboard'
@@ -82,7 +83,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
 
   const resolveBuyerTab = (raw: string | null): BuyerTab | null => {
     if (!raw) return null;
-    if (raw === 'saved_products') return 'saved';
+    if (raw === 'saved_products' || raw === 'watchlist') return 'saved';
     if (VALID_TABS.includes(raw as BuyerTab)) return raw as BuyerTab;
     return null;
   };
@@ -360,7 +361,7 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
     } catch (err) {
       setNotice({
         ok: false,
-        text: (err as { message?: string }).message || 'Unable to save profile.',
+        text: formatAppErrorMessage(err, 'Unable to save profile.'),
       });
     } finally {
       setProfileSaving(false);
@@ -862,26 +863,51 @@ export const BuyerDashboard: React.FC<BuyerDashboardProps> = ({
                       <strong>Seller Reply:</strong> {inq.replyMessage}
                     </p>
                   )}
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      value={followUpDrafts[inq.id] || ''}
-                      onChange={(e) =>
-                        setFollowUpDrafts((prev) => ({ ...prev, [inq.id]: e.target.value }))
-                      }
-                      placeholder="Send a follow-up question to seller..."
-                      className="h-9 flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs"
-                    />
-                    <button
-                      type="button"
-                      disabled={sendingId === inq.id}
-                      onClick={() => handleSendFollowUp(inq.id)}
-                      className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 font-semibold text-white hover:bg-[#183FA8]"
-                    >
-                      <Send className="h-3.5 w-3.5" />
-                      <span>Send</span>
-                    </button>
-                  </div>
+                  {Array.isArray(inq.followUps) && inq.followUps.length > 0 && (
+                    <div className="space-y-1.5 border-l-2 border-[#E2E8F0] pl-3">
+                      {inq.followUps.map((fup) => (
+                        <div
+                          key={fup.id}
+                          className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#334155]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                            <span className="font-semibold text-[#0F233C]">
+                              {fup.actorName}{' '}
+                              <span className="capitalize text-[#1E4FD6]">({fup.actorRole})</span>
+                            </span>
+                            <span>{formatDateTime(fup.createdAt)}</span>
+                          </div>
+                          <p className="mt-1 text-[#0F172A]">{fup.note}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {inq.status === 'closed' ? (
+                    <p className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-[11px] text-[#64748B]">
+                      This enquiry is marked as closed. Submit a fresh product enquiry if you need new terms.
+                    </p>
+                  ) : (
+                    <div className="flex gap-2">
+                      <input
+                        type="text"
+                        value={followUpDrafts[inq.id] || ''}
+                        onChange={(e) =>
+                          setFollowUpDrafts((prev) => ({ ...prev, [inq.id]: e.target.value }))
+                        }
+                        placeholder="Send a follow-up question to seller..."
+                        className="h-9 flex-1 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs"
+                      />
+                      <button
+                        type="button"
+                        disabled={sendingId === inq.id}
+                        onClick={() => handleSendFollowUp(inq.id)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 font-semibold text-white hover:bg-[#183FA8]"
+                      >
+                        <Send className="h-3.5 w-3.5" />
+                        <span>Send</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>

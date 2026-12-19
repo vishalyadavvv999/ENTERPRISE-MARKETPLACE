@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Search, X } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { PRIMARY_CATEGORY_GROUPS } from '../../data/categories';
 import { AssetVisual } from '../../components/common/AssetVisual';
@@ -9,6 +9,7 @@ import { ScrollReveal } from '../../components/common/MotionPrimitives';
 export const CategoriesPage: React.FC = () => {
   const { categories, listings, auctions } = useMarketplace();
   const [selectedGroup, setSelectedGroup] = useState<string>('all');
+  const [categoryQuery, setCategoryQuery] = useState<string>('');
 
   const activeApprovedListings = useMemo(() => {
     const nowMs = Date.now();
@@ -21,26 +22,66 @@ export const CategoriesPage: React.FC = () => {
     );
   }, [listings]);
 
-  const visibleCategories =
-    selectedGroup === 'all'
-      ? categories
-      : categories.filter((c) => c.primaryGroup === selectedGroup);
+  const visibleCategories = useMemo(() => {
+    const q = categoryQuery.trim().toLowerCase();
+    return categories.filter((c) => {
+      if (selectedGroup !== 'all' && c.primaryGroup !== selectedGroup) return false;
+      if (!q) return true;
+      return (
+        c.name.toLowerCase().includes(q) ||
+        c.slug.toLowerCase().includes(q) ||
+        (c.primaryGroup || '').toLowerCase().includes(q) ||
+        c.shortDesc.toLowerCase().includes(q) ||
+        c.hsnChapter.toLowerCase().includes(q) ||
+        c.featuredSubcategories.some((sub) => sub.toLowerCase().includes(q))
+      );
+    });
+  }, [categories, selectedGroup, categoryQuery]);
 
   return (
     <div className="min-h-screen bg-[#F4F6F9] py-12">
       <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
         <div className="border-b border-[#E2E8F0] pb-6">
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD6]">
-            GLOBAL E-MARKETPLACE · Direct B2B Catalogue
-          </p>
-          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
-            {categories.length} Industrial Buy &amp; Sell Categories
-          </h1>
-          <p className="mt-2 max-w-2xl text-sm text-[#64748B]">
-            Browse all {categories.length} specialized industrial scrap, non-ferrous metal,
-            machinery, commercial vehicle, electrical, and factory equipment verticals — direct
-            buyer-to-seller contact with transparent specifications.
-          </p>
+          <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#1E4FD6]">
+                GLOBAL E-MARKETPLACE · Direct B2B Catalogue
+              </p>
+              <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
+                {categories.length} Industrial Buy &amp; Sell Categories
+              </h1>
+              <p className="mt-2 max-w-2xl text-sm text-[#64748B]">
+                Browse all {categories.length} specialized industrial scrap, non-ferrous metal,
+                machinery, commercial vehicle, electrical, and factory equipment verticals — direct
+                buyer-to-seller contact with transparent specifications.
+              </p>
+            </div>
+
+            <div className="relative w-full lg:w-80">
+              <label htmlFor="category-directory-search" className="sr-only">
+                Filter industrial categories
+              </label>
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]" />
+              <input
+                id="category-directory-search"
+                type="search"
+                value={categoryQuery}
+                onChange={(e) => setCategoryQuery(e.target.value)}
+                placeholder="Filter by category, material, or HSN..."
+                className="h-10 w-full rounded-lg border border-[#CBD5E1] bg-white pl-9 pr-9 text-sm text-[#0F172A] placeholder:text-[#64748B] focus:border-[#1E4FD6] focus:outline-none"
+              />
+              {categoryQuery && (
+                <button
+                  type="button"
+                  onClick={() => setCategoryQuery('')}
+                  aria-label="Clear category filter"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-[#64748B] hover:text-[#0F233C]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              )}
+            </div>
+          </div>
 
           <div className="mt-5 flex flex-wrap gap-2">
             <button
@@ -52,7 +93,7 @@ export const CategoriesPage: React.FC = () => {
                   : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6]'
               }`}
             >
-              All 12 Industry Groups
+              All {PRIMARY_CATEGORY_GROUPS.length} Industry Groups
             </button>
             {PRIMARY_CATEGORY_GROUPS.map((group) => (
               <button
@@ -71,6 +112,33 @@ export const CategoriesPage: React.FC = () => {
           </div>
         </div>
 
+        {visibleCategories.length === 0 ? (
+          <div className="mt-8 rounded-xl border border-[#E2E8F0] bg-white p-10 text-center">
+            <p className="text-sm font-semibold text-[#0F233C]">
+              No categories matched &ldquo;{categoryQuery}&rdquo;
+            </p>
+            <p className="mt-1 text-xs text-[#64748B]">
+              Try a broader term or reset filters — misc. items can also be listed under{' '}
+              <Link
+                to="/marketplace?category=miscellaneous-products"
+                className="font-semibold text-[#1E4FD6] hover:underline"
+              >
+                Other Products / Miscellaneous Products
+              </Link>
+              .
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryQuery('');
+                setSelectedGroup('all');
+              }}
+              className="mt-4 rounded-lg bg-[#0F233C] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
+            >
+              Show All {categories.length} Categories
+            </button>
+          </div>
+        ) : (
         <ScrollReveal className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4">
           {visibleCategories.map((cat) => {
             const activeAds = activeApprovedListings.filter(
@@ -143,6 +211,7 @@ export const CategoriesPage: React.FC = () => {
             );
           })}
         </ScrollReveal>
+        )}
       </div>
     </div>
   );

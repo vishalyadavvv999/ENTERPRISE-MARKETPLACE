@@ -35,7 +35,6 @@ import {
   DEFAULT_SUBSCRIPTION_PLANS,
   clampStr,
   hydrateUserFromFirestore,
-  isBootstrappedAdminFbUser,
   makeRecordId,
   requireCurrentFirebaseUser,
   stripUndefined,
@@ -45,7 +44,6 @@ import {
 async function isCurrentUserStaff(): Promise<boolean> {
   const fbUser = auth.currentUser;
   if (!fbUser) return false;
-  if (isBootstrappedAdminFbUser(fbUser)) return true;
   const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
   return Boolean(adminSnap?.exists());
 }

@@ -39,6 +39,11 @@ interface AdminMarketplaceSectionProps {
   onAddCategory: (cat: Omit<Category, 'id' | 'lotCount'> & { lotCount?: number }) => Promise<Category>;
   onUpdateCategory: (id: string, updates: Partial<Category>) => Promise<Category>;
   onDeleteCategory: (id: string) => Promise<void>;
+  onInitializeMiscCategory?: () => Promise<{
+    created: boolean;
+    alreadyExists: boolean;
+    category: Category;
+  }>;
   onUpdateRequirementStatus: (
     id: string,
     status: PurchaseRequirement['status']
@@ -78,6 +83,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
   onAddCategory,
   onUpdateCategory,
   onDeleteCategory,
+  onInitializeMiscCategory,
   onUpdateRequirementStatus,
   onDeleteRequirement,
   onUpdateReport,
@@ -88,6 +94,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
   const [subTab, setSubTab] = useState<MarketplaceSubTab>('listings');
   const [data, setData] = useState<AdminMarketplaceOverview | null>(null);
   const [loading, setLoading] = useState(true);
+  const [initializingMisc, setInitializingMisc] = useState(false);
   const [search, setSearch] = useState('');
   const [listingModFilter, setListingModFilter] = useState<
     'all' | 'pending' | 'approved' | 'rejected'
@@ -694,9 +701,48 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
           </form>
 
           <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-2">
-            <h2 className="mb-3 font-display text-sm font-bold text-[#0F233C]">
-              Active Industrial Categories ({categories.length})
-            </h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-sm font-bold text-[#0F233C]">
+                Active Industrial Categories ({categories.length})
+              </h2>
+              {onInitializeMiscCategory && (
+                <button
+                  type="button"
+                  disabled={initializingMisc}
+                  onClick={async () => {
+                    setInitializingMisc(true);
+                    try {
+                      const res = await onInitializeMiscCategory();
+                      if (res.created) {
+                        onNotify(
+                          `Initialized 29th category "${res.category.name}" (${res.category.id} / ${res.category.slug}) in Firestore.`
+                        );
+                      } else {
+                        onNotify(
+                          `Category "${res.category.name}" (${res.category.slug}) already exists in Firestore (no duplicate created).`
+                        );
+                      }
+                      await loadData();
+                    } catch (err) {
+                      onError(
+                        (err as { message?: string }).message ||
+                          'Unable to initialize 29th category in Firestore.'
+                      );
+                    } finally {
+                      setInitializingMisc(false);
+                    }
+                  }}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#1E4FD6]/30 bg-[#EFF6FF] px-3 text-xs font-semibold text-[#1E4FD6] transition-colors hover:bg-[#1E4FD6] hover:text-white disabled:opacity-50"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>
+                    {initializingMisc
+                      ? 'Syncing 29th Category...'
+                      : 'Initialize 29th Category in Firestore'}
+                  </span>
+                </button>
+              )}
+            </div>
             <div className="divide-y divide-[#F1F5F9]">
               {categories.map((cat) => (
                 <div

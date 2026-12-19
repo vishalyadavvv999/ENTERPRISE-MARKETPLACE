@@ -19,7 +19,9 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
 import { AssetVisual } from '../../components/common/AssetVisual';
+import { ResolvedImg } from '../../components/common/ResolvedImg';
 import { CountdownTimer } from '../../components/common/CountdownTimer';
 import { DemoBanner } from '../../components/common/DemoBanner';
 import { AdminContactCard } from '../../components/common/AdminContactCard';
@@ -39,6 +41,9 @@ export const ProductDetailPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
   const {
     auctions,
+    auctionsLoading,
+    auctionsError,
+    retryMarketplaceLoad,
     siteConfig,
     monetizationSettings,
     isWatched,
@@ -66,6 +71,45 @@ export const ProductDetailPage: React.FC = () => {
   );
   const [activeInfoTab, setActiveInfoTab] = useState<'specs' | 'history' | 'terms'>('specs');
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
+
+  if (!lot && auctionsLoading) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="aspect-[16/10] animate-pulse rounded-xl border border-[#E2E8F0] bg-white lg:col-span-7" />
+          <div className="h-96 animate-pulse rounded-xl border border-[#E2E8F0] bg-white lg:col-span-5" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!lot && auctionsError) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 py-20 text-center">
+        <AlertCircle className="mx-auto h-10 w-10 text-amber-600" />
+        <h1 className="mt-3 font-display text-2xl font-bold text-[#0F233C]">
+          Unable to Load Official Auction Lot
+        </h1>
+        <p className="mt-2 text-sm text-[#64748B]">{auctionsError}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => void retryMarketplaceLoad()}
+            className="inline-flex items-center gap-2 rounded-lg bg-[#1E4FD6] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1941B3]"
+          >
+            <span>Retry</span>
+          </button>
+          <Link
+            to="/auctions"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-medium text-[#0F233C]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Official E-Auctions</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!lot) {
     return (
@@ -158,16 +202,24 @@ export const ProductDetailPage: React.FC = () => {
 
           <div className="flex flex-wrap items-center gap-2">
             {lot.catalogueFileUrl && (
-              <a
-                href={lot.catalogueFileUrl}
-                download
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={() =>
+                  void openOrDownloadMedia(
+                    lot.catalogueFileUrl || '',
+                    lot.catalogueFileName || `${lot.auctionCode}-catalogue`
+                  ).catch((err) => {
+                    setFeedback({
+                      type: 'error',
+                      text: (err as { message?: string }).message || 'Unable to open catalogue file.',
+                    });
+                  })
+                }
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3]"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>Download Original Catalogue ({lot.catalogueFileName || 'File'})</span>
-              </a>
+              </button>
             )}
             <button
               type="button"
@@ -249,10 +301,9 @@ export const ProductDetailPage: React.FC = () => {
                           : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img
+                      <ResolvedImg
                         src={img}
                         alt={`${lot.title} view ${idx + 1}`}
-                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
                     </button>
@@ -308,9 +359,22 @@ export const ProductDetailPage: React.FC = () => {
                 </div>
                 <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                   {lot.catalogueFileUrl && (
-                    <a
-                      href={lot.catalogueFileUrl}
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#1E4FD6]/30 bg-[#1E4FD6]/5 px-3.5 py-2.5 text-xs font-semibold text-[#0F233C] transition-colors hover:bg-[#1E4FD6]/10"
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void openOrDownloadMedia(
+                          lot.catalogueFileUrl || '',
+                          lot.catalogueFileName || `${lot.auctionCode}-catalogue`
+                        ).catch((err) => {
+                          setFeedback({
+                            type: 'error',
+                            text:
+                              (err as { message?: string }).message ||
+                              'Unable to open official catalogue.',
+                          });
+                        })
+                      }
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[#1E4FD6]/30 bg-[#1E4FD6]/5 px-3.5 py-2.5 text-left text-xs font-semibold text-[#0F233C] transition-colors hover:bg-[#1E4FD6]/10"
                     >
                       <span className="flex items-center gap-2 truncate">
                         <FileText className="h-4 w-4 shrink-0 text-[#1E4FD6]" />
@@ -319,15 +383,23 @@ export const ProductDetailPage: React.FC = () => {
                         </span>
                       </span>
                       <Download className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
-                    </a>
+                    </button>
                   )}
                   {lot.supportingDocuments?.map((doc) => (
-                    <a
+                    <button
                       key={doc.id}
-                      href={doc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 py-2.5 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:bg-white"
+                      type="button"
+                      onClick={() =>
+                        void openOrDownloadMedia(doc.url, doc.name).catch((err) => {
+                          setFeedback({
+                            type: 'error',
+                            text:
+                              (err as { message?: string }).message ||
+                              'Unable to open supporting document.',
+                          });
+                        })
+                      }
+                      className="flex items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 py-2.5 text-left text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:bg-white"
                     >
                       <span className="min-w-0">
                         <span className="block truncate">{doc.name}</span>
@@ -336,7 +408,7 @@ export const ProductDetailPage: React.FC = () => {
                         </span>
                       </span>
                       <Download className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
-                    </a>
+                    </button>
                   ))}
                 </div>
               </div>

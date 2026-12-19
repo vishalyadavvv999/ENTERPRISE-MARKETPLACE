@@ -1,8 +1,13 @@
 import { GoogleGenAI, Type } from '@google/genai';
 import mammoth from 'mammoth';
 import { PDFParse } from 'pdf-parse';
-import * as XLSX from 'xlsx';
+import readXlsxFile from 'read-excel-file/node';
 import { INDUSTRIAL_CATEGORIES } from '../../src/data/categories.ts';
+import {
+  LEGACY_XLS_ERROR_MESSAGE,
+  matrixToCsv,
+  parseCsvToMatrix,
+} from '../../src/utils/csvUtils.ts';
 import type { ExtractedCatalogueLot } from '../../src/types/index.ts';
 
 export interface ParsedCatalogueOutput {
@@ -68,18 +73,34 @@ function extractReadableStringsFromLegacyDoc(buf: Buffer): string {
   return combined.slice(0, 40000);
 }
 
+async function readSpreadsheetSheets(
+  buffer: Buffer,
+  ext: string
+): Promise<Array<{ name: string; matrix: unknown[][] }>> {
+  if (ext === '.xls') {
+    throw new Error(LEGACY_XLS_ERROR_MESSAGE);
+  }
+  if (ext === '.csv') {
+    return [{ name: 'Sheet1', matrix: parseCsvToMatrix(buffer.toString('utf8')) }];
+  }
+  const sheets = await readXlsxFile(buffer);
+  return sheets.map((s) => ({
+    name: s.sheet || 'Sheet1',
+    matrix: s.data as unknown[][],
+  }));
+}
+
 async function extractDocumentText(
   buffer: Buffer,
   ext: string
 ): Promise<{ text: string; isPdf: boolean }> {
   if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
-    const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+    const sheets = await readSpreadsheetSheets(buffer, ext);
     const sections: string[] = [];
-    for (const sheetName of workbook.SheetNames) {
-      const sheet = workbook.Sheets[sheetName];
-      const csv = XLSX.utils.sheet_to_csv(sheet, { blankrows: false });
+    for (const sheet of sheets) {
+      const csv = matrixToCsv(sheet.matrix);
       if (csv.trim()) {
-        sections.push(`=== SHEET: ${sheetName} ===\n${csv}`);
+        sections.push(`=== SHEET: ${sheet.name} ===\n${csv}`);
       }
     }
     return { text: sections.join('\n\n'), isPdf: false };
@@ -136,12 +157,12 @@ function formatCellDateOrText(val: unknown): string {
   return String(val ?? '').trim();
 }
 
-function deterministicFallbackParse(
+async function deterministicFallbackParse(
   rawText: string,
   fileName: string,
   ext: string,
   buffer: Buffer
-): ParsedCatalogueOutput {
+): Promise<ParsedCatalogueOutput> {
   const findField = (patterns: RegExp[]): string => {
     for (const pat of patterns) {
       const m = rawText.match(pat);
@@ -179,7 +200,7 @@ function deterministicFallbackParse(
 
   // Structured tabular parsing for Excel/CSV sheets (supports top metadata rows + dynamic header row)
   if (ext === '.xlsx' || ext === '.xls' || ext === '.csv') {
-    const wb = XLSX.read(buffer, { type: 'buffer', cellDates: true });
+    const sheets = await readSpreadsheetSheets(buffer, ext);
     const headerKeywords = [
       'lot',
       'material',
@@ -197,12 +218,8 @@ function deterministicFallbackParse(
       'price',
     ];
 
-    for (const sheetName of wb.SheetNames) {
-      const sheet = wb.Sheets[sheetName];
-      const matrix = XLSX.utils.sheet_to_json<unknown[]>(sheet, {
-        header: 1,
-        defval: '',
-      });
+    for (const sheet of sheets) {
+      const matrix = sheet.matrix;
 
       // Find header row index
       let headerRowIdx = -1;
@@ -268,7 +285,7 @@ function deterministicFallbackParse(
           if (!desc && !lotNo) continue;
 
           const lot: ExtractedCatalogueLot = {
-            tempId: `tmp-${sheetName}-${r}-${Date.now()}`,
+            tempId: `tmp-${sheet.name}-${r}-${Date.now()}`,
             lotNumber: lotNo,
             title: desc ? desc.slice(0, 90) : '',
             materialDescription: desc,
@@ -374,7 +391,7 @@ export async function parseAuctionCatalogueDocument(params: {
 
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
-    return deterministicFallbackParse(rawText, fileName, ext, buffer);
+    return await deterministicFallbackParse(rawText, fileName, ext, buffer);
   }
 
   try {
@@ -548,7 +565,7 @@ export async function parseAuctionCatalogueDocument(params: {
       lots,
     };
   } catch {
-    const fallback = deterministicFallbackParse(rawText, fileName, ext, buffer);
+    const fallback = await deterministicFallbackParse(rawText, fileName, ext, buffer);
     fallback.extractionWarning =
       'AI extraction service is currently busy; structured document parser extracted explicit catalogue fields for review. Missing fields are highlighted and never invented.';
     return fallback;

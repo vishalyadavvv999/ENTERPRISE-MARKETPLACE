@@ -2,17 +2,29 @@ import {
   collection,
   deleteDoc,
   doc,
+  documentId,
   getDoc,
   getDocs,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   updateDoc,
   where,
+  type DocumentData,
+  type Query,
+  type QueryDocumentSnapshot,
+  type QuerySnapshot,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
-import { INDUSTRIAL_CATEGORIES } from '../data/categories';
+import {
+  INDUSTRIAL_CATEGORIES,
+  MISCELLANEOUS_CATEGORY,
+  mergeSystemCategories,
+} from '../data/categories';
+import { INITIAL_USERS } from '../data/mockUsers';
 import type {
   AccountStatus,
   ActivityLog,
@@ -39,7 +51,6 @@ import type {
   VerificationRequest,
 } from '../types';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
   DEFAULT_MONETIZATION_DOC,
   DEFAULT_SITE_CONFIG_DOC,
   clampStr,
@@ -55,7 +66,168 @@ import {
 } from './firestoreCore';
 import { ecosystemService } from './ecosystemService';
 import { pickAllowedListingFields } from './listingService';
-import { ROLE_DEFAULT_PERMISSIONS, isStaffRole } from '../utils/rbac';
+import { ROLE_DEFAULT_PERMISSIONS, ROLE_LABELS, isStaffRole, normalizeUserRole } from '../utils/rbac';
+import {
+  buildAdminPrivateContactPatch,
+  buildAdminProfileRecoveryPatch,
+  classifyUidInspection,
+  findMissingUserProfiles,
+  firstNonEmptyString,
+  isValidFirebaseUid,
+  sortUsersNewestFirst,
+  type AdminProfileRecoveryInput,
+  type MissingProfileCandidate,
+  type MissingUserProfileSignal,
+  type UidInspectionStatus,
+} from '../utils/authSyncCoordinator';
+import {
+  buildSiteConfigWritePayload,
+  isFirestorePermissionDeniedError,
+  mergeSiteConfigWithDefaults,
+} from '../utils/brandingUtils';
+import { buildDailyTrend } from '../utils/adminReportUtils';
+
+export type { AdminProfileRecoveryInput, MissingUserProfileSignal, UidInspectionStatus };
+
+const SEEDED_USER_IDS = new Set<string>(INITIAL_USERS.map((u) => u.id));
+
+const CANONICAL_USER_ROLES = new Set<string>([
+  'buyer',
+  'seller',
+  'both',
+  'admin',
+  'manager',
+  'catalogue_manager',
+  'auction_manager',
+  'accounts_manager',
+  'support_staff',
+]);
+
+async function fetchLatestSessions(limitCount = 250): Promise<QuerySnapshot<DocumentData>> {
+  try {
+    return await getDocs(
+      query(collection(db, 'sessions'), orderBy('createdAt', 'desc'), limit(limitCount))
+    );
+  } catch {
+    return getDocs(query(collection(db, 'sessions'), limit(limitCount)));
+  }
+}
+
+async function fetchLatestActivityLogs(limitCount = 200): Promise<QuerySnapshot<DocumentData>> {
+  try {
+    return await getDocs(
+      query(collection(db, 'activityLogs'), orderBy('timestamp', 'desc'), limit(limitCount))
+    );
+  } catch {
+    return getDocs(query(collection(db, 'activityLogs'), limit(limitCount)));
+  }
+}
+
+async function fetchAllUserSnapshots(
+  maxDocs = 1000
+): Promise<QueryDocumentSnapshot<DocumentData>[]> {
+  const pageSize = 250;
+  const collected: QueryDocumentSnapshot<DocumentData>[] = [];
+  let cursor: QueryDocumentSnapshot<DocumentData> | null = null;
+
+  while (collected.length < maxDocs) {
+    const batchLimit = Math.min(pageSize, maxDocs - collected.length);
+    const q: Query<DocumentData> = cursor
+      ? query(collection(db, 'users'), orderBy(documentId()), startAfter(cursor), limit(batchLimit))
+      : query(collection(db, 'users'), orderBy(documentId()), limit(batchLimit));
+    const snap: QuerySnapshot<DocumentData> = await getDocs(q);
+    collected.push(...snap.docs);
+    if (snap.docs.length < batchLimit) break;
+    cursor = snap.docs[snap.docs.length - 1];
+  }
+  return collected;
+}
+
+function buildMissingProfilesFromSnapshots(params: {
+  existingUserIds: ReadonlySet<string>;
+  adminsSnap?: QuerySnapshot<DocumentData> | null;
+  sessionsSnap?: QuerySnapshot<DocumentData> | null;
+  verificationsSnap?: QuerySnapshot<DocumentData> | null;
+  publicSellersSnap?: QuerySnapshot<DocumentData> | null;
+  activitySnap?: QuerySnapshot<DocumentData> | null;
+}): MissingUserProfileSignal[] {
+  const candidates: MissingProfileCandidate[] = [];
+
+  params.adminsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    candidates.push({
+      uid: firstNonEmptyString(data.uid, d.id),
+      source: 'admins',
+      email: firstNonEmptyString(data.email) || undefined,
+      role: typeof data.role === 'string' && data.role.trim() ? normalizeUserRole(data.role) : undefined,
+      seenAt: data.grantedAt ? toIsoString(data.grantedAt, '') : undefined,
+    });
+  });
+
+  params.publicSellersSnap?.docs.forEach((d) => {
+    const data = d.data();
+    candidates.push({
+      uid: firstNonEmptyString(data.sellerId, d.id),
+      source: 'publicSellers',
+      name: firstNonEmptyString(data.name) || undefined,
+      companyName: firstNonEmptyString(data.companyName) || undefined,
+      role: typeof data.role === 'string' && data.role.trim() ? normalizeUserRole(data.role) : undefined,
+      seenAt: data.updatedAt ? toIsoString(data.updatedAt, '') : undefined,
+    });
+  });
+
+  params.verificationsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    candidates.push({
+      uid: firstNonEmptyString(data.userId),
+      source: 'verifications',
+      name: firstNonEmptyString(data.userName) || undefined,
+      companyName: firstNonEmptyString(data.companyName) || undefined,
+      email: firstNonEmptyString(data.userEmail) || undefined,
+      seenAt: data.submittedAt ? toIsoString(data.submittedAt, '') : undefined,
+    });
+  });
+
+  params.sessionsSnap?.docs.forEach((d) => {
+    const data = d.data();
+    candidates.push({
+      uid: firstNonEmptyString(data.userId),
+      source: 'sessions',
+      name: firstNonEmptyString(data.userName) || undefined,
+      companyName: firstNonEmptyString(data.companyName) || undefined,
+      email: firstNonEmptyString(data.userEmail) || undefined,
+      role:
+        typeof data.userRole === 'string' && data.userRole.trim()
+          ? normalizeUserRole(data.userRole)
+          : undefined,
+      seenAt: firstNonEmptyString(data.lastActiveAt, data.createdAt) || undefined,
+    });
+  });
+
+  params.activitySnap?.docs.forEach((d) => {
+    const data = d.data();
+    candidates.push({
+      uid: firstNonEmptyString(data.userId, data.actorId),
+      source: 'activityLogs',
+      name: firstNonEmptyString(data.actorName) || undefined,
+      companyName: firstNonEmptyString(data.companyName) || undefined,
+      role:
+        typeof data.userRole === 'string' && data.userRole.trim()
+          ? normalizeUserRole(data.userRole)
+          : typeof data.actorRole === 'string' && data.actorRole.trim()
+          ? normalizeUserRole(data.actorRole)
+          : undefined,
+      seenAt: firstNonEmptyString(data.createdAt, data.timestamp) || undefined,
+    });
+  });
+
+  return findMissingUserProfiles(params.existingUserIds, candidates, SEEDED_USER_IDS);
+}
+
+export interface SiteConfigSaveResult {
+  config: SiteConfig;
+  extendedFieldsPendingRules: boolean;
+}
 
 export interface AdminOverviewStats {
   totalUsers: number;
@@ -67,6 +239,7 @@ export interface AdminOverviewStats {
   currentlyActiveUsers?: number;
   todaysLogins?: number;
   newRegistrationsToday?: number;
+  pendingUsersCount?: number;
   suspendedUsersCount?: number;
   verifiedBusinesses: number;
   activeListings: number;
@@ -107,6 +280,8 @@ export interface AdminTrendPoint {
 
 export interface AdminOverviewResponse {
   stats: AdminOverviewStats;
+  users?: AdminEnrichedUser[];
+  missingUserProfiles?: MissingUserProfileSignal[];
   activeSessionUserIds?: string[];
   categoryDistribution: { category: string; count: number }[];
   recentRegistrations?: User[];
@@ -138,12 +313,28 @@ export interface AdminUserDetailProfile {
   activityLogs: ActivityLog[];
 }
 
+export interface AdminUidInspectionResult {
+  uid: string;
+  status: UidInspectionStatus;
+  hasUserDoc: boolean;
+  hasPrivateContactDoc: boolean;
+  hasAdminDoc: boolean;
+  hasPublicSellerDoc: boolean;
+  user: User | null;
+  rawRole?: string;
+  signal: MissingUserProfileSignal | null;
+  sessionsCount: number;
+  verificationsCount: number;
+  activityLogsCount: number;
+}
+
 export interface AdminMarketplaceOverview {
   listings: MarketplaceListing[];
   categories: Category[];
   requirements: PurchaseRequirement[];
   productInquiries: ProductInquiry[];
   businessInquiries: BusinessInquiry[];
+  auctionLeads?: AuctionLead[];
   quotations: Quotation[];
   reports: ListingReport[];
 }
@@ -197,18 +388,6 @@ function normalizeActivityLog(raw: Record<string, unknown>): ActivityLog {
   };
 }
 
-function build7DayTrend(dates: string[]): AdminTrendPoint[] {
-  const result: AdminTrendPoint[] = [];
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 86400 * 1000);
-    const iso = d.toISOString().slice(0, 10);
-    const label = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
-    const count = dates.filter((dt) => dt.startsWith(iso)).length;
-    result.push({ date: iso, label, count });
-  }
-  return result;
-}
-
 export const adminService = {
   async getSettings(): Promise<MonetizationSettings> {
     try {
@@ -254,26 +433,66 @@ export const adminService = {
   async getSiteConfig(): Promise<SiteConfig> {
     try {
       const snap = await getDoc(doc(db, 'siteConfig', 'main'));
-      if (!snap.exists()) return { ...DEFAULT_SITE_CONFIG_DOC };
-      return { ...DEFAULT_SITE_CONFIG_DOC, ...(snap.data() as Partial<SiteConfig>) };
+      if (!snap.exists()) {
+        return mergeSiteConfigWithDefaults(undefined, DEFAULT_SITE_CONFIG_DOC);
+      }
+      return mergeSiteConfigWithDefaults(
+        snap.data() as Record<string, unknown>,
+        DEFAULT_SITE_CONFIG_DOC
+      );
     } catch (error) {
       handleFirestoreError(error, OperationType.GET, 'siteConfig/main');
     }
   },
 
-  async updateSiteConfig(updates: Partial<SiteConfig>): Promise<SiteConfig> {
+  async updateSiteConfigWithStatus(
+    updates: Partial<SiteConfig>
+  ): Promise<SiteConfigSaveResult> {
     const fbUser = requireCurrentFirebaseUser();
-    const current = await this.getSiteConfig();
-    const next: SiteConfig = stripUndefined({
-      ...current,
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    });
+    const configRef = doc(db, 'siteConfig', 'main');
+
+    let rawRemote: Record<string, unknown> = {};
     try {
-      await setDoc(doc(db, 'siteConfig', 'main'), next);
+      const snap = await getDoc(configRef);
+      if (snap.exists()) {
+        rawRemote = snap.data() as Record<string, unknown>;
+      }
     } catch (error) {
-      handleFirestoreError(error, OperationType.WRITE, 'siteConfig/main');
+      handleFirestoreError(error, OperationType.GET, 'siteConfig/main');
     }
+
+    const plan = buildSiteConfigWritePayload({
+      baseDefaults: DEFAULT_SITE_CONFIG_DOC,
+      rawRemote,
+      updates,
+    });
+
+    let extendedFieldsPendingRules = false;
+    let persistedPayload: Record<string, unknown> = plan.includeExtended
+      ? (plan.fullPayload as unknown as Record<string, unknown>)
+      : (plan.legacyPayload as unknown as Record<string, unknown>);
+
+    try {
+      await setDoc(configRef, stripUndefined(persistedPayload));
+    } catch (error) {
+      if (
+        plan.includeExtended &&
+        !plan.remoteHasExtended &&
+        isFirestorePermissionDeniedError(error)
+      ) {
+        try {
+          persistedPayload = plan.legacyPayload as unknown as Record<string, unknown>;
+          await setDoc(configRef, stripUndefined(persistedPayload));
+          extendedFieldsPendingRules = true;
+        } catch (fallbackError) {
+          handleFirestoreError(fallbackError, OperationType.WRITE, 'siteConfig/main');
+        }
+      } else {
+        handleFirestoreError(error, OperationType.WRITE, 'siteConfig/main');
+      }
+    }
+
+    const resolvedConfig = mergeSiteConfigWithDefaults(persistedPayload, DEFAULT_SITE_CONFIG_DOC);
     const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
     await logActivityToFirestore({
       actorId: fbUser.uid,
@@ -285,34 +504,51 @@ export const adminService = {
       action: 'SITE_CONFIG_UPDATED',
       entityType: 'settings',
       entityId: 'main',
-      details: `Updated website configuration (${next.siteTitle}).`,
+      details: extendedFieldsPendingRules
+        ? `Updated core website configuration (${resolvedConfig.siteTitle}). Extended branding fields (taglines, vision, mission) await candidate Firestore rules deployment.`
+        : `Updated website configuration (${resolvedConfig.siteTitle}).`,
     });
-    return next;
+
+    return {
+      config: resolvedConfig,
+      extendedFieldsPendingRules,
+    };
+  },
+
+  async updateSiteConfig(updates: Partial<SiteConfig>): Promise<SiteConfig> {
+    const result = await this.updateSiteConfigWithStatus(updates);
+    return result.config;
   },
 
   async listUsers(): Promise<AdminEnrichedUser[]> {
     requireCurrentFirebaseUser();
     try {
-      const [usersSnap, adminsSnap, listingsSnap, prodInqSnap, sessionsSnap] = await Promise.all([
-        getDocs(query(collection(db, 'users'), limit(250))),
+      const [userDocs, adminsSnap, listingsSnap, prodInqSnap, sessionsSnap] = await Promise.all([
+        fetchAllUserSnapshots(1000),
         getDocs(query(collection(db, 'admins'), limit(100))).catch(() => null),
-        getDocs(query(collection(db, 'listings'), limit(300))),
-        getDocs(query(collection(db, 'productInquiries'), limit(300))),
-        getDocs(query(collection(db, 'sessions'), limit(250))),
+        getDocs(query(collection(db, 'listings'), limit(300))).catch(() => null),
+        getDocs(query(collection(db, 'productInquiries'), limit(300))).catch(() => null),
+        fetchLatestSessions(250).catch(() => null),
       ]);
 
       const adminMap = new Map<string, Record<string, unknown>>();
       adminsSnap?.docs.forEach((d) => adminMap.set(d.id, d.data()));
 
-      const listings = listingsSnap.docs
+      const listings = (listingsSnap?.docs || [])
         .map((d) => d.data() as MarketplaceListing)
         .filter((l) => !l.isDeleted);
-      const inquiries = prodInqSnap.docs.map((d) => d.data() as ProductInquiry);
-      const sessions = sessionsSnap.docs.map((d) => d.data() as UserSession);
+      const inquiries = (prodInqSnap?.docs || []).map((d) => d.data() as ProductInquiry);
+      const sessions = (sessionsSnap?.docs || [])
+        .map((d) => d.data() as UserSession)
+        .sort(
+          (a, b) =>
+            (Date.parse(b.lastActiveAt || b.createdAt || '') || 0) -
+            (Date.parse(a.lastActiveAt || a.createdAt || '') || 0)
+        );
 
       // Hydrate PII private subcollections for staff panel visibility
       const enriched = await Promise.all(
-        usersSnap.docs.map(async (uDoc) => {
+        userDocs.map(async (uDoc) => {
           const uid = uDoc.id;
           const privateSnap = await getDoc(doc(db, 'users', uid, 'private', 'contact')).catch(
             () => null
@@ -323,14 +559,21 @@ export const adminService = {
             privateSnap?.exists() ? privateSnap.data() : undefined,
             adminMap.get(uid)
           );
+          const userSessions = sessions.filter((s) => s.userId === uid);
+          const sessionEmail = !base.email
+            ? userSessions.find((s) => firstNonEmptyString(s.userEmail))?.userEmail?.trim().toLowerCase()
+            : undefined;
+          const sessionLastLogin = !base.lastLoginAt
+            ? firstNonEmptyString(userSessions[0]?.createdAt, userSessions[0]?.lastActiveAt) || undefined
+            : undefined;
           const productsPosted = listings.filter((l) => l.sellerId === uid).length;
           const enquiriesSent = inquiries.filter((i) => i.buyerId === uid).length;
           const enquiriesReceived = inquiries.filter((i) => i.sellerId === uid).length;
-          const activeSessionsCount = sessions.filter(
-            (s) => s.userId === uid && s.status === 'active'
-          ).length;
+          const activeSessionsCount = userSessions.filter((s) => s.status === 'active').length;
           return {
             ...base,
+            email: base.email || sessionEmail || '',
+            lastLoginAt: base.lastLoginAt || sessionLastLogin,
             productsPosted,
             enquiriesSent,
             enquiriesReceived,
@@ -341,10 +584,35 @@ export const adminService = {
         })
       );
 
-      return enriched.sort((a, b) => Date.parse(b.joinedDate) - Date.parse(a.joinedDate));
+      return sortUsersNewestFirst(enriched);
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'users');
     }
+  },
+
+  async listMissingUserProfiles(
+    knownUserIds?: ReadonlySet<string>
+  ): Promise<MissingUserProfileSignal[]> {
+    requireCurrentFirebaseUser();
+    const existingIds = knownUserIds
+      ? new Set(knownUserIds)
+      : new Set((await fetchAllUserSnapshots(1000)).map((d) => d.id));
+    const [adminsSnap, sessionsSnap, verificationsSnap, publicSellersSnap, activitySnap] =
+      await Promise.all([
+        getDocs(query(collection(db, 'admins'), limit(100))).catch(() => null),
+        fetchLatestSessions(250).catch(() => null),
+        getDocs(query(collection(db, 'verifications'), limit(200))).catch(() => null),
+        getDocs(query(collection(db, 'publicSellers'), limit(250))).catch(() => null),
+        fetchLatestActivityLogs(200).catch(() => null),
+      ]);
+    return buildMissingProfilesFromSnapshots({
+      existingUserIds: existingIds,
+      adminsSnap,
+      sessionsSnap,
+      verificationsSnap,
+      publicSellersSnap,
+      activitySnap,
+    });
   },
 
   async getOverview(): Promise<AdminOverviewResponse> {
@@ -353,7 +621,6 @@ export const adminService = {
       const [
         users,
         listingsSnap,
-        catsSnap,
         reqSnap,
         prodInqSnap,
         bizInqSnap,
@@ -368,12 +635,13 @@ export const adminService = {
         repSnap,
         sessSnap,
         actSnap,
+        adminsSnap,
+        publicSellersSnap,
         settings,
         siteConfig,
       ] = await Promise.all([
         this.listUsers(),
         getDocs(query(collection(db, 'listings'), limit(300))),
-        getDocs(query(collection(db, 'categories'), limit(80))),
         getDocs(query(collection(db, 'requirements'), limit(200))),
         getDocs(query(collection(db, 'productInquiries'), limit(300))),
         getDocs(query(collection(db, 'businessInquiries'), limit(200))),
@@ -386,8 +654,10 @@ export const adminService = {
         getDocs(query(collection(db, 'emdRecords'), limit(200))),
         getDocs(query(collection(db, 'revenueTransactions'), limit(200))),
         getDocs(query(collection(db, 'listingReports'), limit(150))),
-        getDocs(query(collection(db, 'sessions'), limit(250))),
-        getDocs(query(collection(db, 'activityLogs'), limit(100))),
+        fetchLatestSessions(250),
+        fetchLatestActivityLogs(200),
+        getDocs(query(collection(db, 'admins'), limit(100))).catch(() => null),
+        getDocs(query(collection(db, 'publicSellers'), limit(250))).catch(() => null),
         this.getSettings(),
         this.getSiteConfig(),
       ]);
@@ -396,7 +666,6 @@ export const adminService = {
       const listings = listingsSnap.docs
         .map((d) => d.data() as MarketplaceListing)
         .filter((l) => !l.isDeleted);
-      const categories = catsSnap.docs.map((d) => d.data() as Category);
       const prodInqs = prodInqSnap.docs.map((d) => d.data() as ProductInquiry);
       const bizInqs = bizInqSnap.docs.map((d) => d.data() as BusinessInquiry);
       const reqs = reqSnap.docs.map((d) => d.data() as PurchaseRequirement);
@@ -425,9 +694,6 @@ export const adminService = {
         const name = l.categoryName || l.categorySlug || 'Other';
         categoryMap.set(name, (categoryMap.get(name) || 0) + 1);
       });
-      if (categoryMap.size === 0 && categories.length > 0) {
-        categories.slice(0, 6).forEach((c) => categoryMap.set(c.name, c.lotCount || 0));
-      }
       const categoryDistribution = Array.from(categoryMap.entries())
         .map(([category, count]) => ({ category, count }))
         .sort((a, b) => b.count - a.count)
@@ -443,6 +709,9 @@ export const adminService = {
         currentlyActiveUsers: activeSessionUserIds.length,
         todaysLogins: users.filter((u) => (u.lastLoginAt || '').startsWith(todayPrefix)).length,
         newRegistrationsToday: users.filter((u) => u.joinedDate.startsWith(todayPrefix)).length,
+        pendingUsersCount: users.filter(
+          (u) => u.status === 'pending' || u.verificationStatus === 'pending'
+        ).length,
         suspendedUsersCount: users.filter((u) => u.status === 'suspended').length,
         verifiedBusinesses: users.filter(
           (u) => u.status === 'verified' || u.verificationStatus === 'approved'
@@ -486,14 +755,31 @@ export const adminService = {
           .reduce((s, t) => s + (t.totalAmountINR || 0), 0),
       };
 
+      const missingUserProfiles = buildMissingProfilesFromSnapshots({
+        existingUserIds: new Set(users.map((u) => u.id)),
+        adminsSnap,
+        sessionsSnap: sessSnap,
+        verificationsSnap: verSnap,
+        publicSellersSnap,
+        activitySnap: actSnap,
+      });
+
       return {
         stats,
+        users,
+        missingUserProfiles,
         activeSessionUserIds,
         categoryDistribution,
         recentRegistrations: users.slice(0, 8),
         recentActivity: activityLogs.slice(0, 20),
-        registrationTrends: build7DayTrend(users.map((u) => u.joinedDate)),
-        listingTrends: build7DayTrend(listings.map((l) => l.createdAt)),
+        registrationTrends: buildDailyTrend(
+          users.map((u) => u.joinedDate),
+          14
+        ),
+        listingTrends: buildDailyTrend(
+          listings.map((l) => l.createdAt),
+          14
+        ),
         settings,
         siteConfig,
       };
@@ -517,7 +803,8 @@ export const adminService = {
       quoteSellerSnap,
       verSnap,
       sessSnap,
-      actSnap,
+      actActorSnap,
+      actEntitySnap,
     ] = await Promise.all([
       getDocs(query(collection(db, 'listings'), where('sellerId', '==', safeId), limit(100))),
       getDocs(query(collection(db, 'productInquiries'), where('buyerId', '==', safeId), limit(100))),
@@ -528,6 +815,9 @@ export const adminService = {
       getDocs(query(collection(db, 'verifications'), where('userId', '==', safeId), limit(25))),
       getDocs(query(collection(db, 'sessions'), where('userId', '==', safeId), limit(50))),
       getDocs(query(collection(db, 'activityLogs'), where('actorId', '==', safeId), limit(100))),
+      getDocs(query(collection(db, 'activityLogs'), where('entityId', '==', safeId), limit(50))).catch(
+        () => null
+      ),
     ]);
 
     const listings = listingsSnap.docs.map((d) => d.data() as MarketplaceListing).filter((l) => !l.isDeleted);
@@ -540,11 +830,34 @@ export const adminService = {
         quoteMap.set(q.id || d.id, q);
       })
     );
-    const sessions = sessSnap.docs.map((d) => d.data() as UserSession);
+    const sessions = sessSnap.docs
+      .map((d) => d.data() as UserSession)
+      .sort(
+        (a, b) =>
+          (Date.parse(b.lastActiveAt || b.createdAt || '') || 0) -
+          (Date.parse(a.lastActiveAt || a.createdAt || '') || 0)
+      );
+
+    const logMap = new Map<string, ActivityLog>();
+    [actActorSnap, actEntitySnap].forEach((snap) =>
+      snap?.docs.forEach((d) => {
+        const normalized = normalizeActivityLog(d.data());
+        logMap.set(normalized.id || d.id, normalized);
+      })
+    );
+
+    const sessionEmail = !user.email
+      ? sessions.find((s) => firstNonEmptyString(s.userEmail))?.userEmail?.trim().toLowerCase()
+      : undefined;
+    const sessionLastLogin = !user.lastLoginAt
+      ? firstNonEmptyString(sessions[0]?.createdAt, sessions[0]?.lastActiveAt) || undefined
+      : undefined;
 
     return {
       user: {
         ...user,
+        email: user.email || sessionEmail || '',
+        lastLoginAt: user.lastLoginAt || sessionLastLogin,
         productsPosted: listings.length,
         enquiriesSent: sentInquiries.length,
         enquiriesReceived: receivedInquiries.length,
@@ -559,10 +872,280 @@ export const adminService = {
       quotations: Array.from(quoteMap.values()),
       verifications: verSnap.docs.map((d) => d.data() as VerificationRequest),
       sessions,
-      activityLogs: actSnap.docs
-        .map((d) => normalizeActivityLog(d.data()))
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)),
+      activityLogs: Array.from(logMap.values()).sort(
+        (a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0)
+      ),
     };
+  },
+
+  /**
+   * Read-only diagnostic lookup for an exact Firebase Auth UID across users,
+   * private/contact, admins, publicSellers, sessions, verifications, and activityLogs.
+   * Performs zero writes and never creates a duplicate account.
+   */
+  async inspectUserByUid(rawUid: string): Promise<AdminUidInspectionResult> {
+    requireCurrentFirebaseUser();
+    const uid = rawUid.trim();
+    if (!isValidFirebaseUid(uid)) {
+      throw new Error('Enter a valid Firebase UID (letters, numbers, hyphens, or underscores only).');
+    }
+
+    const [
+      userSnap,
+      privateSnap,
+      adminSnap,
+      publicSellerSnap,
+      sessSnap,
+      verSnap,
+      actActorSnap,
+      actEntitySnap,
+    ] = await Promise.all([
+      getDoc(doc(db, 'users', uid)),
+      getDoc(doc(db, 'users', uid, 'private', 'contact')).catch(() => null),
+      getDoc(doc(db, 'admins', uid)).catch(() => null),
+      getDoc(doc(db, 'publicSellers', uid)).catch(() => null),
+      getDocs(query(collection(db, 'sessions'), where('userId', '==', uid), limit(50))).catch(
+        () => null
+      ),
+      getDocs(query(collection(db, 'verifications'), where('userId', '==', uid), limit(25))).catch(
+        () => null
+      ),
+      getDocs(query(collection(db, 'activityLogs'), where('actorId', '==', uid), limit(50))).catch(
+        () => null
+      ),
+      getDocs(query(collection(db, 'activityLogs'), where('entityId', '==', uid), limit(50))).catch(
+        () => null
+      ),
+    ]);
+
+    const candidates: MissingProfileCandidate[] = [];
+    if (adminSnap?.exists()) {
+      const data = adminSnap.data();
+      candidates.push({
+        uid,
+        source: 'admins',
+        email: firstNonEmptyString(data.email) || undefined,
+        role: typeof data.role === 'string' && data.role.trim() ? normalizeUserRole(data.role) : undefined,
+        seenAt: data.grantedAt ? toIsoString(data.grantedAt, '') : undefined,
+      });
+    }
+    if (publicSellerSnap?.exists()) {
+      const data = publicSellerSnap.data();
+      candidates.push({
+        uid,
+        source: 'publicSellers',
+        name: firstNonEmptyString(data.name) || undefined,
+        companyName: firstNonEmptyString(data.companyName) || undefined,
+        role: typeof data.role === 'string' && data.role.trim() ? normalizeUserRole(data.role) : undefined,
+        seenAt: data.updatedAt ? toIsoString(data.updatedAt, '') : undefined,
+      });
+    }
+    verSnap?.docs.forEach((d) => {
+      const data = d.data();
+      candidates.push({
+        uid,
+        source: 'verifications',
+        name: firstNonEmptyString(data.userName) || undefined,
+        companyName: firstNonEmptyString(data.companyName) || undefined,
+        email: firstNonEmptyString(data.userEmail) || undefined,
+        seenAt: data.submittedAt ? toIsoString(data.submittedAt, '') : undefined,
+      });
+    });
+    sessSnap?.docs.forEach((d) => {
+      const data = d.data();
+      candidates.push({
+        uid,
+        source: 'sessions',
+        name: firstNonEmptyString(data.userName) || undefined,
+        companyName: firstNonEmptyString(data.companyName) || undefined,
+        email: firstNonEmptyString(data.userEmail) || undefined,
+        role:
+          typeof data.userRole === 'string' && data.userRole.trim()
+            ? normalizeUserRole(data.userRole)
+            : undefined,
+        seenAt: firstNonEmptyString(data.lastActiveAt, data.createdAt) || undefined,
+      });
+    });
+    const activityIds = new Set<string>();
+    [actActorSnap, actEntitySnap].forEach((snap) =>
+      snap?.docs.forEach((d) => {
+        if (activityIds.has(d.id)) return;
+        activityIds.add(d.id);
+        const data = d.data();
+        candidates.push({
+          uid,
+          source: 'activityLogs',
+          name: firstNonEmptyString(data.actorName) || undefined,
+          companyName: firstNonEmptyString(data.companyName) || undefined,
+          role:
+            typeof data.userRole === 'string' && data.userRole.trim()
+              ? normalizeUserRole(data.userRole)
+              : typeof data.actorRole === 'string' && data.actorRole.trim()
+              ? normalizeUserRole(data.actorRole)
+              : undefined,
+          seenAt: firstNonEmptyString(data.createdAt, data.timestamp) || undefined,
+        });
+      })
+    );
+
+    const signal = findMissingUserProfiles(new Set(), candidates)[0] || null;
+    const hasUserDoc = userSnap.exists();
+    const hasPrivateContactDoc = Boolean(privateSnap?.exists());
+    const userData = hasUserDoc ? (userSnap.data() as Record<string, unknown>) : undefined;
+    const hydrated = userData
+      ? combineFirestoreUser(
+          uid,
+          userData,
+          hasPrivateContactDoc ? privateSnap?.data() : undefined,
+          adminSnap?.exists() ? adminSnap.data() : undefined
+        )
+      : null;
+
+    if (hydrated && !hydrated.email && signal?.email) {
+      hydrated.email = signal.email;
+    }
+
+    return {
+      uid,
+      status: classifyUidInspection({
+        hasUserDoc,
+        hasPrivateContactDoc,
+        signalSourcesCount: signal?.sources.length || 0,
+      }),
+      hasUserDoc,
+      hasPrivateContactDoc,
+      hasAdminDoc: Boolean(adminSnap?.exists()),
+      hasPublicSellerDoc: Boolean(publicSellerSnap?.exists()),
+      user: hydrated,
+      rawRole: typeof userData?.role === 'string' ? userData.role : undefined,
+      signal,
+      sessionsCount: sessSnap?.size || 0,
+      verificationsCount: verSnap?.size || 0,
+      activityLogsCount: activityIds.size,
+    };
+  },
+
+  /**
+   * Updates or recovers an existing user's profile and private contact details
+   * in place under the same Firebase UID. Never creates a duplicate account or
+   * users/{uid} document when absent.
+   */
+  async updateUserProfileByAdmin(
+    userId: string,
+    input: AdminProfileRecoveryInput
+  ): Promise<User> {
+    const fbUser = requireCurrentFirebaseUser();
+    const uid = userId.trim();
+    if (!isValidFirebaseUid(uid)) {
+      throw new Error('Invalid Firebase UID.');
+    }
+
+    const userRef = doc(db, 'users', uid);
+    const privateRef = doc(db, 'users', uid, 'private', 'contact');
+
+    const [userSnap, privateSnap] = await Promise.all([
+      getDoc(userRef),
+      getDoc(privateRef).catch(() => null),
+    ]);
+
+    if (!userSnap.exists()) {
+      throw new Error(
+        `No users/${uid} document exists in Firestore. Ask the user to sign in once on the login page to recreate their profile under the same UID (or create users/${uid} in Firebase Console) — do not create a duplicate account.`
+      );
+    }
+
+    const existingData = userSnap.data() as Record<string, unknown>;
+    const existingPrivate = privateSnap?.exists()
+      ? (privateSnap.data() as Record<string, unknown>)
+      : null;
+
+    const profilePatch = buildAdminProfileRecoveryPatch(uid, input);
+    const privatePatch = buildAdminPrivateContactPatch({
+      uid,
+      existingPrivate,
+      input,
+      fallbackEmail: firstNonEmptyString(existingData.email),
+    });
+
+    const rawRole = typeof existingData.role === 'string' ? existingData.role : '';
+    const normalizedExistingRole = normalizeUserRole(rawRole, 'buyer');
+    const roleNeedsUpdate =
+      input.role !== undefined &&
+      (input.role !== normalizedExistingRole || !CANONICAL_USER_ROLES.has(rawRole));
+
+    if (roleNeedsUpdate && input.role) {
+      const callerAdminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
+      if (!callerAdminSnap?.exists() || callerAdminSnap.data()?.role !== 'admin') {
+        throw new Error('Only an authorized Super Admin can change an account role.');
+      }
+      const nextPerms = Array.isArray(input.permissions)
+        ? input.permissions
+        : ROLE_DEFAULT_PERMISSIONS[input.role] || [];
+      await this.updateUserRoleAndPermissions(uid, input.role, nextPerms);
+    }
+
+    const updatedFields: string[] = [];
+    if (Object.keys(profilePatch).length > 0) {
+      try {
+        await updateDoc(userRef, {
+          ...profilePatch,
+          updatedAt: serverTimestamp(),
+        });
+        updatedFields.push(...Object.keys(profilePatch).filter((k) => k !== 'uid'));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      }
+    }
+
+    if (privatePatch) {
+      try {
+        if (privatePatch.mode === 'create') {
+          await setDoc(privateRef, {
+            ...privatePatch.payload,
+            updatedAt: serverTimestamp(),
+          });
+        } else {
+          await setDoc(
+            privateRef,
+            {
+              ...privatePatch.payload,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        }
+        updatedFields.push(...Object.keys(privatePatch.payload).filter((k) => k !== 'uid'));
+      } catch (error) {
+        handleFirestoreError(error, OperationType.WRITE, `users/${uid}/private/contact`);
+      }
+    }
+
+    const updated = await hydrateUserFromFirestore(uid);
+    if (!updated) throw new Error('Unable to reload updated user profile.');
+
+    if (updated.role === 'seller' || updated.role === 'both') {
+      await syncPublicSellerProfile(updated).catch(() => {});
+    }
+
+    if (updatedFields.length > 0) {
+      const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+      const uniqueFields = Array.from(new Set(updatedFields));
+      await logActivityToFirestore({
+        actorId: fbUser.uid,
+        actorName: actor?.name || 'Admin',
+        actorRole: actor?.role || 'admin',
+        companyName: updated.companyName,
+        activityType: 'USER_PROFILE_UPDATED',
+        recordId: uid,
+        status: 'success',
+        action: 'USER_PROFILE_UPDATED',
+        entityType: 'user',
+        entityId: uid,
+        details: `Updated profile fields (${uniqueFields.join(', ')}) in place for ${updated.companyName} (${ROLE_LABELS[updated.role] || updated.role}).`,
+      });
+    }
+
+    return updated;
   },
 
   async updateUserStatus(userId: string, status: AccountStatus): Promise<User> {
@@ -633,8 +1216,16 @@ export const adminService = {
     const safeId = toSafeId(userId, 'usr');
     const target = await hydrateUserFromFirestore(safeId);
     if (!target) throw new Error('Target user not found.');
-    if (target.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL && role !== 'admin') {
-      throw new Error('The primary Super Admin account role cannot be downgraded.');
+    if (safeId === fbUser.uid && role !== 'admin') {
+      throw new Error('You cannot downgrade your own Super Admin account role.');
+    }
+    if (target.role === 'admin' && role !== 'admin') {
+      const adminsSnap = await getDocs(
+        query(collection(db, 'admins'), where('role', '==', 'admin'), limit(2))
+      ).catch(() => null);
+      if (adminsSnap && adminsSnap.size <= 1) {
+        throw new Error('At least one authorized Super Admin UID must remain active.');
+      }
     }
 
     const effectivePerms =
@@ -681,19 +1272,23 @@ export const adminService = {
 
     const updated = await hydrateUserFromFirestore(safeId);
     if (!updated) throw new Error('Unable to reload updated user.');
+    if (updated.role === 'seller' || updated.role === 'both') {
+      await syncPublicSellerProfile(updated).catch(() => {});
+    }
 
     const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
     await logActivityToFirestore({
       actorId: fbUser.uid,
       actorName: actor?.name || 'Admin',
       actorRole: actor?.role || 'admin',
+      companyName: updated.companyName,
       activityType: 'USER_ROLE_UPDATED',
       recordId: safeId,
       status: 'success',
       action: 'USER_ROLE_UPDATED',
       entityType: 'user',
       entityId: safeId,
-      details: `Updated ${updated.companyName} role to ${role} (${effectivePerms.length} permissions).`,
+      details: `Updated ${updated.companyName} role to ${ROLE_LABELS[role] || role} (${effectivePerms.length} permissions).`,
     });
 
     return updated;
@@ -702,10 +1297,14 @@ export const adminService = {
   async listSessions(): Promise<UserSession[]> {
     requireCurrentFirebaseUser();
     try {
-      const snap = await getDocs(query(collection(db, 'sessions'), limit(250)));
+      const snap = await fetchLatestSessions(250);
       return snap.docs
         .map((d) => d.data() as UserSession)
-        .sort((a, b) => Date.parse(b.lastActiveAt || b.createdAt) - Date.parse(a.lastActiveAt || a.createdAt));
+        .sort(
+          (a, b) =>
+            (Date.parse(b.lastActiveAt || b.createdAt || '') || 0) -
+            (Date.parse(a.lastActiveAt || a.createdAt || '') || 0)
+        );
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'sessions');
     }
@@ -765,10 +1364,10 @@ export const adminService = {
   async listActivityLogs(limitCount = 200): Promise<ActivityLog[]> {
     requireCurrentFirebaseUser();
     try {
-      const snap = await getDocs(query(collection(db, 'activityLogs'), limit(limitCount)));
+      const snap = await fetchLatestActivityLogs(limitCount);
       return snap.docs
         .map((d) => normalizeActivityLog(d.data()))
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+        .sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0));
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'activityLogs');
     }
@@ -802,7 +1401,9 @@ export const adminService = {
       }
     }
     if (filters.endDate) {
-      const endMs = Date.parse(filters.endDate);
+      const isDateOnly = /^\d{4}-\d{2}-\d{2}$/.test(filters.endDate.trim());
+      const parsedEnd = Date.parse(filters.endDate);
+      const endMs = isDateOnly && Number.isFinite(parsedEnd) ? parsedEnd + 86_400_000 - 1 : parsedEnd;
       if (Number.isFinite(endMs)) {
         logs = logs.filter((l) => Date.parse(l.createdAt) <= endMs);
       }
@@ -813,7 +1414,7 @@ export const adminService = {
   async getMarketplaceOverview(): Promise<AdminMarketplaceOverview> {
     requireCurrentFirebaseUser();
     try {
-      const [lstSnap, catSnap, reqSnap, prodInqSnap, bizInqSnap, quoteSnap, repSnap] =
+      const [lstSnap, catSnap, reqSnap, prodInqSnap, bizInqSnap, quoteSnap, repSnap, leadsSnap] =
         await Promise.all([
           getDocs(query(collection(db, 'listings'), limit(300))),
           getDocs(query(collection(db, 'categories'), limit(80))),
@@ -822,15 +1423,17 @@ export const adminService = {
           getDocs(query(collection(db, 'businessInquiries'), limit(200))),
           getDocs(query(collection(db, 'quotations'), limit(200))),
           getDocs(query(collection(db, 'listingReports'), limit(150))),
+          getDocs(query(collection(db, 'auctionLeads'), limit(200))).catch(() => null),
         ]);
       return {
         listings: lstSnap.docs
           .map((d) => d.data() as MarketplaceListing)
           .filter((l) => !l.isDeleted),
-        categories: catSnap.docs.map((d) => d.data() as Category),
+        categories: mergeSystemCategories(catSnap.docs.map((d) => d.data() as Category)),
         requirements: reqSnap.docs.map((d) => d.data() as PurchaseRequirement),
         productInquiries: prodInqSnap.docs.map((d) => d.data() as ProductInquiry),
         businessInquiries: bizInqSnap.docs.map((d) => d.data() as BusinessInquiry),
+        auctionLeads: leadsSnap ? leadsSnap.docs.map((d) => d.data() as AuctionLead) : [],
         quotations: quoteSnap.docs.map((d) => d.data() as Quotation),
         reports: repSnap.docs.map((d) => d.data() as ListingReport),
       };
@@ -880,15 +1483,79 @@ export const adminService = {
     try {
       const snap = await getDocs(query(collection(db, 'categories'), limit(100)));
       if (!snap.empty) {
-        return snap.docs.map((d) => d.data() as Category);
+        return mergeSystemCategories(snap.docs.map((d) => d.data() as Category));
       }
-      const seedSnap = await getDoc(doc(db, 'siteConfig', '_seedMeta')).catch(() => null);
-      if (!seedSnap?.exists()) {
-        return [...INDUSTRIAL_CATEGORIES];
-      }
-      return [];
+      return [...INDUSTRIAL_CATEGORIES];
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'categories');
+    }
+  },
+
+  async initializeMiscellaneousCategoryInFirestore(): Promise<{
+    created: boolean;
+    alreadyExists: boolean;
+    category: Category;
+  }> {
+    const fbUser = requireCurrentFirebaseUser();
+    const isStaff = Boolean(
+      (await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null))?.exists()
+    );
+    if (!isStaff) {
+      throw new Error('Only authorized Admin accounts can initialize system categories.');
+    }
+
+    const catRef = doc(db, 'categories', MISCELLANEOUS_CATEGORY.id);
+    try {
+      const [idSnap, slugSnap] = await Promise.all([
+        getDoc(catRef),
+        getDocs(
+          query(
+            collection(db, 'categories'),
+            where('slug', '==', MISCELLANEOUS_CATEGORY.slug),
+            limit(1)
+          )
+        ),
+      ]);
+
+      if (idSnap.exists()) {
+        return {
+          created: false,
+          alreadyExists: true,
+          category: idSnap.data() as Category,
+        };
+      }
+      if (!slugSnap.empty) {
+        return {
+          created: false,
+          alreadyExists: true,
+          category: slugSnap.docs[0].data() as Category,
+        };
+      }
+
+      const record = sanitizeCategoryDoc(MISCELLANEOUS_CATEGORY);
+      await setDoc(catRef, record);
+
+      const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+      await logActivityToFirestore({
+        actorId: fbUser.uid,
+        actorName: actor?.name || fbUser.displayName || 'Admin',
+        actorRole: actor?.role || 'admin',
+        activityType: 'CATEGORY_INITIALIZED',
+        recordId: MISCELLANEOUS_CATEGORY.id,
+        status: 'success',
+        action: 'CATEGORY_INITIALIZED',
+        entityType: 'category',
+        entityId: MISCELLANEOUS_CATEGORY.id,
+        details: `Initialized 29th system category "${record.name}" (${record.slug}).`,
+      });
+
+      return {
+        created: true,
+        alreadyExists: false,
+        category: record,
+      };
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `categories/${MISCELLANEOUS_CATEGORY.id}`);
     }
   },
 

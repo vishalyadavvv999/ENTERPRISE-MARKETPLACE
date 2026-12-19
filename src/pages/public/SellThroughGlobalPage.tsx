@@ -14,6 +14,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { uploadService } from '../../services/uploadService';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
 import { AdminContactCard } from '../../components/common/AdminContactCard';
 import { AttachmentFile, AuctionLead } from '../../types';
 import { getDashboardPath } from '../../utils/rbac';
@@ -72,7 +73,10 @@ export const SellThroughGlobalPage: React.FC = () => {
     try {
       const uploaded: AttachmentFile[] = [];
       for (const f of files.slice(0, 5 - attachments.length)) {
-        const res = await uploadService.uploadAttachment(f);
+        const res = await uploadService.uploadAttachment(f, {
+          visibility: 'private',
+          purpose: 'auction_lead_private',
+        });
         uploaded.push(res);
       }
       setAttachments((prev) => [...prev, ...uploaded].slice(0, 5));
@@ -518,7 +522,7 @@ export const SellThroughGlobalPage: React.FC = () => {
                         Attach Material List, Packing Sheet, or Asset Photos (Optional · Max 5 files)
                       </p>
                       <p className="mt-0.5 text-xs text-[#64748B]">
-                        Supported: PDF, DOCX, JPEG, PNG, WebP (up to 10 MB each).
+                        Supported: JPEG, PNG, WebP (up to 10 MB auto-optimized) and PDF/DOCX (up to 500 KB each).
                       </p>
                     </div>
                     <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-[#0F233C] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#162E4D]">
@@ -542,10 +546,23 @@ export const SellThroughGlobalPage: React.FC = () => {
                           key={file.url}
                           className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs"
                         >
-                          <span className="flex items-center gap-2 truncate text-[#0F172A]">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void openOrDownloadMedia(file.url, file.name).catch((err) => {
+                                setError(
+                                  (err as { message?: string }).message ||
+                                    'Unable to open private attachment.'
+                                );
+                              })
+                            }
+                            className="flex items-center gap-2 truncate text-left text-[#0F172A] hover:text-[#1E4FD6]"
+                          >
                             <Paperclip className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
-                            <span className="truncate font-medium">{file.name}</span>
-                          </span>
+                            <span className="truncate font-medium underline-offset-2 hover:underline">
+                              {file.name}
+                            </span>
+                          </button>
                           <button
                             type="button"
                             onClick={() =>

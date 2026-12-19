@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityLog,
   AdCampaign,
@@ -41,10 +41,8 @@ import {
   UserRole,
   VerificationRequest,
 } from '../types';
-import { INITIAL_AUCTIONS } from '../data/mockAuctions';
-import { INITIAL_LISTINGS } from '../data/mockListings';
-import { INDUSTRIAL_CATEGORIES } from '../data/categories';
-import { INITIAL_NOTIFICATIONS } from '../data/mockUsers';
+import { INDUSTRIAL_CATEGORIES, mergeSystemCategories } from '../data/categories';
+import { authService } from '../services/authService';
 import { useAuth } from './AuthContext';
 import {
   listingService,
@@ -53,7 +51,7 @@ import {
 } from '../services/listingService';
 import { inquiryService, CreateInquiryPayload } from '../services/inquiryService';
 import { auctionService } from '../services/auctionService';
-import { adminService, RecycleBinBundle } from '../services/adminService';
+import { adminService, RecycleBinBundle, SiteConfigSaveResult } from '../services/adminService';
 import { contactService, SubmitBusinessInquiryPayload } from '../services/contactService';
 import { catalogueService, CreateManualCataloguePayload } from '../services/catalogueService';
 import {
@@ -77,17 +75,24 @@ import {
   upsertCloudWishlistItem,
 } from '../services/firebaseSyncService';
 import { hasPermission, isBuyerCapableRole, isStaffRole } from '../utils/rbac';
+import { DEFAULT_BRANDING_CONTENT, DEFAULT_BRAND_TAGLINES } from '../utils/brandingUtils';
 import { formatAppErrorMessage } from '../firebase';
 
 interface MarketplaceContextValue {
   // Free OLX-style Buy & Sell Marketplace
   listings: MarketplaceListing[];
   listingsLoading: boolean;
+  listingsError: string | null;
+  auctionsLoading: boolean;
+  auctionsError: string | null;
+  categoriesError: string | null;
+  retryMarketplaceLoad: () => Promise<void>;
   sentInquiries: ProductInquiry[];
   receivedInquiries: ProductInquiry[];
   monetizationSettings: MonetizationSettings;
   siteConfig: SiteConfig;
   updateSiteConfig: (updates: Partial<SiteConfig>) => Promise<SiteConfig>;
+  updateSiteConfigWithStatus: (updates: Partial<SiteConfig>) => Promise<SiteConfigSaveResult>;
   refreshListings: () => Promise<void>;
   refreshInquiries: () => Promise<void>;
   createListing: (payload: CreateListingPayload) => Promise<MarketplaceListing>;
@@ -321,6 +326,7 @@ interface MarketplaceContextValue {
   searchAuctions: (query: string) => AuctionLot[];
   setSiteBannerText: (text: string) => void;
   toggleWatchlist: (itemId: string) => void;
+  ensureWatchlistItem: (itemId: string) => Promise<void>;
   isWatched: (itemId: string) => boolean;
   wishlistAuthPrompt: { open: boolean; listingId?: string };
   openWishlistAuthPrompt: (listingId?: string) => void;
@@ -361,6 +367,11 @@ interface MarketplaceContextValue {
   addCategory: (cat: Omit<Category, 'id' | 'lotCount'> & { lotCount?: number }) => Promise<Category>;
   updateCategory: (id: string, updates: Partial<Category>) => Promise<Category>;
   deleteCategory: (id: string) => Promise<void>;
+  initializeMiscellaneousCategory: () => Promise<{
+    created: boolean;
+    alreadyExists: boolean;
+    category: Category;
+  }>;
   listingReports: ListingReport[];
   updateListingReport: (
     id: string,
@@ -542,14 +553,14 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
       description:
         'Tell verified suppliers what machinery or raw material you need—receive competitive quotations directly in your dashboard.',
       ctaLabel: 'Post Requirement',
-      ctaTo: '/requirements',
+      ctaTo: '/dashboard/buyer?tab=requirements',
       active: true,
     },
   ],
   featuredListingIds: ['lst-101', 'lst-102', 'lst-103', 'lst-104'],
   featuredCategorySlugs: ['machinery', 'hms-scrap', 'copper', 'aluminium', 'stainless-steel', 'electrical-motors'],
   siteTitle: 'GLOBAL E-MARKETPLACE',
-  siteTagline: 'Free Domestic & International Industrial B2B Marketplace',
+  siteTagline: DEFAULT_BRAND_TAGLINES.hero,
   aboutContent:
     'GLOBAL E-MARKETPLACE connects manufacturers, traders, exporters, recyclers, and industrial buyers for transparent direct B2B trade.',
   marketplacePolicy:
@@ -559,6 +570,11 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   financialModulesEnabled: false,
   externalAuctionUrl: 'https://www.globaleauctions.in',
   updatedAt: new Date().toISOString(),
+  brandTaglines: { ...DEFAULT_BRANDING_CONTENT.brandTaglines },
+  visionTitle: DEFAULT_BRANDING_CONTENT.visionTitle,
+  visionStatement: DEFAULT_BRANDING_CONTENT.visionStatement,
+  missionTitle: DEFAULT_BRANDING_CONTENT.missionTitle,
+  missionPoints: [...DEFAULT_BRANDING_CONTENT.missionPoints],
 };
 
 const DEFAULT_CONTACT_INFO: AdminContactInfo = {
@@ -576,53 +592,27 @@ const DEFAULT_CONTACT_INFO: AdminContactInfo = {
   updatedAt: new Date().toISOString(),
 };
 
-const INITIAL_PRICE_ALERTS: CategoryPriceAlert[] = [
-  {
-    id: 'palert-1',
-    categorySlug: 'machinery',
-    categoryName: 'Machinery',
-    condition: 'below_or_equal',
-    targetPrice: 2800000,
-    enabled: true,
-    createdAt: new Date(Date.now() - 86400 * 1000).toISOString(),
-  },
-  {
-    id: 'palert-2',
-    categorySlug: 'copper',
-    categoryName: 'Copper',
-    condition: 'any_change',
-    targetPrice: 760000,
-    enabled: true,
-    createdAt: new Date(Date.now() - 43200 * 1000).toISOString(),
-  },
-  {
-    id: 'palert-3',
-    categorySlug: 'hms-scrap',
-    categoryName: 'HMS',
-    condition: 'below_or_equal',
-    targetPrice: 36000,
-    enabled: true,
-    createdAt: new Date(Date.now() - 21600 * 1000).toISOString(),
-  },
-];
-
 export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, firebaseUser, authReady } = useAuth();
 
-  const [listings, setListings] = useState<MarketplaceListing[]>(INITIAL_LISTINGS);
+  const [listings, setListings] = useState<MarketplaceListing[]>([]);
   const [listingsLoading, setListingsLoading] = useState(true);
+  const [listingsError, setListingsError] = useState<string | null>(null);
   const [sentInquiries, setSentInquiries] = useState<ProductInquiry[]>([]);
   const [receivedInquiries, setReceivedInquiries] = useState<ProductInquiry[]>([]);
   const [monetizationSettings, setMonetizationSettings] =
     useState<MonetizationSettings>(DEFAULT_MONETIZATION);
   const [siteConfig, setSiteConfig] = useState<SiteConfig>(DEFAULT_SITE_CONFIG);
 
-  const [auctions, setAuctions] = useState<AuctionLot[]>(INITIAL_AUCTIONS);
+  const [auctions, setAuctions] = useState<AuctionLot[]>([]);
+  const [auctionsLoading, setAuctionsLoading] = useState(true);
+  const [auctionsError, setAuctionsError] = useState<string | null>(null);
   const [categories, setCategories] = useState<Category[]>(INDUSTRIAL_CATEGORIES);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [emdRecords, setEmdRecords] = useState<EmdRecord[]>([]);
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
-  const [notifications, setNotifications] = useState<NotificationItem[]>(INITIAL_NOTIFICATIONS);
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [latestOutbidAlert, setLatestOutbidAlert] = useState<NotificationItem | null>(null);
   const [latestPriceAlert, setLatestPriceAlert] = useState<NotificationItem | null>(null);
   const [liveFeedEnabled, setLiveFeedEnabled] = useState(false);
@@ -696,6 +686,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   });
 
   const [watchlist, setWatchlist] = useState<string[]>([]);
+  const pendingWishlistAdditionsRef = useRef<Set<string>>(new Set());
   const [wishlistAuthPrompt, setWishlistAuthPrompt] = useState<{
     open: boolean;
     listingId?: string;
@@ -715,9 +706,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [priceAlerts, setPriceAlerts] = useState<CategoryPriceAlert[]>(() => {
     try {
       const saved = localStorage.getItem(STORAGE_KEYS.priceAlerts);
-      return saved ? (JSON.parse(saved) as CategoryPriceAlert[]) : INITIAL_PRICE_ALERTS;
+      return saved ? (JSON.parse(saved) as CategoryPriceAlert[]) : [];
     } catch {
-      return INITIAL_PRICE_ALERTS;
+      return [];
     }
   });
 
@@ -732,11 +723,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [compareLimitNotice, setCompareLimitNotice] = useState<string | null>(null);
 
   const refreshListings = useCallback(async () => {
+    setListingsLoading(true);
+    setListingsError(null);
     try {
       const data = await listingService.list({ status: 'all', moderationStatus: 'all' });
       setListings(data);
-    } catch {
-      // Keep initial fallback if offline
+    } catch (err) {
+      setListingsError(formatAppErrorMessage(err, 'Unable to load marketplace listings from cloud database.'));
     } finally {
       setListingsLoading(false);
     }
@@ -773,15 +766,37 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   }, [user]);
 
   const refreshAuctions = useCallback(async () => {
+    setAuctionsLoading(true);
+    setAuctionsError(null);
     try {
       const bundle = await auctionService.listBundle();
       setAuctions(bundle.auctions);
       setEmdRecords(bundle.emdRecords);
       setTransactions(bundle.transactions);
-    } catch {
-      // Non-fatal
+    } catch (err) {
+      setAuctionsError(formatAppErrorMessage(err, 'Unable to load e-auction schedule from cloud database.'));
+    } finally {
+      setAuctionsLoading(false);
     }
   }, []);
+
+  const refreshCategories = useCallback(async () => {
+    setCategoriesError(null);
+    try {
+      const cats = await adminService.listCategories();
+      if (Array.isArray(cats) && cats.length > 0) {
+        setCategories(mergeSystemCategories(cats));
+      } else {
+        setCategories([...INDUSTRIAL_CATEGORIES]);
+      }
+    } catch (err) {
+      setCategoriesError(formatAppErrorMessage(err, 'Unable to synchronize marketplace categories.'));
+    }
+  }, []);
+
+  const retryMarketplaceLoad = useCallback(async () => {
+    await Promise.all([refreshListings(), refreshAuctions(), refreshCategories()]);
+  }, [refreshListings, refreshAuctions, refreshCategories]);
 
   const refreshCatalogues = useCallback(async () => {
     if (!authReady || !hasPermission(user, 'manage_catalogues', 'manage_auctions')) return;
@@ -795,14 +810,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const refreshNotifications = useCallback(async () => {
     if (!user) {
-      setNotifications(INITIAL_NOTIFICATIONS);
+      setNotifications([]);
       return;
     }
     try {
       const list = await ecosystemService.listNotifications();
       setNotifications(list);
-    } catch {
-      // Non-fatal for non-staff notifications badge
+    } catch (err) {
+      console.warn('Unable to refresh notifications:', err);
     }
   }, [user]);
 
@@ -931,13 +946,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       .then((ads) => setActiveAdCampaigns(ads))
       .catch(() => {});
 
-    adminService
-      .listCategories()
-      .then((cats) => {
-        if (Array.isArray(cats) && cats.length > 0) setCategories(cats);
-      })
-      .catch(() => {});
-  }, [refreshListings, refreshAuctions]);
+    refreshCategories();
+  }, [refreshListings, refreshAuctions, refreshCategories]);
 
   const refreshAdminReportsAndTrash = useCallback(async () => {
     if (!authReady || !hasPermission(user, 'moderate_listings', 'manage_auctions', 'manage_catalogues')) return;
@@ -964,6 +974,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
     if (!user) {
       setWatchlist([]);
+      pendingWishlistAdditionsRef.current.clear();
       setUsers([]);
       setAdminLoadError(null);
       try {
@@ -977,7 +988,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const fbUid = firebaseUser.uid;
       fetchCloudWishlistIds(fbUid)
         .then((cloudIds) => {
-          setWatchlist(Array.from(new Set(cloudIds)));
+          const pendingIds = Array.from(pendingWishlistAdditionsRef.current);
+          setWatchlist(Array.from(new Set([...pendingIds, ...cloudIds])));
         })
         .catch(() => {});
 
@@ -1230,17 +1242,21 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     (queryText: string) => {
       const clean = queryText.trim();
       if (!clean) return;
-      const alreadySaved = savedSearches.some((q) => q.toLowerCase() === clean.toLowerCase());
-      setSavedSearches((prev) =>
+      const previous = savedSearches;
+      const alreadySaved = previous.some((q) => q.toLowerCase() === clean.toLowerCase());
+      setSavedSearches(
         alreadySaved
-          ? prev.filter((q) => q.toLowerCase() !== clean.toLowerCase())
-          : [clean, ...prev].slice(0, 10)
+          ? previous.filter((q) => q.toLowerCase() !== clean.toLowerCase())
+          : [clean, ...previous].slice(0, 10)
       );
       if (authReady && firebaseUser?.uid) {
         const op = alreadySaved
           ? removeCloudSearchQuery(firebaseUser.uid, clean)
           : saveCloudSearchQuery(firebaseUser.uid, clean);
-        op.catch(() => {});
+        op.catch((err) => {
+          console.warn('Failed to sync saved search:', err);
+          setSavedSearches(previous);
+        });
       }
     },
     [savedSearches, authReady, firebaseUser]
@@ -1638,6 +1654,18 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setWishlistAuthPrompt({ open: false });
   }, []);
 
+  const ensureWatchlistItem = useCallback(async (itemId: string): Promise<void> => {
+    if (!itemId) return;
+    pendingWishlistAdditionsRef.current.add(itemId);
+    setWatchlist((prev) => (prev.includes(itemId) ? prev : [itemId, ...prev]));
+    try {
+      const updated = await authService.addToWishlist(itemId);
+      setWatchlist((prev) => Array.from(new Set([itemId, ...updated, ...prev])));
+    } finally {
+      pendingWishlistAdditionsRef.current.delete(itemId);
+    }
+  }, []);
+
   const toggleWatchlist = (itemId: string) => {
     if (!user || !firebaseUser?.uid) {
       openWishlistAuthPrompt(itemId);
@@ -1651,7 +1679,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     setWatchlist(next);
 
     if (isRemoving) {
-      removeCloudWishlistItem(firebaseUser.uid, itemId).catch(() => setWatchlist(previous));
+      pendingWishlistAdditionsRef.current.delete(itemId);
+      removeCloudWishlistItem(firebaseUser.uid, itemId).catch((err) => {
+        console.warn('Failed to remove wishlist item from Firestore:', err);
+        setWatchlist(previous);
+      });
     } else {
       const matchedListing = listings.find((l) => l.id === itemId);
       upsertCloudWishlistItem(
@@ -1664,7 +1696,10 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           price: 0,
           currency: 'INR',
         }
-      ).catch(() => setWatchlist(previous));
+      ).catch((err) => {
+        console.warn('Failed to save wishlist item to Firestore:', err);
+        setWatchlist(previous);
+      });
     }
   };
 
@@ -1766,10 +1801,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return updated;
   };
 
+  const updateSiteConfigWithStatus = async (
+    updates: Partial<SiteConfig>
+  ): Promise<SiteConfigSaveResult> => {
+    const result = await adminService.updateSiteConfigWithStatus(updates);
+    setSiteConfig(result.config);
+    return result;
+  };
+
   const updateSiteConfig = async (updates: Partial<SiteConfig>): Promise<SiteConfig> => {
-    const updated = await adminService.updateSiteConfig(updates);
-    setSiteConfig(updated);
-    return updated;
+    const result = await updateSiteConfigWithStatus(updates);
+    return result.config;
   };
 
   const updateUserRoleAndPermissions: MarketplaceContextValue['updateUserRoleAndPermissions'] =
@@ -1791,15 +1833,19 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
 
   const refreshAdminAuditData = useCallback(async () => {
     if (!authReady || !hasPermission(user, 'manage_auctions', 'view_reports')) return;
-    try {
-      const [bids, logs] = await Promise.all([
-        adminService.listBids(),
-        adminService.listActivityLogs(),
-      ]);
-      setAdminBids(bids);
-      setActivityLogs(logs);
-    } catch (err) {
-      setAdminLoadError((prev) => prev || formatAppErrorMessage(err, 'Unable to refresh audit logs.'));
+    const [bidsRes, logsRes] = await Promise.allSettled([
+      adminService.listBids(),
+      adminService.listActivityLogs(),
+    ]);
+    if (bidsRes.status === 'fulfilled') {
+      setAdminBids(bidsRes.value);
+    }
+    if (logsRes.status === 'fulfilled') {
+      setActivityLogs(logsRes.value);
+    } else {
+      setAdminLoadError(
+        (prev) => prev || formatAppErrorMessage(logsRes.reason, 'Unable to refresh audit logs.')
+      );
     }
   }, [authReady, user]);
 
@@ -1819,6 +1865,13 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     await adminService.deleteCategory(id);
     setCategories((prev) => prev.filter((c) => c.id !== id));
   };
+
+  const initializeMiscellaneousCategory: MarketplaceContextValue['initializeMiscellaneousCategory'] =
+    async () => {
+      const res = await adminService.initializeMiscellaneousCategoryInFirestore();
+      setCategories((prev) => mergeSystemCategories([...prev, res.category]));
+      return res;
+    };
 
   const updateListingReport: MarketplaceContextValue['updateListingReport'] = async (id, payload) => {
     const updated = await adminService.updateListingReport(id, payload);
@@ -1851,16 +1904,24 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   };
 
   const markNotificationRead = (id: string) => {
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, read: true } : n)));
     if (user) {
-      ecosystemService.markNotificationRead(id).catch(() => {});
+      ecosystemService.markNotificationRead(id).catch((err) => {
+        console.warn('Failed to mark notification read:', err);
+        setNotifications(previous);
+      });
     }
   };
 
   const markAllNotificationsRead = () => {
+    const previous = notifications;
     setNotifications((prev) => prev.map((n) => ({ ...n, read: true })));
     if (user) {
-      ecosystemService.markAllNotificationsRead().catch(() => {});
+      ecosystemService.markAllNotificationsRead().catch((err) => {
+        console.warn('Failed to mark all notifications read:', err);
+        setNotifications(previous);
+      });
     }
   };
 
@@ -2076,11 +2137,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
       value={{
         listings,
         listingsLoading,
+        listingsError,
+        auctionsLoading,
+        auctionsError,
+        categoriesError,
+        retryMarketplaceLoad,
         sentInquiries,
         receivedInquiries,
         monetizationSettings,
         siteConfig,
         updateSiteConfig,
+        updateSiteConfigWithStatus,
         refreshListings,
         refreshInquiries,
         createListing,
@@ -2178,6 +2245,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         searchAuctions,
         setSiteBannerText,
         toggleWatchlist,
+        ensureWatchlistItem,
         isWatched,
         wishlistAuthPrompt,
         openWishlistAuthPrompt,
@@ -2198,6 +2266,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
         addCategory,
         updateCategory,
         deleteCategory,
+        initializeMiscellaneousCategory,
         listingReports,
         updateListingReport,
         recycleBin,

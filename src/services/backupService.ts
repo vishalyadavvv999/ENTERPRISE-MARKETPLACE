@@ -28,6 +28,10 @@ import {
   requireCurrentFirebaseUser,
 } from './firestoreCore';
 import { db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  LEGACY_DEFAULT_SITE_TAGLINE,
+  hasCustomExtendedBranding,
+} from '../utils/brandingUtils';
 
 export type RecordClassification = 'genuine_business' | 'seed_modified' | 'seed_baseline';
 
@@ -268,13 +272,17 @@ function classifyRecord(
       return { classification: 'seed_baseline', reason: 'Initial database seed marker' };
     }
     if (id === 'main') {
+      const taglineChanged =
+        rawData.siteTagline !== DEFAULT_SITE_CONFIG_DOC.siteTagline &&
+        rawData.siteTagline !== LEGACY_DEFAULT_SITE_TAGLINE;
       const changed =
         rawData.siteTitle !== DEFAULT_SITE_CONFIG_DOC.siteTitle ||
-        rawData.siteTagline !== DEFAULT_SITE_CONFIG_DOC.siteTagline ||
+        taglineChanged ||
         rawData.logoText !== DEFAULT_SITE_CONFIG_DOC.logoText ||
         rawData.aboutContent !== DEFAULT_SITE_CONFIG_DOC.aboutContent ||
         rawData.marketplacePolicy !== DEFAULT_SITE_CONFIG_DOC.marketplacePolicy ||
         rawData.externalAuctionUrl !== DEFAULT_SITE_CONFIG_DOC.externalAuctionUrl ||
+        hasCustomExtendedBranding(rawData) ||
         !stableCompareJson(rawData.featuredListingIds, DEFAULT_SITE_CONFIG_DOC.featuredListingIds) ||
         !stableCompareJson(
           rawData.featuredCategorySlugs,

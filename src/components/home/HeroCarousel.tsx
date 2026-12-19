@@ -6,10 +6,14 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  Pause,
+  Play,
   PlusCircle,
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { useResolvedMediaUrl } from '../../services/mediaResolver';
 import { WebsiteBannerSlide } from '../../types';
+import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
 
 export interface HeroSlide {
   id: string;
@@ -30,7 +34,7 @@ export const HERO_CAROUSEL_SLIDES: HeroSlide[] = [
     themeLabel: 'Manufacturing Plants & Industrial Supply',
     headline: 'Global Industrial Marketplace for Smarter B2B Trade',
     description:
-      'Connect directly with verified manufacturers, scrap yards, OEM dealers, and international exporters during our free launch phase.',
+      'Connect directly with industrial manufacturers, scrap yards, OEM dealers, and international exporters during our initial 2–3 month free launch phase.',
     ctaLabel: 'Browse Marketplace',
     ctaTo: '/marketplace',
   },
@@ -41,7 +45,7 @@ export const HERO_CAROUSEL_SLIDES: HeroSlide[] = [
     themeLabel: 'Heavy Industrial Machinery & CNC Equipment',
     headline: 'Precision CNC, Lathes & Production Machinery',
     description:
-      'Source operational CNC turning centers, VMC mills, hydraulic presses, and complete plant lines directly from verified manufacturers.',
+      'Source operational CNC turning centers, VMC mills, hydraulic presses, and complete plant lines directly from approved industrial sellers.',
     ctaLabel: 'Explore Machinery',
     ctaTo: '/marketplace?type=machinery',
   },
@@ -74,7 +78,7 @@ export const HERO_CAROUSEL_SLIDES: HeroSlide[] = [
     themeLabel: 'International Logistics & Export Corridors',
     headline: 'Global Warehousing, Freight & Export Trade',
     description:
-      'Trade FOB, CIF, EXW, and domestic container lots across India, UAE, Europe, and Southeast Asia with verified GST and IEC company profiles.',
+      'Trade FOB, CIF, EXW, and domestic container lots across India, UAE, Europe, and Southeast Asia with GST and IEC company profiles.',
     ctaLabel: 'Global Trade Hub',
     ctaTo: '/marketplace?exporterOnly=true',
   },
@@ -88,14 +92,38 @@ interface HeroCarouselProps {
   variant?: 'full' | 'embedded';
 }
 
+const HeroSlideBackground: React.FC<{
+  imageUrl: string;
+  alt: string;
+  isFirst: boolean;
+  shouldEager: boolean;
+  failed: boolean;
+  onFail: () => void;
+}> = ({ imageUrl, alt, isFirst, shouldEager, failed, onFail }) => {
+  const { resolvedUrl } = useResolvedMediaUrl(imageUrl);
+  if (failed || !resolvedUrl) return null;
+  return (
+    <img
+      src={resolvedUrl}
+      alt={alt}
+      referrerPolicy="no-referrer"
+      loading={shouldEager ? 'eager' : 'lazy'}
+      decoding="async"
+      fetchPriority={isFirst ? 'high' : 'auto'}
+      onError={onFail}
+      className="h-full w-full object-cover object-center"
+    />
+  );
+};
+
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   banners,
   variant = 'full',
 }) => {
   const { siteConfig } = useMarketplace();
   const [activeSlide, setActiveSlide] = useState(0);
-  const [direction, setDirection] = useState<1 | -1>(1);
   const [isPaused, setIsPaused] = useState(false);
+  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
   const [failedSlides, setFailedSlides] = useState<Record<string, boolean>>({});
   const touchStartX = useRef<number | null>(null);
   const prefersReducedMotion = useReducedMotion();
@@ -123,21 +151,23 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   const safeIndex = activeSlide >= slideCount ? 0 : activeSlide;
   const currentSlide = slides[safeIndex] || slides[0];
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
+  const taglines = useMemo(() => getResolvedBrandTaglines(siteConfig), [siteConfig]);
+
+  const isAutoPlaying =
+    !isPaused && !isManuallyPaused && !prefersReducedMotion && slideCount > 1;
+  const nextIndex = slideCount > 0 ? (safeIndex + 1) % slideCount : 0;
 
   const goToNext = useCallback(() => {
-    setDirection(1);
     setActiveSlide((prev) => (prev + 1) % slideCount);
   }, [slideCount]);
 
   const goToPrev = useCallback(() => {
-    setDirection(-1);
     setActiveSlide((prev) => (prev - 1 + slideCount) % slideCount);
   }, [slideCount]);
 
   const goToSlide = useCallback(
     (index: number) => {
       if (index >= 0 && index < slideCount && index !== safeIndex) {
-        setDirection(index > safeIndex ? 1 : -1);
         setActiveSlide(index);
       }
     },
@@ -145,10 +175,30 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   );
 
   useEffect(() => {
-    if (isPaused || prefersReducedMotion || slideCount <= 1) return;
+    if (!isAutoPlaying) return;
     const timer = window.setInterval(goToNext, AUTO_SLIDE_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [safeIndex, isPaused, goToNext, prefersReducedMotion, slideCount]);
+  }, [safeIndex, isAutoPlaying, goToNext]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLElement>) => {
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      goToPrev();
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      goToNext();
+    }
+  };
 
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -171,6 +221,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
     <section
       aria-roledescription="carousel"
       aria-label="Global E-Marketplace Industrial Showcase"
+      onKeyDown={handleKeyDown}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
       onFocusCapture={() => setIsPaused(true)}
@@ -187,47 +238,36 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
           : 'relative overflow-hidden bg-[#091729] text-white'
       }
     >
-      {/* Pre-mounted Layered Slides */}
+      {/* Layered Slides (Eager for first/active/next, lazy for remainder) */}
       <div className="pointer-events-none absolute inset-0" aria-hidden="true">
         {slides.map((slide, idx) => {
           const isActive = idx === safeIndex;
+          const shouldEager = idx === 0 || isActive || idx === nextIndex;
           const hasFailed = Boolean(failedSlides[slide.id]);
-          const offsetDirection = idx === safeIndex ? 0 : direction * -16;
 
           return (
             <motion.div
               key={slide.id}
               initial={false}
-              animate={
-                prefersReducedMotion
-                  ? { opacity: isActive ? 1 : 0 }
-                  : {
-                      opacity: isActive ? 1 : 0,
-                      x: isActive ? 0 : offsetDirection,
-                      scale: isActive ? 1 : 1.015,
-                    }
-              }
-              transition={{ duration: 0.6, ease: ENTERPRISE_EASE }}
-              style={{ zIndex: isActive ? 2 : 1 }}
-              className="absolute inset-0 h-full w-full overflow-hidden bg-[#091729]"
+              animate={{ opacity: isActive ? 1 : 0 }}
+              transition={{ duration: prefersReducedMotion ? 0 : 0.65, ease: ENTERPRISE_EASE }}
+              className={`absolute inset-0 h-full w-full overflow-hidden bg-[#091729] ${
+                isActive ? 'z-[2]' : 'z-[1]'
+              }`}
             >
-              {!hasFailed && (
-                <img
-                  src={slide.imageUrl}
-                  alt={slide.alt}
-                  referrerPolicy="no-referrer"
-                  loading="eager"
-                  decoding="async"
-                  fetchPriority={idx === 0 ? 'high' : 'auto'}
-                  onError={() =>
-                    setFailedSlides((prev) => ({
-                      ...prev,
-                      [slide.id]: true,
-                    }))
-                  }
-                  className="h-full w-full object-cover object-center"
-                />
-              )}
+              <HeroSlideBackground
+                imageUrl={slide.imageUrl}
+                alt={slide.alt}
+                isFirst={idx === 0}
+                shouldEager={shouldEager}
+                failed={hasFailed}
+                onFail={() =>
+                  setFailedSlides((prev) => ({
+                    ...prev,
+                    [slide.id]: true,
+                  }))
+                }
+              />
             </motion.div>
           );
         })}
@@ -249,7 +289,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
           An Initiative of Global E-Auction Pvt. Ltd.
         </span>
         <span className="hidden font-mono text-[11px] font-semibold text-[#93C5FD] sm:inline">
-          100% Free Launch Phase
+          Free Launch · First 2–3 Months
         </span>
       </div>
 
@@ -280,20 +320,27 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       <div
         className={
           isEmbedded
-            ? 'relative z-10 flex flex-1 flex-col justify-end px-5 pb-5 pt-7 sm:px-7 md:px-14'
+            ? 'relative z-10 flex flex-1 flex-col justify-end px-5 pb-5 pt-6 sm:px-7 md:px-14'
             : 'relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-6 pt-8 sm:px-6 md:px-16 lg:px-20'
         }
       >
         <div className={isEmbedded ? 'max-w-xl' : 'max-w-2xl'}>
+          <div className="mb-2.5 flex items-center gap-2.5">
+            <span className="h-px w-6 shrink-0 bg-[#C9972C]" aria-hidden="true" />
+            <p className="font-display text-xs font-semibold tracking-[0.015em] text-[#F3E1B8] sm:text-[13px]">
+              {taglines.hero}
+            </p>
+          </div>
+
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={currentSlide.id}
-              initial={prefersReducedMotion ? undefined : { opacity: 0, y: 8 }}
-              animate={prefersReducedMotion ? undefined : { opacity: 1, y: 0 }}
-              exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-              transition={{ duration: 0.28, ease: ENTERPRISE_EASE }}
+              initial={prefersReducedMotion ? undefined : { opacity: 0 }}
+              animate={prefersReducedMotion ? undefined : { opacity: 1 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+              transition={{ duration: 0.22, ease: ENTERPRISE_EASE }}
             >
-              <p className="text-xs font-semibold tracking-wide text-[#93C5FD]">
+              <p className="text-[11.5px] font-semibold tracking-wide text-[#93C5FD]">
                 {currentSlide.themeLabel}
               </p>
 
@@ -344,19 +391,24 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
 
         {/* Bottom Slider Controls */}
         <div className="mt-6 flex items-center justify-between gap-4 border-t border-white/15 pt-3.5">
-          <p className="hidden font-mono text-[11px] text-[#E2E8F0] sm:block" aria-live="polite">
+          <p
+            className="hidden min-w-0 truncate font-mono text-[11px] text-[#E2E8F0] sm:block"
+            aria-live={isAutoPlaying ? 'off' : 'polite'}
+            aria-atomic="true"
+            title={`${String(safeIndex + 1).padStart(2, '0')} / ${String(slideCount).padStart(2, '0')} · ${currentSlide.themeLabel}`}
+          >
             <span className="font-semibold text-[#E5D1A4]">
               {String(safeIndex + 1).padStart(2, '0')}
             </span>{' '}
             / {String(slideCount).padStart(2, '0')} · {currentSlide.themeLabel}
           </p>
 
-          <div className="flex w-full items-center justify-between gap-2.5 sm:w-auto sm:justify-end">
+          <div className="flex w-full shrink-0 items-center justify-between gap-2 sm:w-auto sm:justify-end">
             <button
               type="button"
               onClick={goToPrev}
               aria-label="Previous slide"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-[#091729]/65 text-white transition-colors hover:border-[#C9972C] md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/25 bg-[#091729]/65 text-white transition-colors hover:border-[#C9972C] md:hidden"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>
@@ -372,14 +424,15 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
                     aria-selected={isActive}
                     aria-label={`Slide ${idx + 1}: ${slide.themeLabel}`}
                     onClick={() => goToSlide(idx)}
-                    className="group inline-flex min-h-[32px] items-center px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9972C]"
+                    className="group inline-flex min-h-[36px] items-center px-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#C9972C]"
                   >
-                    <span className="relative block h-1.5 w-6 overflow-hidden rounded-sm bg-white/30 transition-colors group-hover:bg-white/55">
+                    <span className="relative block h-1.5 w-7 overflow-hidden rounded-sm bg-white/30 transition-colors group-hover:bg-white/55">
                       {isActive && (
-                        <motion.span
-                          layoutId={prefersReducedMotion ? undefined : 'hero-slide-active-bar'}
-                          transition={{ duration: 0.24, ease: ENTERPRISE_EASE }}
-                          className="absolute inset-0 bg-[#C9972C]"
+                        <span
+                          key={`progress-${slide.id}-${safeIndex}`}
+                          className={`hero-progress-bar absolute inset-0 bg-[#C9972C] ${
+                            !isAutoPlaying ? 'hero-progress-paused' : ''
+                          }`}
                         />
                       )}
                     </span>
@@ -388,11 +441,28 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               })}
             </div>
 
+            {slideCount > 1 && (
+              <button
+                type="button"
+                onClick={() => setIsManuallyPaused((prev) => !prev)}
+                aria-pressed={isManuallyPaused}
+                aria-label={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'}
+                title={isManuallyPaused ? 'Resume slideshow' : 'Pause slideshow'}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-md border border-white/20 bg-[#091729]/60 text-[#E2E8F0] transition-colors hover:border-[#C9972C] hover:text-white"
+              >
+                {isManuallyPaused ? (
+                  <Play className="h-3.5 w-3.5" />
+                ) : (
+                  <Pause className="h-3.5 w-3.5" />
+                )}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={goToNext}
               aria-label="Next slide"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-white/25 bg-[#091729]/65 text-white transition-colors hover:border-[#C9972C] md:hidden"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-white/25 bg-[#091729]/65 text-white transition-colors hover:border-[#C9972C] md:hidden"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

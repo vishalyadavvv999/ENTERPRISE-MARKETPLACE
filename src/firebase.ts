@@ -73,10 +73,49 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
+function toFriendlyErrorText(message: string): string | null {
+  const lower = message.toLowerCase();
+  if (
+    lower.includes('permission-denied') ||
+    lower.includes('missing or insufficient permissions')
+  ) {
+    return 'You do not have permission to view or update this record. Please sign in with an authorized account.';
+  }
+  if (
+    lower.includes('unauthenticated') ||
+    lower.includes('auth/user-token-expired') ||
+    lower.includes('auth/requires-recent-login')
+  ) {
+    return 'Your session has expired or requires sign-in. Please sign in again and retry.';
+  }
+  if (
+    lower.includes('unavailable') ||
+    lower.includes('client is offline') ||
+    lower.includes('network-request-failed') ||
+    lower.includes('failed to fetch') ||
+    lower.includes('network error')
+  ) {
+    return 'Unable to reach the marketplace service. Please check your internet connection and try again.';
+  }
+  if (
+    lower.includes('chunkloaderror') ||
+    lower.includes('loading chunk') ||
+    lower.includes('failed to fetch dynamically imported module') ||
+    lower.includes('importing a module script failed')
+  ) {
+    return 'A newer version of the page is available or a page module failed to load. Please reload the page.';
+  }
+  return null;
+}
+
 export function formatAppErrorMessage(
   error: unknown,
   fallback = 'An unexpected error occurred.'
 ): string {
+  const code =
+    typeof error === 'object' && error && 'code' in error
+      ? String((error as { code?: unknown }).code || '')
+      : '';
   const raw =
     error instanceof Error
       ? error.message
@@ -86,24 +125,33 @@ export function formatAppErrorMessage(
       ? error
       : '';
 
-  if (!raw.trim()) return fallback;
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return (code && toFriendlyErrorText(code)) || fallback;
+  }
 
-  if (raw.trim().startsWith('{')) {
+  let extracted = trimmed;
+  if (trimmed.startsWith('{')) {
     try {
-      const parsed = JSON.parse(raw) as Partial<FirestoreErrorInfo>;
+      const parsed = JSON.parse(trimmed) as Partial<FirestoreErrorInfo>;
       if (typeof parsed.error === 'string' && parsed.error.trim()) {
-        const cleanErr = parsed.error.replace(/^FirebaseError:\s*/i, '').trim();
-        if (parsed.path && parsed.operationType) {
-          return `${cleanErr} (${parsed.operationType} on ${parsed.path})`;
-        }
-        return cleanErr;
+        extracted = parsed.error.replace(/^FirebaseError:\s*/i, '').trim();
+      } else {
+        return fallback;
       }
     } catch {
-      // Fall back to raw message if not JSON
+      return fallback;
     }
   }
 
-  return raw;
+  const friendly = toFriendlyErrorText(`${code} ${extracted}`);
+  if (friendly) return friendly;
+
+  const cleaned = extracted.replace(/^FirebaseError:\s*/i, '').trim();
+  if (cleaned.startsWith('{') || cleaned.length > 260) {
+    return fallback;
+  }
+  return cleaned || fallback;
 }
 
 async function testConnection(): Promise<void> {

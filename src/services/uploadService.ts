@@ -1,5 +1,11 @@
 import { doc, setDoc } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
+import {
+  MAX_MEDIA_DATA_URL_LENGTH,
+  type MediaUploadOptions,
+  normalizeMediaUploadOptions,
+  toMediaRef,
+} from '../utils/mediaUtils';
 import { clampStr, makeRecordId } from './firestoreCore';
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -73,14 +79,21 @@ async function compressImageDataUrl(file: File): Promise<{ dataUrl: string; mime
 }
 
 export const uploadService = {
-  async uploadImage(file: File): Promise<string> {
+  async uploadImage(file: File, options?: MediaUploadOptions): Promise<string> {
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
       throw new Error('Only JPEG, PNG, or WebP images are supported.');
     }
     if (file.size > 10 * 1024 * 1024) {
       throw new Error('Each image must be 10 MB or smaller.');
     }
+    const { visibility, purpose } = normalizeMediaUploadOptions(options, {
+      visibility: 'public',
+      purpose: 'listing_public',
+    });
     const { dataUrl, mimeType } = await compressImageDataUrl(file);
+    if (dataUrl.length > MAX_MEDIA_DATA_URL_LENGTH) {
+      throw new Error('Optimized image still exceeds cloud limit (740 KB). Please select a smaller file.');
+    }
     const fbUser = auth.currentUser;
     if (!fbUser) {
       throw new Error('Please sign in before uploading product images.');
@@ -94,15 +107,20 @@ export const uploadService = {
         mimeType: clampStr(mimeType, 120, 'image/jpeg'),
         dataUrl,
         sizeBytes: dataUrl.length,
+        visibility,
+        purpose,
         createdAt: new Date().toISOString(),
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `media/${mediaId}`);
     }
-    return dataUrl;
+    return toMediaRef(mediaId);
   },
 
-  async uploadAttachment(file: File): Promise<{ name: string; url: string }> {
+  async uploadAttachment(
+    file: File,
+    options?: MediaUploadOptions
+  ): Promise<{ name: string; url: string }> {
     const allowed = [
       'application/pdf',
       'image/jpeg',
@@ -117,6 +135,11 @@ export const uploadService = {
     if (!fbUser) {
       throw new Error('Please sign in before uploading attachments.');
     }
+
+    const { visibility, purpose } = normalizeMediaUploadOptions(options, {
+      visibility: 'private',
+      purpose: 'general_private',
+    });
 
     let dataUrl: string;
     let mimeType = file.type || 'application/octet-stream';
@@ -133,6 +156,10 @@ export const uploadService = {
       dataUrl = await readFileAsDataUrl(file);
     }
 
+    if (dataUrl.length > MAX_MEDIA_DATA_URL_LENGTH) {
+      throw new Error('Encoded attachment exceeds cloud size limit (740 KB). Please upload a compressed file under 500 KB.');
+    }
+
     const mediaId = makeRecordId('med');
     try {
       await setDoc(doc(db, 'media', mediaId), {
@@ -142,11 +169,13 @@ export const uploadService = {
         mimeType: clampStr(mimeType, 120, 'application/pdf'),
         dataUrl,
         sizeBytes: dataUrl.length,
+        visibility,
+        purpose,
         createdAt: new Date().toISOString(),
       });
     } catch (error) {
       handleFirestoreError(error, OperationType.CREATE, `media/${mediaId}`);
     }
-    return { name: file.name, url: dataUrl };
+    return { name: file.name, url: toMediaRef(mediaId) };
   },
 };

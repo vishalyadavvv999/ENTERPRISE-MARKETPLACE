@@ -13,6 +13,7 @@ import {
 import { MarketplaceListing } from '../../types';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { formatMoney } from '../../utils/formatters';
+import { isExportListing } from '../../utils/tradeUtils';
 import { AssetVisual } from '../common/AssetVisual';
 
 interface ListingCardProps {
@@ -45,10 +46,7 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
 
   const hasNumericPrice = typeof listing.price === 'number' && listing.price > 0;
   const photoCount = Array.isArray(listing.images) ? listing.images.filter(Boolean).length : 0;
-  const isExportReady =
-    (listing.tradeTerms && listing.tradeTerms !== 'Local') ||
-    (listing.currency && listing.currency !== 'INR') ||
-    (listing.country && listing.country !== 'India');
+  const isExportReady = isExportListing(listing);
   const displayPrice = formatMoney(listing.price, listing.currency || 'INR');
 
   if (layout === 'list') {
@@ -87,9 +85,9 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             aria-label={watched ? 'Remove from wishlist' : 'Add to wishlist'}
             aria-pressed={watched}
             title={watched ? 'Saved in Wishlist' : 'Add to Wishlist'}
-            className={`absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors duration-150 ${
+            className={`absolute right-2.5 top-2.5 inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors duration-150 ${
               watched
-                ? 'border-[#C9972C] bg-[#FBF6EA] text-[#B68A2D]'
+                ? 'border-[#C9972C] bg-[#FBF6EA] text-[#7A5912]'
                 : 'border-white/70 bg-white/95 text-[#64748B] hover:border-[#1E4FD6] hover:text-[#1E4FD6]'
             }`}
           >
@@ -187,13 +185,13 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
               >
                 {listing.sellerVerified && (
                   <ShieldCheck
-                    className="h-3.5 w-3.5 shrink-0 text-[#B68A2D]"
+                    className="h-3.5 w-3.5 shrink-0 text-[#7A5912]"
                     aria-label="Verified Seller"
                   />
                 )}
                 <span className="truncate">{listing.sellerCompany}</span>
                 {listing.sellerVerified && (
-                  <span className="text-[11px] font-semibold text-[#B68A2D]">· Verified</span>
+                  <span className="text-[11px] font-semibold text-[#7A5912]">· Verified</span>
                 )}
               </Link>
             </div>
@@ -257,9 +255,9 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
           aria-label={watched ? 'Remove from wishlist' : 'Add to wishlist'}
           aria-pressed={watched}
           title={watched ? 'Saved in Wishlist' : 'Add to Wishlist'}
-          className={`absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors duration-150 ${
+          className={`absolute right-2.5 top-2.5 inline-flex h-9 w-9 items-center justify-center rounded-lg border transition-colors duration-150 ${
             watched
-              ? 'border-[#C9972C] bg-[#FBF6EA] text-[#B68A2D]'
+              ? 'border-[#C9972C] bg-[#FBF6EA] text-[#7A5912]'
               : 'border-white/75 bg-white/95 text-[#64748B] hover:border-[#1E4FD6] hover:text-[#1E4FD6]'
           }`}
         >
@@ -359,14 +357,14 @@ export const ListingCard: React.FC<ListingCardProps> = ({ listing, layout = 'gri
             >
               {listing.sellerVerified && (
                 <ShieldCheck
-                  className="h-3.5 w-3.5 shrink-0 text-[#B68A2D]"
+                  className="h-3.5 w-3.5 shrink-0 text-[#7A5912]"
                   aria-label="Verified Supplier"
                 />
               )}
               <span className="truncate">{listing.sellerCompany}</span>
             </Link>
             {listing.sellerVerified && (
-              <span className="shrink-0 text-[11px] font-semibold text-[#B68A2D]">
+              <span className="shrink-0 text-[11px] font-semibold text-[#7A5912]">
                 Verified
               </span>
             )}

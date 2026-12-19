@@ -7,6 +7,7 @@ import {
   ROLE_LABELS,
   isStaffRole,
 } from '../../utils/rbac';
+import { formatAppErrorMessage } from '../../firebase';
 
 interface AdminUsersPermissionsTabProps {
   users: User[];
@@ -45,13 +46,14 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return users.filter((u) => {
-      if (roleFilter === 'pending' && u.status !== 'pending') return false;
+      if (roleFilter === 'pending' && u.status !== 'pending' && u.verificationStatus !== 'pending') return false;
       if (roleFilter === 'buyer' && u.role !== 'buyer') return false;
       if (roleFilter === 'seller' && u.role !== 'seller') return false;
       if (roleFilter === 'both' && u.role !== 'both') return false;
       if (roleFilter === 'staff' && !isStaffRole(u.role)) return false;
       if (!q) return true;
       return (
+        u.id.toLowerCase().includes(q) ||
         u.companyName.toLowerCase().includes(q) ||
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
@@ -93,7 +95,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
       setEditingUserId(null);
       onNotify(`Updated role (${ROLE_LABELS[roleDraft]}) & permissions for ${u.companyName}.`);
     } catch (err) {
-      onError((err as { message?: string }).message || 'Unable to update role and permissions.');
+      onError(formatAppErrorMessage(err, 'Unable to update role and permissions.'));
     } finally {
       setSavingId(null);
     }
@@ -133,7 +135,10 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
             { id: 'seller', label: `Sellers (${users.filter((u) => u.role === 'seller').length})` },
             { id: 'both', label: `Buyer+Seller (${users.filter((u) => u.role === 'both').length})` },
             { id: 'staff', label: `Staff & Admin (${users.filter((u) => isStaffRole(u.role)).length})` },
-            { id: 'pending', label: `Pending (${users.filter((u) => u.status === 'pending').length})` },
+            {
+              id: 'pending',
+              label: `Pending (${users.filter((u) => u.status === 'pending' || u.verificationStatus === 'pending').length})`,
+            },
           ] as const
         ).map((tab) => (
           <button
@@ -234,7 +239,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                   await onUpdateStatus(u.id, 'verified');
                                   onNotify(`${u.companyName} verified & approved.`);
                                 } catch (err) {
-                                  onError((err as { message?: string }).message || 'Update failed.');
+                                  onError(formatAppErrorMessage(err, 'Update failed.'));
                                 }
                               }}
                               className="rounded-lg bg-[#1E4FD6] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#183FA8]"
@@ -250,7 +255,7 @@ export const AdminUsersPermissionsTab: React.FC<AdminUsersPermissionsTabProps> =
                                   await onUpdateStatus(u.id, 'suspended');
                                   onNotify(`${u.companyName} suspended.`);
                                 } catch (err) {
-                                  onError((err as { message?: string }).message || 'Update failed.');
+                                  onError(formatAppErrorMessage(err, 'Update failed.'));
                                 }
                               }}
                               className="rounded-lg border border-red-200 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-50"

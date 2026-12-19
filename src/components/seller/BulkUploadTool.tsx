@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import * as XLSX from 'xlsx';
 import {
   AlertCircle,
   CheckCircle2,
@@ -11,9 +10,11 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { resolveCategoryFromList } from '../../data/categories';
 import { uploadService } from '../../services/uploadService';
 import { CreateListingPayload } from '../../services/listingService';
 import { ListingCondition } from '../../types';
+import { ResolvedImg } from '../common/ResolvedImg';
 
 interface EditableBulkRow extends CreateListingPayload {
   tempId: string;
@@ -61,10 +62,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
   >([]);
 
   const resolveCategorySlug = (input: string): string => {
-    const clean = String(input || '').trim().toLowerCase();
-    const match = categories.find(
-      (c) => c.slug.toLowerCase() === clean || c.name.toLowerCase() === clean
-    );
+    const match = resolveCategoryFromList(input, categories);
     return match ? match.slug : categories[0]?.slug || 'machinery';
   };
 
@@ -77,7 +75,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
     return errs;
   };
 
-  const handleDownloadTemplate = () => {
+  const handleDownloadTemplate = async () => {
     const sampleRows = [
       {
         Title: 'CNC Turning Center Haas ST-20 (2019)',
@@ -114,10 +112,18 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
         Description: 'Dry bright copper wire scrap packed in HDPE jumbo bags ready for weighbridge dispatch.',
       },
     ];
-    const ws = XLSX.utils.json_to_sheet(sampleRows);
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Products');
-    XLSX.writeFile(wb, 'GEA-Bulk-Product-Template.xlsx');
+    try {
+      const { downloadWorkbookXlsx } = await import('../../utils/spreadsheetUtils');
+      await downloadWorkbookXlsx(
+        [{ name: 'Products', rows: sampleRows }],
+        'GEA-Bulk-Product-Template.xlsx'
+      );
+    } catch {
+      setStatusMessage({
+        type: 'error',
+        text: 'Could not generate the Excel (.xlsx) template right now. Please try again.',
+      });
+    }
   };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -126,17 +132,8 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
     setStatusMessage(null);
     setRowServerErrors([]);
     try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: 'array' });
-      const firstSheet = workbook.SheetNames[0];
-      if (!firstSheet) {
-        setStatusMessage({ type: 'error', text: 'Uploaded spreadsheet has no sheets.' });
-        return;
-      }
-      const rawJson = XLSX.utils.sheet_to_json<Record<string, unknown>>(
-        workbook.Sheets[firstSheet],
-        { defval: '' }
-      );
+      const { readSpreadsheetFileToObjects } = await import('../../utils/spreadsheetUtils');
+      const { rows: rawJson } = await readSpreadsheetFileToObjects(file);
       if (rawJson.length === 0) {
         setStatusMessage({ type: 'error', text: 'Spreadsheet contains zero data rows.' });
         return;
@@ -181,10 +178,13 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
         type: 'success',
         text: `Loaded ${parsed.length} row(s) from "${file.name}". Review inline validation before publishing.`,
       });
-    } catch {
+    } catch (err) {
       setStatusMessage({
         type: 'error',
-        text: 'Could not read Excel/CSV file. Use .xlsx, .xls, or .csv from the template.',
+        text:
+          err instanceof Error && err.message
+            ? err.message
+            : 'Could not read Excel/CSV file. Use .xlsx or .csv from the template.',
       });
     } finally {
       e.target.value = '';
@@ -198,7 +198,10 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
     try {
       const urls: string[] = [];
       for (const f of files.slice(0, 6 - sharedImages.length)) {
-        const url = await uploadService.uploadImage(f);
+        const url = await uploadService.uploadImage(f, {
+          visibility: 'public',
+          purpose: 'listing_public',
+        });
         urls.push(url);
       }
       setSharedImages((prev) => [...prev, ...urls].slice(0, 6));
@@ -306,7 +309,7 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
               <span>Upload .XLSX / .CSV</span>
               <input
                 type="file"
-                accept=".xlsx,.xls,.csv"
+                accept=".xlsx,.csv"
                 onChange={handleFileUpload}
                 className="hidden"
               />
@@ -335,6 +338,25 @@ export const BulkUploadTool: React.FC<{ onPublished?: (count: number) => void }>
             />
           </label>
         </div>
+        {sharedImages.length > 0 && (
+          <div className="mt-3 flex flex-wrap gap-2">
+            {sharedImages.map((url, idx) => (
+              <div
+                key={`${url}-${idx}`}
+                className="relative h-14 w-14 overflow-hidden rounded-lg border border-[#E2E8F0] bg-white"
+              >
+                <ResolvedImg src={url} alt={`Batch ${idx + 1}`} className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => setSharedImages((prev) => prev.filter((_, i) => i !== idx))}
+                  className="absolute right-0.5 top-0.5 rounded bg-[#0F233C]/80 p-0.5 text-white hover:bg-red-600"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {statusMessage && (

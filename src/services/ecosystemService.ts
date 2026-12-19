@@ -11,7 +11,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { INDUSTRIAL_CATEGORIES } from '../data/categories';
+import { INDUSTRIAL_CATEGORIES, resolveCategoryFromList } from '../data/categories';
 import type {
   ActivityLog,
   AuctionFormat,
@@ -36,8 +36,8 @@ import type {
 import {
   DEFAULT_MONETIZATION_DOC,
   clampStr,
+  dispatchValidatedNotification,
   hydrateUserFromFirestore,
-  isBootstrappedAdminFbUser,
   logActivityToFirestore,
   makeRecordId,
   requireCurrentFirebaseUser,
@@ -45,6 +45,13 @@ import {
   toSafeId,
 } from './firestoreCore';
 import { pickAllowedListingFields } from './listingService';
+import {
+  MAX_PRODUCT_FOLLOWUPS,
+  buildBuyerProductFollowUpUpdate,
+  buildEnquiryFollowUpEntry,
+  validateFollowUpNote,
+} from '../utils/inquiryUtils';
+import { buildInquiryFollowUpNotification } from '../utils/notificationUtils';
 
 export interface AuctionSubmissionBundle {
   listing: MarketplaceListing;
@@ -89,7 +96,6 @@ export interface EnquiriesHubResponse {
 async function isCurrentUserStaff(): Promise<boolean> {
   const fbUser = auth.currentUser;
   if (!fbUser) return false;
-  if (isBootstrappedAdminFbUser(fbUser)) return true;
   const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
   return Boolean(adminSnap?.exists());
 }
@@ -138,7 +144,11 @@ export const ecosystemService = {
   async markNotificationRead(id: string): Promise<void> {
     requireCurrentFirebaseUser();
     const safeId = toSafeId(id, 'notif');
-    await updateDoc(doc(db, 'notifications', safeId), { read: true }).catch(() => {});
+    try {
+      await updateDoc(doc(db, 'notifications', safeId), { read: true });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, `notifications/${safeId}`);
+    }
   },
 
   async markAllNotificationsRead(): Promise<void> {
@@ -147,27 +157,31 @@ export const ecosystemService = {
     const batch = writeBatch(db);
     let count = 0;
 
-    if (isStaff) {
-      const snap = await getDocs(query(collection(db, 'notifications'), limit(150)));
-      snap.docs.forEach((d) => {
-        if (!d.data().read) {
-          batch.update(d.ref, { read: true });
-          count++;
-        }
-      });
-    } else {
-      const snap = await getDocs(
-        query(collection(db, 'notifications'), where('userId', '==', fbUser.uid), limit(80))
-      );
-      snap.docs.forEach((d) => {
-        if (!d.data().read) {
-          batch.update(d.ref, { read: true });
-          count++;
-        }
-      });
-    }
-    if (count > 0) {
-      await batch.commit().catch(() => {});
+    try {
+      if (isStaff) {
+        const snap = await getDocs(query(collection(db, 'notifications'), limit(150)));
+        snap.docs.forEach((d) => {
+          if (!d.data().read) {
+            batch.update(d.ref, { read: true });
+            count++;
+          }
+        });
+      } else {
+        const snap = await getDocs(
+          query(collection(db, 'notifications'), where('userId', '==', fbUser.uid), limit(80))
+        );
+        snap.docs.forEach((d) => {
+          if (!d.data().read) {
+            batch.update(d.ref, { read: true });
+            count++;
+          }
+        });
+      }
+      if (count > 0) {
+        await batch.commit();
+      }
+    } catch (error) {
+      handleFirestoreError(error, OperationType.UPDATE, 'notifications');
     }
   },
 
@@ -437,7 +451,8 @@ export const ecosystemService = {
     if (payload.publishImmediately) {
       const aucId = makeRecordId('auc');
       const cat =
-        INDUSTRIAL_CATEGORIES.find((c) => c.slug === existing.categorySlug) || INDUSTRIAL_CATEGORIES[0];
+        resolveCategoryFromList(existing.categorySlug, INDUSTRIAL_CATEGORIES) ||
+        INDUSTRIAL_CATEGORIES[0];
       auction = stripUndefined({
         id: aucId,
         auctionCode: `GEA-${existing.listingCode}`,
@@ -609,6 +624,8 @@ export const ecosystemService = {
     payload: { note: string; status?: string; assignedTo?: string }
   ): Promise<{ inquiry: ProductInquiry | BusinessInquiry; followUp: EnquiryFollowUp }> {
     const fbUser = requireCurrentFirebaseUser();
+    const cleanNote = validateFollowUpNote(payload.note);
+    const isStaff = await isCurrentUserStaff();
     const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
     const colName = kind === 'product' ? 'productInquiries' : 'businessInquiries';
     const safeId = toSafeId(id, 'inq');
@@ -616,16 +633,120 @@ export const ecosystemService = {
     const snap = await getDoc(ref);
     if (!snap.exists()) throw new Error('Enquiry record not found.');
 
-    const existing = snap.data() as ProductInquiry | BusinessInquiry;
-    const followUp: EnquiryFollowUp = {
+    const nowIso = new Date().toISOString();
+
+    if (kind === 'product') {
+      const existing = snap.data() as ProductInquiry;
+      const isSeller = existing.sellerId === fbUser.uid;
+      const isBuyer = existing.buyerId === fbUser.uid;
+
+      if (!isStaff && !isSeller && !isBuyer) {
+        throw new Error('You do not have permission to post a follow-up on this enquiry.');
+      }
+
+      if (!isStaff && !isSeller) {
+        const followUp = buildEnquiryFollowUpEntry({
+          id: makeRecordId('fup'),
+          actorId: fbUser.uid,
+          actorName: actor?.name || existing.buyerName || 'Buyer',
+          actorRole: 'buyer',
+          note: cleanNote,
+          createdAt: nowIso,
+        });
+        const buyerUpdates = buildBuyerProductFollowUpUpdate(existing, followUp, nowIso);
+        try {
+          await updateDoc(ref, buyerUpdates);
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `${colName}/${safeId}`);
+        }
+
+        if (existing.sellerId && existing.sellerId !== fbUser.uid) {
+          await dispatchValidatedNotification(
+            buildInquiryFollowUpNotification({
+              id: makeRecordId('notif-fup'),
+              inquiryId: safeId,
+              recipientUid: existing.sellerId,
+              senderUid: fbUser.uid,
+              senderLabel: existing.buyerCompany || actor?.companyName || 'Buyer',
+              senderRole: 'buyer',
+              listingId: existing.listingId,
+              listingCode: existing.listingCode,
+              listingTitle: existing.listingTitle,
+              notePreview: cleanNote,
+              timestamp: nowIso,
+            })
+          );
+        }
+
+        return {
+          inquiry: { ...existing, ...buyerUpdates } as ProductInquiry,
+          followUp,
+        };
+      }
+
+      const previousFollowUps = Array.isArray(existing.followUps) ? existing.followUps : [];
+      if (previousFollowUps.length >= MAX_PRODUCT_FOLLOWUPS) {
+        throw new Error(`Maximum follow-up limit (${MAX_PRODUCT_FOLLOWUPS}) reached for this enquiry.`);
+      }
+
+      const followUp = buildEnquiryFollowUpEntry({
+        id: makeRecordId('fup'),
+        actorId: fbUser.uid,
+        actorName: actor?.name || (isStaff ? 'Admin' : existing.sellerCompany || 'Seller'),
+        actorRole: isStaff ? actor?.role || 'admin' : 'seller',
+        note: cleanNote,
+        statusAfter: payload.status,
+        createdAt: nowIso,
+      });
+
+      const sellerUpdates = stripUndefined({
+        followUps: [...previousFollowUps, followUp],
+        status: (payload.status as ProductInquiry['status']) || existing.status,
+        assignedTo: payload.assignedTo ?? existing.assignedTo,
+        updatedAt: nowIso,
+      });
+      try {
+        await updateDoc(ref, sellerUpdates);
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `${colName}/${safeId}`);
+      }
+
+      if (existing.buyerId && existing.buyerId !== fbUser.uid) {
+        await dispatchValidatedNotification(
+          buildInquiryFollowUpNotification({
+            id: makeRecordId('notif-fup'),
+            inquiryId: safeId,
+            recipientUid: existing.buyerId,
+            senderUid: fbUser.uid,
+            senderLabel: isStaff
+              ? 'Platform Support Desk'
+              : existing.sellerCompany || actor?.companyName || 'Seller',
+            senderRole: isStaff ? 'staff' : 'seller',
+            listingId: existing.listingId,
+            listingCode: existing.listingCode,
+            listingTitle: existing.listingTitle,
+            notePreview: cleanNote,
+            timestamp: nowIso,
+          })
+        );
+      }
+
+      return {
+        inquiry: { ...existing, ...sellerUpdates } as ProductInquiry,
+        followUp,
+      };
+    }
+
+    const existing = snap.data() as BusinessInquiry;
+    const followUp = buildEnquiryFollowUpEntry({
       id: makeRecordId('fup'),
       actorId: fbUser.uid,
       actorName: actor?.name || 'Admin',
       actorRole: actor?.role || 'admin',
-      note: clampStr(payload.note, 1000),
+      note: cleanNote,
       statusAfter: payload.status,
-      createdAt: new Date().toISOString(),
-    };
+      createdAt: nowIso,
+    });
 
     const nextFollowUps = [...(existing.followUps || []), followUp];
     const updates = stripUndefined({
@@ -640,7 +761,7 @@ export const ecosystemService = {
     }
 
     return {
-      inquiry: { ...existing, ...updates } as ProductInquiry | BusinessInquiry,
+      inquiry: { ...existing, ...updates } as BusinessInquiry,
       followUp,
     };
   },

@@ -22,22 +22,28 @@ import {
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import type { ActivityLog, AuthResponse, MarketplaceListing, SellerPublicProfile, User, UserRole } from '../types';
 import {
-  BOOTSTRAPPED_ADMIN_EMAIL,
   clampStr,
   closeUserActiveSessions,
   createSessionRecord,
+  dispatchValidatedNotification,
   ensureUserDocsInFirestore,
+  type EnsureUserProfileInput,
   hydrateUserFromFirestore,
   logActivityToFirestore,
   makeRecordId,
-  refreshBootstrapAdminClaimsIfNeeded,
   requireCurrentFirebaseUser,
   seedMarketplaceDefaultsIfNeeded,
   stripUndefined,
   syncPublicSellerProfile,
   toSafeId,
 } from './firestoreCore';
-import { isStaffRole } from '../utils/rbac';
+import { buildValidatedNotificationRecord } from '../utils/notificationUtils';
+import { ROLE_LABELS, isStaffRole, normalizeSelfSelectableRole } from '../utils/rbac';
+import {
+  firstNonEmptyString,
+  runInAuthFlow,
+  waitForActiveAuthFlow,
+} from '../utils/authSyncCoordinator';
 
 export interface LoginPayload {
   email: string;
@@ -113,29 +119,26 @@ function mapFirebaseAuthError(err: unknown): Error {
 export const authService = {
   async login(payload: LoginPayload): Promise<AuthResponse> {
     const cleanEmail = payload.email.trim().toLowerCase();
-    let credential;
-    try {
-      credential = await signInWithEmailAndPassword(auth, cleanEmail, payload.password);
-    } catch (err) {
-      throw mapFirebaseAuthError(err);
-    }
+    const fallbackRole = payload.role ? normalizeSelfSelectableRole(payload.role) : undefined;
 
-    const fbUser = credential.user;
-    if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL) {
-      await refreshBootstrapAdminClaimsIfNeeded(fbUser);
-    }
-    if (cleanEmail === BOOTSTRAPPED_ADMIN_EMAIL && !fbUser.emailVerified) {
-      const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
-      if (!adminSnap?.exists()) {
-        await sendEmailVerification(fbUser).catch(() => {});
-        await firebaseSignOut(auth);
-        throw new Error(
-          'Super Admin email verification required: please verify your email via the link sent to your inbox, or use "Continue with Google" with globaleauction47@gmail.com for instant Super Admin access.'
-        );
+    const { fbUser, user } = await runInAuthFlow(async () => {
+      let credential;
+      try {
+        credential = await signInWithEmailAndPassword(auth, cleanEmail, payload.password);
+      } catch (err) {
+        throw mapFirebaseAuthError(err);
       }
-    }
 
-    const user = await ensureUserDocsInFirestore(fbUser);
+      const signedInUser = credential.user;
+      // Role is used strictly if users/{uid} does not exist yet; existing roles are never overwritten.
+      const ensured = await ensureUserDocsInFirestore(
+        signedInUser,
+        fallbackRole ? { role: fallbackRole } : undefined,
+        { insideAuthFlow: true }
+      );
+      return { fbUser: signedInUser, user: ensured };
+    });
+
     if (user.status === 'suspended') {
       await firebaseSignOut(auth);
       throw new Error('This business account is currently suspended. Contact platform administration.');
@@ -156,7 +159,7 @@ export const authService = {
       action: 'LOGIN_SUCCESS',
       entityType: 'user',
       entityId: user.id,
-      details: `${user.name} (${user.role}) signed in via Firebase Email/Password.`,
+      details: `${user.name} (${ROLE_LABELS[user.role] || user.role}) signed in via Firebase Email/Password.`,
     });
 
     if (isStaffRole(user.role)) {
@@ -172,32 +175,43 @@ export const authService = {
 
   async register(payload: RegisterPayload): Promise<AuthResponse> {
     const cleanEmail = payload.email.trim().toLowerCase();
-    let credential;
-    try {
-      credential = await createUserWithEmailAndPassword(auth, cleanEmail, payload.password);
-    } catch (err) {
-      throw mapFirebaseAuthError(err);
-    }
+    const safeRole = normalizeSelfSelectableRole(payload.role);
 
-    const fbUser = credential.user;
-    await firebaseUpdateProfile(fbUser, { displayName: payload.name.trim() }).catch(() => {});
-    void sendEmailVerification(fbUser).catch(() => {});
+    const { fbUser, user } = await runInAuthFlow(async () => {
+      let credential;
+      try {
+        credential = await createUserWithEmailAndPassword(auth, cleanEmail, payload.password);
+      } catch (err) {
+        throw mapFirebaseAuthError(err);
+      }
 
-    const user = await ensureUserDocsInFirestore(fbUser, {
-      name: payload.name,
-      email: cleanEmail,
-      phone: payload.phone,
-      companyName: payload.companyName,
-      gstin: payload.gstin,
-      pan: payload.pan,
-      city: payload.city,
-      state: payload.state,
-      country: payload.country,
-      isExporter: payload.isExporter,
-      iecCode: payload.iecCode,
-      exportMarkets: payload.exportMarkets,
-      role: payload.role,
-      businessType: payload.businessType,
+      const createdFbUser = credential.user;
+      await firebaseUpdateProfile(createdFbUser, { displayName: payload.name.trim() }).catch(
+        () => {}
+      );
+      void sendEmailVerification(createdFbUser).catch(() => {});
+
+      const ensured = await ensureUserDocsInFirestore(
+        createdFbUser,
+        {
+          name: payload.name,
+          email: cleanEmail,
+          phone: payload.phone,
+          companyName: payload.companyName,
+          gstin: payload.gstin,
+          pan: payload.pan,
+          city: payload.city,
+          state: payload.state,
+          country: payload.country,
+          isExporter: payload.isExporter,
+          iecCode: payload.iecCode,
+          exportMarkets: payload.exportMarkets,
+          role: safeRole,
+          businessType: payload.businessType,
+        },
+        { insideAuthFlow: true }
+      );
+      return { fbUser: createdFbUser, user: ensured };
     });
 
     const token = await fbUser.getIdToken();
@@ -215,20 +229,26 @@ export const authService = {
       action: 'USER_REGISTERED',
       entityType: 'user',
       entityId: user.id,
-      details: `New ${user.role} account registered: ${user.companyName} (${user.city}, ${user.state}).`,
+      details: `New ${ROLE_LABELS[user.role] || user.role} account registered: ${user.companyName}${
+        user.city || user.state ? ` (${[user.city, user.state].filter(Boolean).join(', ')})` : ''
+      }.`,
     });
 
-    const notifId = makeRecordId('notif-reg');
-    await setDoc(doc(db, 'notifications', notifId), {
-      id: notifId,
-      userId: user.id,
-      title: `Welcome to GLOBAL E-MARKETPLACE`,
-      message: `Your ${user.role === 'both' ? 'Buyer + Seller' : user.role} account for ${user.companyName} is active. Complete corporate KYC in your dashboard to earn the Verified Business badge.`,
-      timestamp: new Date().toISOString(),
-      read: false,
-      type: 'system',
-      targetRoute: `/dashboard/${user.role}`,
-    }).catch(() => {});
+    await dispatchValidatedNotification(
+      buildValidatedNotificationRecord({
+        id: makeRecordId('notif-reg'),
+        userId: user.id,
+        senderUid: user.id,
+        eventType: 'welcome',
+        title: 'Welcome to GLOBAL E-MARKETPLACE',
+        message: `Your ${user.role === 'both' ? 'Buyer + Seller' : user.role} account for ${user.companyName} is active. Complete corporate KYC in your dashboard to earn the Verified Business badge.`,
+        timestamp: new Date().toISOString(),
+        type: 'system',
+        targetRoute: `/dashboard/${user.role}`,
+        entityType: 'user',
+        entityId: user.id,
+      })
+    );
 
     return {
       token,
@@ -237,17 +257,38 @@ export const authService = {
     };
   },
 
-  async loginWithGoogle(preferredRole: 'buyer' | 'seller' | 'both' = 'buyer'): Promise<AuthResponse> {
-    let credential;
-    try {
-      credential = await signInWithPopup(auth, googleProvider);
-    } catch (err) {
-      throw mapFirebaseAuthError(err);
-    }
+  async loginWithGoogle(
+    preferredRole: 'buyer' | 'seller' | 'both' = 'buyer',
+    optionalProfile?: Partial<EnsureUserProfileInput>
+  ): Promise<AuthResponse> {
+    const safeRole = normalizeSelfSelectableRole(preferredRole);
 
-    const fbUser = credential.user;
-    await refreshBootstrapAdminClaimsIfNeeded(fbUser);
-    const user = await ensureUserDocsInFirestore(fbUser, { role: preferredRole });
+    let createdNewAccount = false;
+    const { fbUser, user } = await runInAuthFlow(async () => {
+      let credential;
+      try {
+        credential = await signInWithPopup(auth, googleProvider);
+      } catch (err) {
+        throw mapFirebaseAuthError(err);
+      }
+
+      const signedInUser = credential.user;
+      const ensured = await ensureUserDocsInFirestore(
+        signedInUser,
+        {
+          ...optionalProfile,
+          role: safeRole,
+        },
+        {
+          insideAuthFlow: true,
+          onCreated: () => {
+            createdNewAccount = true;
+          },
+        }
+      );
+      return { fbUser: signedInUser, user: ensured };
+    });
+
     if (user.status === 'suspended') {
       await firebaseSignOut(auth);
       throw new Error('This business account is currently suspended. Contact platform administration.');
@@ -255,6 +296,8 @@ export const authService = {
 
     const token = await fbUser.getIdToken(true);
     await createSessionRecord(user);
+    const roleLabel = ROLE_LABELS[user.role] || user.role;
+    const authEventType = createdNewAccount ? 'USER_REGISTERED' : 'LOGIN_SUCCESS';
     await logActivityToFirestore({
       actorId: user.id,
       actorName: user.name,
@@ -262,13 +305,15 @@ export const authService = {
       userId: user.id,
       userRole: user.role,
       companyName: user.companyName,
-      activityType: 'LOGIN_SUCCESS',
+      activityType: authEventType,
       recordId: user.id,
       status: 'success',
-      action: 'LOGIN_SUCCESS',
+      action: authEventType,
       entityType: 'user',
       entityId: user.id,
-      details: `${user.name} (${user.role}) signed in via Google Authentication.`,
+      details: createdNewAccount
+        ? `New ${roleLabel} account registered via Google Authentication: ${user.companyName}.`
+        : `${user.name} (${roleLabel}) signed in via Google Authentication.`,
     });
 
     if (isStaffRole(user.role)) {
@@ -300,9 +345,9 @@ export const authService = {
       if (typeof auth.authStateReady === 'function') {
         await auth.authStateReady();
       }
+      await waitForActiveAuthFlow();
       const fbUser = auth.currentUser;
       if (!fbUser) return null;
-      await refreshBootstrapAdminClaimsIfNeeded(fbUser);
       const hydrated = await hydrateUserFromFirestore(fbUser.uid, fbUser);
       if (hydrated?.status === 'suspended') {
         await firebaseSignOut(auth);
@@ -323,9 +368,17 @@ export const authService = {
     const userRef = doc(db, 'users', uid);
     const privateRef = doc(db, 'users', uid, 'private', 'contact');
 
+    const existingUserSnap = await getDoc(userRef).catch(() => null);
+    if (existingUserSnap && !existingUserSnap.exists()) {
+      await ensureUserDocsInFirestore(fbUser, updates);
+    }
+
+    const nextDisplayName = firstNonEmptyString(updates.name).slice(0, 120);
+    const nextCompanyName = firstNonEmptyString(updates.companyName).slice(0, 160);
+
     const profileUpdates = stripUndefined({
-      displayName: updates.name !== undefined ? clampStr(updates.name, 120) : undefined,
-      companyName: updates.companyName !== undefined ? clampStr(updates.companyName, 160) : undefined,
+      displayName: nextDisplayName || undefined,
+      companyName: nextCompanyName || undefined,
       city: updates.city !== undefined ? clampStr(updates.city, 80) : undefined,
       state: updates.state !== undefined ? clampStr(updates.state, 80) : undefined,
       country: updates.country !== undefined ? clampStr(updates.country, 80) : undefined,
@@ -343,10 +396,12 @@ export const authService = {
       updatedAt: serverTimestamp(),
     });
 
-    try {
-      await setDoc(userRef, profileUpdates, { merge: true });
-    } catch (error) {
-      handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+    if (Object.keys(profileUpdates).length > 1) {
+      try {
+        await setDoc(userRef, profileUpdates, { merge: true });
+      } catch (error) {
+        handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+      }
     }
 
     const privateUpdates = stripUndefined({
@@ -356,8 +411,22 @@ export const authService = {
       updatedAt: serverTimestamp(),
     });
     if (Object.keys(privateUpdates).length > 1) {
+      const privateSnap = await getDoc(privateRef).catch(() => null);
+      const createRequiredFields =
+        privateSnap && !privateSnap.exists()
+          ? {
+              uid,
+              email: firstNonEmptyString(
+                fbUser.email,
+                updates.email,
+                `${uid}@users.globaleauctions.in`
+              )
+                .slice(0, 160)
+                .toLowerCase(),
+            }
+          : {};
       try {
-        await setDoc(privateRef, privateUpdates, { merge: true });
+        await setDoc(privateRef, { ...createRequiredFields, ...privateUpdates }, { merge: true });
       } catch (error) {
         handleFirestoreError(error, OperationType.UPDATE, `users/${uid}/private/contact`);
       }
@@ -365,7 +434,12 @@ export const authService = {
 
     const updated = await hydrateUserFromFirestore(uid, fbUser);
     if (!updated) throw new Error('Unable to reload updated user profile.');
-    await syncPublicSellerProfile(updated).catch(() => {});
+    if (
+      (updated.role === 'seller' || updated.role === 'both') &&
+      (updated.status === 'pending' || isStaffRole(updated.role))
+    ) {
+      await syncPublicSellerProfile(updated).catch(() => {});
+    }
     return updated;
   },
 
@@ -380,6 +454,17 @@ export const authService = {
   }): Promise<User> {
     const fbUser = requireCurrentFirebaseUser();
     const uid = fbUser.uid;
+    const userRef = doc(db, 'users', uid);
+    const privateRef = doc(db, 'users', uid, 'private', 'contact');
+
+    const [existingUserSnap, existingPrivateSnap] = await Promise.all([
+      getDoc(userRef).catch(() => null),
+      getDoc(privateRef).catch(() => null),
+    ]);
+    if (existingUserSnap && !existingUserSnap.exists()) {
+      await ensureUserDocsInFirestore(fbUser);
+    }
+
     const digits = String(payload.accountNumber || '').replace(/\D/g, '');
     const masked = digits.length >= 4 ? `XXXXXX${digits.slice(-4)}` : 'XXXXXX';
     const bankAccount = stripUndefined({
@@ -393,10 +478,20 @@ export const authService = {
       updatedAt: new Date().toISOString(),
     });
 
+    const createRequiredFields =
+      existingPrivateSnap && !existingPrivateSnap.exists()
+        ? {
+            uid,
+            email: firstNonEmptyString(fbUser.email, `${uid}@users.globaleauctions.in`)
+              .slice(0, 160)
+              .toLowerCase(),
+          }
+        : {};
+
     try {
       await setDoc(
-        doc(db, 'users', uid, 'private', 'contact'),
-        { bankAccount, updatedAt: serverTimestamp() },
+        privateRef,
+        { ...createRequiredFields, bankAccount, updatedAt: serverTimestamp() },
         { merge: true }
       );
     } catch (error) {
@@ -550,6 +645,22 @@ export const authService = {
     return snap.docs.map((d) => String(d.data()?.listingId || d.id)).filter(Boolean);
   },
 
+  async addToWishlist(listingId: string): Promise<string[]> {
+    const fbUser = requireCurrentFirebaseUser();
+    const safeId = toSafeId(listingId, 'lst');
+    const ref = doc(db, 'users', fbUser.uid, 'wishlist', safeId);
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      await setDoc(ref, {
+        uid: fbUser.uid,
+        listingId: safeId,
+        title: 'Saved Industrial Product',
+        savedAt: serverTimestamp(),
+      });
+    }
+    return this.getWishlist();
+  },
+
   async toggleWishlist(listingId: string): Promise<string[]> {
     const fbUser = requireCurrentFirebaseUser();
     const safeId = toSafeId(listingId, 'lst');
@@ -586,21 +697,27 @@ export const authService = {
     return this.getWishlist();
   },
 
-  async logout(): Promise<void> {
+  async logout(
+    actor?: { name?: string; role?: UserRole; companyName?: string } | null
+  ): Promise<void> {
     const fbUser = auth.currentUser;
     if (fbUser) {
+      const actorRole: UserRole = actor?.role || 'buyer';
+      const actorName = firstNonEmptyString(actor?.name, fbUser.displayName, fbUser.email, 'User');
       await logActivityToFirestore({
         actorId: fbUser.uid,
-        actorName: fbUser.displayName || fbUser.email || 'User',
-        actorRole: 'buyer',
+        actorName,
+        actorRole,
         userId: fbUser.uid,
+        userRole: actorRole,
+        companyName: firstNonEmptyString(actor?.companyName) || undefined,
         activityType: 'LOGOUT',
         recordId: fbUser.uid,
         status: 'success',
         action: 'LOGOUT',
         entityType: 'user',
         entityId: fbUser.uid,
-        details: 'User signed out cleanly.',
+        details: `${actorName} (${ROLE_LABELS[actorRole] || actorRole}) signed out cleanly.`,
       }).catch(() => {});
       await closeUserActiveSessions(fbUser.uid).catch(() => {});
     }

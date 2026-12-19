@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, Building2, CheckCircle2, Globe2, MapPin, ShieldCheck } from 'lucide-react';
 import { HERO_PLANT_IMAGE } from '../../data/mockAuctions';
 import { useMarketplace } from '../../context/MarketplaceContext';
+import { VisionMissionSection } from '../../components/common/VisionMissionSection';
 
 export const AboutPage: React.FC = () => {
-  const { contactInfo } = useMarketplace();
+  const { contactInfo, siteConfig } = useMarketplace();
 
   return (
     <div className="bg-[#F4F6F9] py-12">
@@ -18,11 +19,9 @@ export const AboutPage: React.FC = () => {
             <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0F233C] sm:text-4xl">
               India&apos;s Industrial Marketplace for Smarter Trade
             </h1>
-            <p className="mt-4 text-base leading-relaxed text-[#64748B]">
-              Operated by Global E-Auction Pvt. Ltd., GLOBAL E-MARKETPLACE delivers a transparent,
-              audit-ready digital platform where manufacturing plants, dealers, public sector
-              undertakings, and financial institutions buy, sell, and liquidate industrial
-              machinery, ferrous &amp; non-ferrous scrap, and commercial assets.
+            <p className="mt-4 text-base leading-relaxed text-[#475569]">
+              {siteConfig.aboutContent?.trim() ||
+                'Operated by Global E-Auction Pvt. Ltd., GLOBAL E-MARKETPLACE delivers a transparent, audit-ready digital platform where manufacturing plants, dealers, public sector undertakings, and financial institutions buy, sell, and liquidate industrial machinery, ferrous & non-ferrous scrap, and commercial assets.'}
             </p>
             <div className="mt-5 flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-white p-4 text-xs text-[#0F172A]">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#1E4FD6]" />
@@ -57,6 +56,8 @@ export const AboutPage: React.FC = () => {
             />
           </div>
         </div>
+
+        <VisionMissionSection variant="full" />
 
         <div className="mt-12 grid grid-cols-1 gap-6 md:grid-cols-3">
           {[

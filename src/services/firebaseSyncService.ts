@@ -126,11 +126,15 @@ export async function saveCloudSearchQuery(uid: string, queryText: string): Prom
     if (!userSnap.exists()) {
       await ensureUserDocsInFirestore(fbUser);
     }
-    await setDoc(doc(db, 'users', uid, 'savedSearches', searchId), {
-      uid,
-      queryText: clean,
-      createdAt: serverTimestamp(),
-    });
+    const searchRef = doc(db, 'users', uid, 'savedSearches', searchId);
+    const existingSearchSnap = await getDoc(searchRef);
+    if (!existingSearchSnap.exists()) {
+      await setDoc(searchRef, {
+        uid,
+        queryText: clean,
+        createdAt: serverTimestamp(),
+      });
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, path);
   }

@@ -119,7 +119,7 @@ function isAttachmentRateLimited(ip: string): boolean {
   return false;
 }
 
-uploadRouter.post('/upload-attachment', (req, res) => {
+uploadRouter.post('/upload-attachment', requireAuth, (req: AuthenticatedRequest, res) => {
   const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
   if (isAttachmentRateLimited(clientIp)) {
     res.status(429).json({

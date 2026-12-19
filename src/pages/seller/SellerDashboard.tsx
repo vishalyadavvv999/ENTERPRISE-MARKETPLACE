@@ -30,6 +30,7 @@ import { SellerListingModal } from '../../components/seller/SellerListingModal';
 import { SellerActivityPanel } from '../../components/seller/SellerActivityPanel';
 import { MarketplaceListing } from '../../types';
 import { formatDateTime, formatINR } from '../../utils/formatters';
+import { formatAppErrorMessage } from '../../firebase';
 
 type SellerTab =
   | 'dashboard'
@@ -304,7 +305,7 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
       });
       setNotice({ ok: true, text: 'Company & exporter profile saved.' });
     } catch (err) {
-      setNotice({ ok: false, text: (err as { message?: string }).message || 'Save failed.' });
+      setNotice({ ok: false, text: formatAppErrorMessage(err, 'Save failed.') });
     } finally {
       setProfileSaving(false);
     }
@@ -724,6 +725,25 @@ export const SellerDashboard: React.FC<SellerDashboardProps> = ({
                     <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-emerald-900">
                       <strong>Your Reply:</strong> {inq.replyMessage}
                     </p>
+                  )}
+                  {Array.isArray(inq.followUps) && inq.followUps.length > 0 && (
+                    <div className="space-y-1.5 border-l-2 border-[#E2E8F0] pl-3">
+                      {inq.followUps.map((fup) => (
+                        <div
+                          key={fup.id}
+                          className="rounded-lg border border-[#E2E8F0] bg-white px-3 py-2 text-xs text-[#334155]"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#64748B]">
+                            <span className="font-semibold text-[#0F233C]">
+                              {fup.actorName}{' '}
+                              <span className="capitalize text-[#1E4FD6]">({fup.actorRole})</span>
+                            </span>
+                            <span>{formatDateTime(fup.createdAt)}</span>
+                          </div>
+                          <p className="mt-1 text-[#0F172A]">{fup.note}</p>
+                        </div>
+                      ))}
+                    </div>
                   )}
                   <div className="flex gap-2">
                     <input

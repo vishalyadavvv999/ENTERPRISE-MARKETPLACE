@@ -23,17 +23,10 @@ import { BrandLogo } from '../common/BrandLogo';
 import { Search } from '../common/Search';
 import { getDashboardPath, isStaffRole, ROLE_LABELS } from '../../utils/rbac';
 import { formatDateShort } from '../../utils/formatters';
+import { TRADE_COUNTRIES } from '../../utils/tradeUtils';
 
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
-const HEADER_EXPORT_COUNTRIES = [
-  'India',
-  'United Arab Emirates',
-  'United States',
-  'Germany',
-  'Singapore',
-  'Saudi Arabia',
-  'United Kingdom',
-];
+const HEADER_EXPORT_COUNTRIES = TRADE_COUNTRIES.slice(0, 10).map((c) => c.name);
 
 export const Navbar: React.FC = () => {
   const { user, isAuthenticated, logout } = useAuth();
@@ -50,8 +43,12 @@ export const Navbar: React.FC = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const megaRef = useRef<HTMLDivElement>(null);
+  const megaTriggerRef = useRef<HTMLButtonElement>(null);
   const accountRef = useRef<HTMLDivElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileTriggerRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
@@ -76,9 +73,32 @@ export const Navbar: React.FC = () => {
         setNotifOpen(false);
       }
     };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (megaOpen) {
+        setMegaOpen(false);
+        megaTriggerRef.current?.focus();
+      }
+      if (accountMenuOpen) {
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+      }
+      if (notifOpen) {
+        setNotifOpen(false);
+        notifTriggerRef.current?.focus();
+      }
+      if (mobileOpen) {
+        setMobileOpen(false);
+        mobileTriggerRef.current?.focus();
+      }
+    };
     document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [megaOpen, accountMenuOpen, notifOpen, mobileOpen]);
 
   const portalPath = getDashboardPath(user?.role);
 
@@ -189,8 +209,8 @@ export const Navbar: React.FC = () => {
           </select>
         </div>
 
-        {/* Prominent Wide Desktop / Tablet Search Bar */}
-        <div className="hidden min-w-0 flex-1 max-w-xl md:block lg:max-w-2xl">
+        {/* Prominent Wide Desktop Search Bar */}
+        <div className="hidden min-w-0 flex-1 max-w-xl lg:block lg:max-w-2xl">
           <Search variant="header" />
         </div>
 
@@ -223,6 +243,7 @@ export const Navbar: React.FC = () => {
           {/* Notifications Bell Popover */}
           <div ref={notifRef} className="relative hidden sm:block shrink-0">
             <button
+              ref={notifTriggerRef}
               type="button"
               onClick={() => setNotifOpen((prev) => !prev)}
               aria-label={`Notifications (${unreadNotifCount} unread)`}
@@ -347,6 +368,7 @@ export const Navbar: React.FC = () => {
           ) : (
             <div ref={accountRef} className="relative hidden sm:block">
               <button
+                ref={accountTriggerRef}
                 type="button"
                 onClick={() => setAccountMenuOpen((prev) => !prev)}
                 aria-expanded={accountMenuOpen}
@@ -428,9 +450,10 @@ export const Navbar: React.FC = () => {
           )}
 
           <button
+            ref={mobileTriggerRef}
             type="button"
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0F233C] hover:bg-[#F4F6F9] lg:hidden"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-[#E2E8F0] bg-white text-[#0F233C] hover:bg-[#F4F6F9] lg:hidden"
             aria-label="Toggle navigation menu"
             aria-expanded={mobileOpen}
           >
@@ -439,8 +462,8 @@ export const Navbar: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Compact Search Strip (< md) */}
-      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-1.5 md:hidden">
+      {/* Mobile & Tablet Compact Search Strip (< lg) */}
+      <div className="border-t border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1.5 sm:px-6 lg:hidden">
         <Search variant="mobile" />
       </div>
 
@@ -451,6 +474,7 @@ export const Navbar: React.FC = () => {
             {/* Mega-menu All Categories Trigger */}
             <div ref={megaRef} className="shrink-0">
               <button
+                ref={megaTriggerRef}
                 type="button"
                 onClick={() => setMegaOpen((prev) => !prev)}
                 aria-expanded={megaOpen}
@@ -482,7 +506,7 @@ export const Navbar: React.FC = () => {
                     <div className="mx-auto max-w-[1440px] px-6 py-6">
                       <div className="mb-4 flex items-center justify-between border-b border-[#E2E8F0] pb-3">
                         <div>
-                          <p className="text-xs font-semibold text-[#946C14]">
+                          <p className="text-xs font-semibold text-[#7A5912]">
                             GLOBAL E-MARKETPLACE · An Initiative of Global E-Auction Pvt. Ltd.
                           </p>
                           <p className="text-sm font-semibold text-[#091729]">

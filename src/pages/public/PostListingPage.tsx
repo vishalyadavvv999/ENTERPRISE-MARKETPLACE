@@ -18,8 +18,23 @@ export const PostListingPage: React.FC = () => {
               Post Your Product Free — GLOBAL E-MARKETPLACE
             </h1>
             <p className="mt-2 text-sm text-[#64748B]">
-              Sign in or register a free Seller or Buyer + Seller account to publish industrial machinery, raw materials, or export stock with zero listing fees.
+              Sign in or register a free Seller or Buyer + Seller account to publish industrial
+              machinery, raw materials, or export stock with zero listing fees during our initial
+              2–3 month free launch.
             </p>
+            <div className="mt-5 grid grid-cols-1 gap-2.5 text-left sm:grid-cols-3">
+              {[
+                { step: '1', title: 'Add Photos', desc: 'Title, category & images' },
+                { step: '2', title: 'Price & Specs', desc: 'Stock, location & details' },
+                { step: '3', title: 'Publish Free', desc: 'Review & submit at ₹0' },
+              ].map((item) => (
+                <div key={item.step} className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3">
+                  <p className="font-mono text-[11px] font-bold text-[#1E4FD6]">Step {item.step}</p>
+                  <p className="mt-0.5 text-xs font-bold text-[#0F233C]">{item.title}</p>
+                  <p className="text-[11px] text-[#64748B]">{item.desc}</p>
+                </div>
+              ))}
+            </div>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <Link
                 to="/login"
@@ -91,7 +106,7 @@ export const PostListingPage: React.FC = () => {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-700">
               <CheckCircle2 className="h-4 w-4" />
-              <span>FREE LAUNCH PHASE · Zero Listing Fee · Zero Commission</span>
+              <span>FREE LAUNCH (INITIAL 2–3 MONTHS) · Zero Listing Fee · Zero Commission</span>
             </div>
             <h1 className="mt-2 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
               Post a Product in 3 Simple Steps
@@ -113,7 +128,11 @@ export const PostListingPage: React.FC = () => {
           <ProductPostingWizard
             onSaved={(saved, status) => {
               if (status === 'draft') {
-                navigate('/dashboard/seller?tab=my_listings');
+                navigate(
+                  user?.role === 'both'
+                    ? '/dashboard/both?mode=seller&tab=my_listings'
+                    : '/dashboard/seller?tab=my_listings'
+                );
               } else {
                 navigate(`/listing/${saved.id}`);
               }

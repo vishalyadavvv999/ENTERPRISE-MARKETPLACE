@@ -176,15 +176,16 @@ export const PricingPlansPage: React.FC = () => {
             <div className="max-w-3xl">
               <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#F29D38]">
                 <CheckCircle2 className="h-4 w-4" />
-                <span>Initial Launch Policy · 100% Free Buy &amp; Sell Marketplace</span>
+                <span>Initial 2–3 Month Launch Policy · 100% Free Buy &amp; Sell Marketplace</span>
               </div>
               <h1 className="mt-2 font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-                Zero Listing Fees, Zero Commissions During Launch Phase
+                Zero Listing Fees, Zero Commissions for the First 2–3 Months
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[#C8D3E0]">
                 GLOBAL E-AUCTION PRIVATE LIMITED has opened the normal B2B Buy &amp; Sell Industrial
-                Marketplace completely free for buyers, scrap dealers, machinery sellers, and plant
-                procurement teams.
+                Marketplace completely free for the initial 2–3 months for buyers, scrap dealers,
+                machinery sellers, exporters, and plant procurement teams. No EMD or online payment
+                is required for marketplace listings or enquiries.
               </p>
             </div>
           </div>
@@ -197,8 +198,8 @@ export const PricingPlansPage: React.FC = () => {
                 Included Free for All Buyers &amp; Sellers
               </h2>
               <p className="mt-1 text-xs text-[#64748B]">
-                No subscription fee, no per-listing charge, and 0% commission on direct marketplace
-                deals during the initial launch phase.
+                No subscription fee, no per-listing charge, no EMD, and 0% commission on direct
+                marketplace deals during the initial 2–3 month free launch period.
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">

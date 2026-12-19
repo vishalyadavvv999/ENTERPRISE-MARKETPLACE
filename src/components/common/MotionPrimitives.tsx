@@ -1,8 +1,4 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'motion/react';
-import { useLocation } from 'react-router-dom';
-
-const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
 interface ScrollRevealProps {
   children: React.ReactNode;
@@ -11,29 +7,16 @@ interface ScrollRevealProps {
   yOffset?: number;
 }
 
+/**
+ * Renders content immediately without hiding sections at opacity: 0 on scroll.
+ * Preserves the ScrollReveal prop signature across pages while avoiding
+ * excessive motion and invisible-section traps on fast scrolling or tall layouts.
+ */
 export const ScrollReveal: React.FC<ScrollRevealProps> = ({
   children,
   className = '',
-  delay = 0,
-  yOffset = 10,
 }) => {
-  const prefersReducedMotion = useReducedMotion();
-
-  if (prefersReducedMotion) {
-    return <div className={className}>{children}</div>;
-  }
-
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.05 }}
-      transition={{ duration: 0.36, delay, ease: ENTERPRISE_EASE }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 };
 
 interface PageTransitionProps {
@@ -45,22 +28,5 @@ export const PageTransition: React.FC<PageTransitionProps> = ({
   children,
   className = '',
 }) => {
-  const { pathname } = useLocation();
-  const prefersReducedMotion = useReducedMotion();
-
-  if (prefersReducedMotion) {
-    return <div className={className}>{children}</div>;
-  }
-
-  return (
-    <motion.div
-      key={pathname}
-      initial={{ opacity: 0, y: 4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: ENTERPRISE_EASE }}
-      className={className}
-    >
-      {children}
-    </motion.div>
-  );
+  return <div className={className}>{children}</div>;
 };

@@ -14,6 +14,7 @@ import {
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { buildTelHref, buildWhatsAppHref } from '../common/AdminContactCard';
 import { BrandLogo } from '../common/BrandLogo';
+import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
 
 const FOOTER_LINK_CLASS =
   'group inline-flex items-center gap-1.5 text-[13.5px] text-[#94A3B8] transition-colors duration-150 hover:text-white';
@@ -21,6 +22,7 @@ const FOOTER_LINK_CLASS =
 export const Footer: React.FC = () => {
   const { contactInfo, siteConfig } = useMarketplace();
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
+  const taglines = getResolvedBrandTaglines(siteConfig);
 
   return (
     <footer className="border-t-2 border-[#B68A2D]/50 bg-[#091729] text-[#CBD5E1]">
@@ -29,11 +31,14 @@ export const Footer: React.FC = () => {
         <div className="mb-12 flex flex-col justify-between gap-5 rounded-xl border border-[#1B3554] bg-[#0F233C] px-6 py-5 sm:px-7 lg:flex-row lg:items-center">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold tracking-wide text-[#E5D1A4]">
-              An Initiative of Global E-Auction Pvt. Ltd. · Free Launch B2B Network
+              An Initiative of Global E-Auction Pvt. Ltd. · Free Launch B2B Network (First 2–3 Months)
             </p>
-            <h3 className="mt-1 font-display text-lg font-bold text-white sm:text-xl">
-              List industrial products free &amp; connect directly with domestic and international buyers
+            <h3 className="mt-1 font-display text-lg font-bold tracking-tight text-white sm:text-xl">
+              {taglines.footer}
             </h3>
+            <p className="mt-1 text-xs leading-relaxed text-[#CBD5E1] sm:text-[13px]">
+              List industrial products free &amp; connect directly with domestic and international buyers.
+            </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
             <Link

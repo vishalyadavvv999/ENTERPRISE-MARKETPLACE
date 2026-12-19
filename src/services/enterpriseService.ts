@@ -11,7 +11,17 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { INDUSTRIAL_CATEGORIES } from '../data/categories';
+import {
+  INDUSTRIAL_CATEGORIES,
+  mergeSystemCategories,
+  resolveCategoryFromList,
+} from '../data/categories';
+import {
+  QUOTATION_ALLOWED_FIELDS,
+  buildCompliantQuotationUpdate,
+  normalizeQuotationRecord,
+  pickAllowedQuotationFields,
+} from '../utils/quotationUtils';
 import type {
   AttachmentFile,
   AuctionLead,
@@ -33,8 +43,8 @@ import {
   DEFAULT_PAYMENT_CONFIG_DOC,
   DEFAULT_SUBSCRIPTION_PLANS,
   clampStr,
+  dispatchValidatedNotification,
   hydrateUserFromFirestore,
-  isBootstrappedAdminFbUser,
   logActivityToFirestore,
   makeRecordId,
   requireCurrentFirebaseUser,
@@ -42,6 +52,10 @@ import {
   syncPublicSellerProfile,
   toSafeId,
 } from './firestoreCore';
+import {
+  buildQuotationEventNotification,
+  buildValidatedNotificationRecord,
+} from '../utils/notificationUtils';
 
 export interface CreateAuctionLeadPayload {
   companyName: string;
@@ -105,20 +119,19 @@ function normalizeRequirement(raw: Record<string, unknown>): PurchaseRequirement
   };
 }
 
+export {
+  QUOTATION_ALLOWED_FIELDS,
+  buildCompliantQuotationUpdate,
+  pickAllowedQuotationFields,
+};
+
 function normalizeQuotation(raw: Record<string, unknown>): Quotation {
-  return {
-    ...(raw as unknown as Quotation),
-    quoteCode: String(raw.quoteCode || raw.quotationCode || raw.id || ''),
-    listingCode: String(raw.listingCode || raw.listingId || ''),
-    buyerEmail: String(raw.buyerEmail || ''),
-    buyerPhone: String(raw.buyerPhone || ''),
-  };
+  return normalizeQuotationRecord(raw);
 }
 
 async function isCurrentUserStaff(): Promise<boolean> {
   const fbUser = auth.currentUser;
   if (!fbUser) return false;
-  if (isBootstrappedAdminFbUser(fbUser)) return true;
   const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
   return Boolean(adminSnap?.exists());
 }
@@ -443,20 +456,28 @@ export const enterpriseService = {
       }
     }
 
-    const notifId = makeRecordId('notif-kyc');
-    await setDoc(doc(db, 'notifications', notifId), {
-      id: notifId,
-      userId: existing.userId,
-      title: `KYC Verification ${payload.status === 'approved' ? 'Approved' : 'Reviewed'}`,
-      message:
-        payload.status === 'approved'
-          ? `Congratulations! ${existing.companyName} is now a Verified Business on GLOBAL E-MARKETPLACE.`
-          : `KYC review note for ${existing.companyName}: ${payload.reviewNotes || 'Please update documents and resubmit.'}`,
-      timestamp: nowIso,
-      read: false,
-      type: 'approval',
-      targetRoute: '/dashboard/seller',
-    }).catch(() => {});
+    if (existing.userId) {
+      await dispatchValidatedNotification(
+        buildValidatedNotificationRecord({
+          id: makeRecordId('notif-kyc'),
+          userId: existing.userId,
+          senderUid: fbUser.uid,
+          eventType: 'kyc_review',
+          relatedCollection: 'verifications',
+          relatedId: safeId,
+          title: `KYC Verification ${payload.status === 'approved' ? 'Approved' : 'Reviewed'}`,
+          message:
+            payload.status === 'approved'
+              ? `Congratulations! ${existing.companyName} is now a Verified Business on GLOBAL E-MARKETPLACE.`
+              : `KYC review note for ${existing.companyName}: ${payload.reviewNotes || 'Please update documents and resubmit.'}`,
+          timestamp: nowIso,
+          type: 'approval',
+          targetRoute: '/dashboard/seller',
+          entityType: 'verification',
+          entityId: safeId,
+        })
+      );
+    }
 
     const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
     await logActivityToFirestore({
@@ -549,18 +570,23 @@ export const enterpriseService = {
       handleFirestoreError(error, OperationType.CREATE, `quotations/${id}`);
     }
 
-    const qtNotifId = makeRecordId('notif-qt');
-    await setDoc(doc(db, 'notifications', qtNotifId), {
-      id: qtNotifId,
-      userId: listing.sellerId,
-      title: `Quotation Requested · ${quotationCode}`,
-      message: `${firestoreRecord.buyerCompany} requested a quote for "${listing.title}" (${firestoreRecord.quantity}).`,
-      timestamp: nowIso,
-      read: false,
-      type: 'inquiry',
-      targetRoute: '/dashboard/seller',
-      listingId: listing.id,
-    }).catch(() => {});
+    const targetSellerId = String(firestoreRecord.sellerId || '');
+    if (targetSellerId && targetSellerId !== fbUser.uid) {
+      await dispatchValidatedNotification(
+        buildQuotationEventNotification({
+          id: makeRecordId('notif-qt'),
+          quotationId: id,
+          quotationCode,
+          listingId: listing.id,
+          listingTitle: listing.title,
+          senderUid: fbUser.uid,
+          recipientUid: targetSellerId,
+          actorLabel: String(firestoreRecord.buyerCompany || 'Buyer'),
+          status: 'requested',
+          timestamp: nowIso,
+        })
+      );
+    }
 
     await logActivityToFirestore({
       actorId: fbUser.uid,
@@ -604,22 +630,7 @@ export const enterpriseService = {
     const existing = snap.data();
     const nowIso = new Date().toISOString();
 
-    const merged = stripUndefined({
-      ...existing,
-      quotedUnitPrice: payload.quotedUnitPrice ?? existing.quotedUnitPrice,
-      gstPercent: payload.gstPercent ?? existing.gstPercent,
-      validityDays: payload.validityDays ?? existing.validityDays,
-      deliveryTerms:
-        payload.deliveryTerms !== undefined
-          ? clampStr(payload.deliveryTerms, 200)
-          : existing.deliveryTerms,
-      sellerNotes:
-        payload.sellerNotes !== undefined
-          ? clampStr(payload.sellerNotes, 1000)
-          : existing.sellerNotes,
-      status: payload.status || (payload.quotedUnitPrice ? 'quoted' : existing.status),
-      updatedAt: nowIso,
-    });
+    const merged = buildCompliantQuotationUpdate(existing, payload, nowIso);
 
     try {
       await setDoc(ref, merged);
@@ -628,6 +639,50 @@ export const enterpriseService = {
     }
 
     const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
+
+    const nextStatus = String(merged.status || '');
+    const quotationCode = String(existing.quotationCode || safeId);
+    const listingTitle = String(existing.listingTitle || 'Industrial Product');
+    const listingId = String(existing.listingId || '');
+    const buyerId = String(existing.buyerId || '');
+    const sellerId = String(existing.sellerId || '');
+
+    if (nextStatus === 'quoted' && buyerId && buyerId !== fbUser.uid) {
+      await dispatchValidatedNotification(
+        buildQuotationEventNotification({
+          id: makeRecordId('notif-qt-rep'),
+          quotationId: safeId,
+          quotationCode,
+          listingId,
+          listingTitle,
+          senderUid: fbUser.uid,
+          recipientUid: buyerId,
+          actorLabel: String(existing.sellerCompany || actor?.companyName || 'Seller'),
+          status: 'quoted',
+          timestamp: nowIso,
+        })
+      );
+    } else if (
+      (nextStatus === 'accepted' || nextStatus === 'declined') &&
+      sellerId &&
+      sellerId !== fbUser.uid
+    ) {
+      await dispatchValidatedNotification(
+        buildQuotationEventNotification({
+          id: makeRecordId('notif-qt-dec'),
+          quotationId: safeId,
+          quotationCode,
+          listingId,
+          listingTitle,
+          senderUid: fbUser.uid,
+          recipientUid: sellerId,
+          actorLabel: String(existing.buyerCompany || actor?.companyName || 'Buyer'),
+          status: nextStatus,
+          timestamp: nowIso,
+        })
+      );
+    }
+
     await logActivityToFirestore({
       actorId: fbUser.uid,
       actorName: actor?.name || 'User',
@@ -687,11 +742,12 @@ export const enterpriseService = {
     const fbUser = requireCurrentFirebaseUser();
     const buyer = await hydrateUserFromFirestore(fbUser.uid, fbUser);
     const catsSnap = await getDocs(query(collection(db, 'categories'), limit(80))).catch(() => null);
-    const cats: Category[] =
+    const cats: Category[] = mergeSystemCategories(
       catsSnap && !catsSnap.empty
         ? catsSnap.docs.map((d) => d.data() as Category)
-        : INDUSTRIAL_CATEGORIES;
-    const cat = cats.find((c) => c.slug === payload.categorySlug);
+        : INDUSTRIAL_CATEGORIES
+    );
+    const cat = resolveCategoryFromList(payload.categorySlug, cats);
 
     const id = makeRecordId('req');
     const requirementCode = `RFQ-${String(Date.now()).slice(-6)}`;

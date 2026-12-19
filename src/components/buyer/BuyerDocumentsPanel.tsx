@@ -16,6 +16,7 @@ import {
   VerificationRequest,
 } from '../../types';
 import { enterpriseService } from '../../services/enterpriseService';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
 import {
   downloadTextFile,
   formatDateShort,
@@ -46,6 +47,7 @@ export const BuyerDocumentsPanel: React.FC<BuyerDocumentsPanelProps> = ({
   const [loadingKyc, setLoadingKyc] = useState(true);
   const [filter, setFilter] = useState<DocFilter>('all');
   const [search, setSearch] = useState('');
+  const [docError, setDocError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -232,6 +234,12 @@ export const BuyerDocumentsPanel: React.FC<BuyerDocumentsPanelProps> = ({
         </div>
       </div>
 
+      {docError && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-xs font-medium text-red-700">
+          {docError}
+        </div>
+      )}
+
       {/* 1. KYC & Compliance Documents */}
       {(filter === 'all' || filter === 'kyc') && (
         <div className="rounded-xl border border-[#E2E8F0] bg-white p-6">
@@ -289,15 +297,22 @@ export const BuyerDocumentsPanel: React.FC<BuyerDocumentsPanelProps> = ({
                     >
                       {doc.status}
                     </span>
-                    <a
-                      href={doc.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDocError('');
+                        void openOrDownloadMedia(doc.url, doc.label).catch((err) => {
+                          setDocError(
+                            (err as { message?: string }).message ||
+                              'Unable to open document from cloud storage.'
+                          );
+                        });
+                      }}
                       className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-1.5 font-semibold text-[#1E4FD6] hover:border-[#1E4FD6]"
                     >
                       <span>Open File</span>
                       <ExternalLink className="h-3 w-3" />
-                    </a>
+                    </button>
                   </div>
                 </div>
               ))}
@@ -458,10 +473,17 @@ export const BuyerDocumentsPanel: React.FC<BuyerDocumentsPanelProps> = ({
                       {doc.auctionTitle}
                     </p>
                   </div>
-                  <a
-                    href={doc.url}
-                    target={doc.external ? '_blank' : undefined}
-                    rel={doc.external ? 'noopener noreferrer' : undefined}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDocError('');
+                      void openOrDownloadMedia(doc.url, doc.title).catch((err) => {
+                        setDocError(
+                          (err as { message?: string }).message ||
+                            'Unable to open document from cloud storage.'
+                        );
+                      });
+                    }}
                     className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 py-1.5 font-semibold text-[#0F233C] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                   >
                     {doc.external ? (
@@ -470,7 +492,7 @@ export const BuyerDocumentsPanel: React.FC<BuyerDocumentsPanelProps> = ({
                       <Download className="h-3.5 w-3.5" />
                     )}
                     <span>{doc.external ? 'Open Document' : 'Download Catalogue'}</span>
-                  </a>
+                  </button>
                 </div>
               ))}
             </div>

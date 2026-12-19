@@ -43,6 +43,12 @@ import {
 import { INITIAL_LISTINGS, INITIAL_INQUIRIES } from '../../src/data/mockListings.ts';
 import { INITIAL_AUCTIONS } from '../../src/data/mockAuctions.ts';
 import { INDUSTRIAL_CATEGORIES } from '../../src/data/categories.ts';
+import {
+  DEFAULT_BRANDING_CONTENT,
+  DEFAULT_BRAND_TAGLINES,
+  mergeSiteConfigWithDefaults,
+  sanitizeBrandingFields,
+} from '../../src/utils/brandingUtils.ts';
 import type {
   ActivityLog,
   AdCampaign,
@@ -243,7 +249,7 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
     'construction-equipment',
   ],
   siteTitle: 'GLOBAL E-MARKETPLACE',
-  siteTagline: 'Free Industrial & International B2B Trade Directory for Buyers, Sellers & Exporters',
+  siteTagline: DEFAULT_BRAND_TAGLINES.hero,
   aboutContent:
     'GLOBAL E-MARKETPLACE connects manufacturers, industrial suppliers, scrap recyclers, traders, and global buyers on an intuitive, free-launch B2B discovery and quotation platform.',
   marketplacePolicy:
@@ -253,6 +259,11 @@ const DEFAULT_SITE_CONFIG: SiteConfig = {
   financialModulesEnabled: false,
   externalAuctionUrl: 'https://www.globaleauctions.in',
   updatedAt: new Date().toISOString(),
+  brandTaglines: { ...DEFAULT_BRANDING_CONTENT.brandTaglines },
+  visionTitle: DEFAULT_BRANDING_CONTENT.visionTitle,
+  visionStatement: DEFAULT_BRANDING_CONTENT.visionStatement,
+  missionTitle: DEFAULT_BRANDING_CONTENT.missionTitle,
+  missionPoints: [...DEFAULT_BRANDING_CONTENT.missionPoints],
 };
 
 const DEFAULT_PAYMENT_CONFIG: PaymentGatewayConfig = {
@@ -3321,33 +3332,17 @@ export const store = {
       const doc = await SiteConfigModel.findOne({ key: 'default' }).lean();
       if (doc) {
         const clean = stripDoc<SiteConfig & { key?: string }>(doc as Record<string, unknown>);
-        return {
+        return mergeSiteConfigWithDefaults(clean, {
           ...DEFAULT_SITE_CONFIG,
-          ...clean,
-          banners:
-            Array.isArray(clean.banners) && clean.banners.length > 0
-              ? clean.banners
-              : DEFAULT_BANNERS.map((b) => ({ ...b })),
-          featuredListingIds: Array.isArray(clean.featuredListingIds)
-            ? clean.featuredListingIds
-            : DEFAULT_SITE_CONFIG.featuredListingIds,
-          featuredCategorySlugs: Array.isArray(clean.featuredCategorySlugs)
-            ? clean.featuredCategorySlugs
-            : DEFAULT_SITE_CONFIG.featuredCategorySlugs,
-          idleTimeoutMinutes: Number(clean.idleTimeoutMinutes) || 45,
-          financialModulesEnabled: Boolean(clean.financialModulesEnabled),
-        };
+          banners: DEFAULT_BANNERS.map((b) => ({ ...b })),
+        });
       }
     }
     const raw = loadLocalStore().siteConfig || DEFAULT_SITE_CONFIG;
-    return {
+    return mergeSiteConfigWithDefaults(raw, {
       ...DEFAULT_SITE_CONFIG,
-      ...raw,
-      banners:
-        Array.isArray(raw.banners) && raw.banners.length > 0
-          ? raw.banners
-          : DEFAULT_BANNERS.map((b) => ({ ...b })),
-    };
+      banners: DEFAULT_BANNERS.map((b) => ({ ...b })),
+    });
   },
 
   async updateSiteConfig(updates: Partial<SiteConfig>): Promise<SiteConfig> {
@@ -3404,6 +3399,18 @@ export const store = {
         typeof updates.externalAuctionUrl === 'string' && updates.externalAuctionUrl.trim()
           ? updates.externalAuctionUrl.trim().slice(0, 200)
           : current.externalAuctionUrl,
+      ...sanitizeBrandingFields(
+        {
+          brandTaglines: updates.brandTaglines
+            ? { ...(current.brandTaglines || DEFAULT_BRAND_TAGLINES), ...updates.brandTaglines }
+            : current.brandTaglines,
+          visionTitle: updates.visionTitle ?? current.visionTitle,
+          visionStatement: updates.visionStatement ?? current.visionStatement,
+          missionTitle: updates.missionTitle ?? current.missionTitle,
+          missionPoints: updates.missionPoints ?? current.missionPoints,
+        },
+        current
+      ),
       updatedAt: new Date().toISOString(),
     };
 

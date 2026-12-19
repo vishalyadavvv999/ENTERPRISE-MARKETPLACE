@@ -10,7 +10,6 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { INITIAL_AUCTIONS } from '../data/mockAuctions';
 import type {
   AuctionLot,
   AuctionStatus,
@@ -24,7 +23,6 @@ import {
   DEFAULT_MONETIZATION_DOC,
   DEFAULT_SITE_CONFIG_DOC,
   hydrateUserFromFirestore,
-  isBootstrappedAdminFbUser,
   logActivityToFirestore,
   makeRecordId,
   requireCurrentFirebaseUser,
@@ -35,7 +33,6 @@ import {
 async function isCurrentUserStaff(): Promise<boolean> {
   const fbUser = auth.currentUser;
   if (!fbUser) return false;
-  if (isBootstrappedAdminFbUser(fbUser)) return true;
   const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
   return Boolean(adminSnap?.exists());
 }
@@ -121,13 +118,6 @@ export const auctionService = {
           ]);
           emdRecords = emdSnap.docs.map((d) => d.data() as EmdRecord);
           transactions = txSnap.docs.map((d) => d.data() as TransactionRecord);
-        }
-      }
-
-      if (auctions.length === 0) {
-        const seedSnap = await getDoc(doc(db, 'siteConfig', '_seedMeta')).catch(() => null);
-        if (!seedSnap?.exists()) {
-          auctions = [...INITIAL_AUCTIONS];
         }
       }
 

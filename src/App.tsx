@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -14,35 +14,99 @@ import { Footer } from './components/layout/Footer';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { FirebaseErrorBoundary } from './components/common/FirebaseErrorBoundary';
 import { PageTransition } from './components/common/MotionPrimitives';
-
-import { HomePage } from './pages/public/HomePage';
-import { MarketplacePage } from './pages/public/MarketplacePage';
-import { ListingDetailPage } from './pages/public/ListingDetailPage';
-import { PostListingPage } from './pages/public/PostListingPage';
-import { SellerProfilePage } from './pages/public/SellerProfilePage';
-import { AuctionsHubPage } from './pages/public/AuctionsHubPage';
-import { LiveAuctionsPage } from './pages/public/LiveAuctionsPage';
-import { UpcomingAuctionsPage } from './pages/public/UpcomingAuctionsPage';
-import { CategoriesPage } from './pages/public/CategoriesPage';
-import { ComparePage } from './pages/public/ComparePage';
-import { SavedProductsPage } from './pages/public/SavedProductsPage';
-import { ProductDetailPage } from './pages/product/ProductDetailPage';
+import { SeoManager } from './components/common/SeoManager';
 import { CompareTray } from './components/marketplace/CompareTray';
 import { WishlistAuthModal } from './components/common/WishlistAuthModal';
-import { AboutPage } from './pages/public/AboutPage';
-import { ServicesPage } from './pages/public/ServicesPage';
-import { ContactPage } from './pages/public/ContactPage';
-import { SellThroughGlobalPage } from './pages/public/SellThroughGlobalPage';
-import { LogisticsInspectionPage } from './pages/public/LogisticsInspectionPage';
-import { PricingPlansPage } from './pages/public/PricingPlansPage';
-import { BulkUploadPage } from './pages/public/BulkUploadPage';
-import { LoginPage } from './pages/auth/LoginPage';
-import { RegisterPage } from './pages/auth/RegisterPage';
-import { BuyerDashboard } from './pages/buyer/BuyerDashboard';
-import { SellerDashboard } from './pages/seller/SellerDashboard';
-import { DualPortalPage } from './pages/portal/DualPortalPage';
-import { AdminDashboard } from './pages/admin/AdminDashboard';
+import { HomePage } from './pages/public/HomePage';
 import { STAFF_ROLES } from './utils/rbac';
+
+const MarketplacePage = lazy(() =>
+  import('./pages/public/MarketplacePage').then((m) => ({ default: m.MarketplacePage }))
+);
+const ListingDetailPage = lazy(() =>
+  import('./pages/public/ListingDetailPage').then((m) => ({ default: m.ListingDetailPage }))
+);
+const PostListingPage = lazy(() =>
+  import('./pages/public/PostListingPage').then((m) => ({ default: m.PostListingPage }))
+);
+const SellerProfilePage = lazy(() =>
+  import('./pages/public/SellerProfilePage').then((m) => ({ default: m.SellerProfilePage }))
+);
+const AuctionsHubPage = lazy(() =>
+  import('./pages/public/AuctionsHubPage').then((m) => ({ default: m.AuctionsHubPage }))
+);
+const LiveAuctionsPage = lazy(() =>
+  import('./pages/public/LiveAuctionsPage').then((m) => ({ default: m.LiveAuctionsPage }))
+);
+const UpcomingAuctionsPage = lazy(() =>
+  import('./pages/public/UpcomingAuctionsPage').then((m) => ({ default: m.UpcomingAuctionsPage }))
+);
+const CategoriesPage = lazy(() =>
+  import('./pages/public/CategoriesPage').then((m) => ({ default: m.CategoriesPage }))
+);
+const ComparePage = lazy(() =>
+  import('./pages/public/ComparePage').then((m) => ({ default: m.ComparePage }))
+);
+const SavedProductsPage = lazy(() =>
+  import('./pages/public/SavedProductsPage').then((m) => ({ default: m.SavedProductsPage }))
+);
+const ProductDetailPage = lazy(() =>
+  import('./pages/product/ProductDetailPage').then((m) => ({ default: m.ProductDetailPage }))
+);
+const AboutPage = lazy(() =>
+  import('./pages/public/AboutPage').then((m) => ({ default: m.AboutPage }))
+);
+const ServicesPage = lazy(() =>
+  import('./pages/public/ServicesPage').then((m) => ({ default: m.ServicesPage }))
+);
+const ContactPage = lazy(() =>
+  import('./pages/public/ContactPage').then((m) => ({ default: m.ContactPage }))
+);
+const SellThroughGlobalPage = lazy(() =>
+  import('./pages/public/SellThroughGlobalPage').then((m) => ({
+    default: m.SellThroughGlobalPage,
+  }))
+);
+const LogisticsInspectionPage = lazy(() =>
+  import('./pages/public/LogisticsInspectionPage').then((m) => ({
+    default: m.LogisticsInspectionPage,
+  }))
+);
+const PricingPlansPage = lazy(() =>
+  import('./pages/public/PricingPlansPage').then((m) => ({ default: m.PricingPlansPage }))
+);
+const BulkUploadPage = lazy(() =>
+  import('./pages/public/BulkUploadPage').then((m) => ({ default: m.BulkUploadPage }))
+);
+const LoginPage = lazy(() =>
+  import('./pages/auth/LoginPage').then((m) => ({ default: m.LoginPage }))
+);
+const RegisterPage = lazy(() =>
+  import('./pages/auth/RegisterPage').then((m) => ({ default: m.RegisterPage }))
+);
+const BuyerDashboard = lazy(() =>
+  import('./pages/buyer/BuyerDashboard').then((m) => ({ default: m.BuyerDashboard }))
+);
+const SellerDashboard = lazy(() =>
+  import('./pages/seller/SellerDashboard').then((m) => ({ default: m.SellerDashboard }))
+);
+const DualPortalPage = lazy(() =>
+  import('./pages/portal/DualPortalPage').then((m) => ({ default: m.DualPortalPage }))
+);
+const AdminDashboard = lazy(() =>
+  import('./pages/admin/AdminDashboard').then((m) => ({ default: m.AdminDashboard }))
+);
+
+const RouteLoadingFallback: React.FC = () => (
+  <div
+    role="status"
+    aria-live="polite"
+    className="flex min-h-[55vh] flex-col items-center justify-center gap-3 px-4 text-center text-[#64748B]"
+  >
+    <span className="h-7 w-7 animate-spin rounded-full border-2 border-[#CBD5E1] border-t-[#1E4FD6]" />
+    <span className="text-xs font-medium">Loading marketplace workspace...</span>
+  </div>
+);
 
 const ScrollToTop: React.FC = () => {
   const { pathname, hash } = useLocation();
@@ -58,8 +122,12 @@ const ScrollToTop: React.FC = () => {
         return false;
       };
       if (!tryScroll()) {
-        const timer = window.setTimeout(tryScroll, 80);
-        return () => window.clearTimeout(timer);
+        const timer1 = window.setTimeout(() => {
+          if (!tryScroll()) {
+            window.setTimeout(tryScroll, 220);
+          }
+        }, 100);
+        return () => window.clearTimeout(timer1);
       }
       return;
     }
@@ -70,10 +138,18 @@ const ScrollToTop: React.FC = () => {
 
 const PublicLayout: React.FC = () => (
   <div className="flex min-h-screen flex-col bg-[#F4F6F9] text-[#0F172A]">
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-[#091729] focus:px-4 focus:py-2.5 focus:text-xs focus:font-semibold focus:text-white focus:shadow-lg"
+    >
+      Skip to main content
+    </a>
     <Navbar />
-    <main className="flex-1">
+    <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
       <PageTransition>
-        <Outlet />
+        <Suspense fallback={<RouteLoadingFallback />}>
+          <Outlet />
+        </Suspense>
       </PageTransition>
     </main>
     <Footer />
@@ -88,7 +164,9 @@ export default function App() {
       <AuthProvider>
         <MarketplaceProvider>
           <BrowserRouter>
+            <SeoManager />
             <ScrollToTop />
+            <Suspense fallback={<RouteLoadingFallback />}>
             <Routes>
               {/* Public Website & Marketplace Routes */}
               <Route element={<PublicLayout />}>
@@ -152,6 +230,7 @@ export default function App() {
 
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </Suspense>
           </BrowserRouter>
         </MarketplaceProvider>
       </AuthProvider>

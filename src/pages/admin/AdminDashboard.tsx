@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -21,6 +21,7 @@ import { isStaffRole } from '../../utils/rbac';
 import {
   AdminEnrichedUser,
   AdminOverviewResponse,
+  MissingUserProfileSignal,
   adminService,
 } from '../../services/adminService';
 
@@ -41,6 +42,7 @@ export const AdminDashboard: React.FC = () => {
     monetizationSettings,
     adminContactInfo,
     updateSiteConfig,
+    updateSiteConfigWithStatus,
     updateMonetizationSettings,
     updateContactInfo,
     updateUserAccountStatus,
@@ -52,6 +54,7 @@ export const AdminDashboard: React.FC = () => {
     addCategory,
     updateCategory,
     deleteCategory,
+    initializeMiscellaneousCategory,
     updateAdminRequirementStatus,
     deleteAdminRequirement,
     updateListingReport,
@@ -65,20 +68,38 @@ export const AdminDashboard: React.FC = () => {
     clearAdminLoadError,
   } = useMarketplace();
 
-  const [activeTab, setActiveTab] = useState<AdminPrimarySection>(() => {
-    const t = searchParams.get('tab');
-    if (t === 'users' || t === 'marketplace' || t === 'website_settings') return t;
-    return 'dashboard';
-  });
-  const [subTabHint, setSubTabHint] = useState<string | undefined>(undefined);
+  const resolvePrimaryTab = (raw: string | null): AdminPrimarySection | null => {
+    if (raw === 'dashboard' || raw === 'overview') return 'dashboard';
+    if (raw === 'users' || raw === 'marketplace' || raw === 'website_settings') return raw;
+    if (raw === 'marketplace_ads') return 'marketplace';
+    return null;
+  };
+
+  const [activeTab, setActiveTab] = useState<AdminPrimarySection>(
+    () => resolvePrimaryTab(searchParams.get('tab')) ?? 'dashboard'
+  );
+  const [subTabHint, setSubTabHint] = useState<string | undefined>(
+    () => searchParams.get('subtab') || undefined
+  );
 
   const [overview, setOverview] = useState<AdminOverviewResponse | null>(null);
   const [overviewLoading, setOverviewLoading] = useState(true);
   const [enrichedUsers, setEnrichedUsers] = useState<AdminEnrichedUser[]>(contextUsers);
+  const [missingProfiles, setMissingProfiles] = useState<MissingUserProfileSignal[]>([]);
   const [notice, setNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const hasLoadedUsersRef = useRef(false);
+  const refreshAuditRef = useRef(refreshAdminAuditData);
+  const currentUserId = user?.id;
+  const currentUserRole = user?.role;
 
   useEffect(() => {
-    setEnrichedUsers(contextUsers as AdminEnrichedUser[]);
+    refreshAuditRef.current = refreshAdminAuditData;
+  }, [refreshAdminAuditData]);
+
+  useEffect(() => {
+    if (!hasLoadedUsersRef.current && contextUsers.length > 0) {
+      setEnrichedUsers(contextUsers as AdminEnrichedUser[]);
+    }
   }, [contextUsers]);
 
   useEffect(() => {
@@ -88,16 +109,33 @@ export const AdminDashboard: React.FC = () => {
   }, [adminLoadError]);
 
   const loadOverviewAndUsers = useCallback(async () => {
-    if (!authReady || !user || !isStaffRole(user.role)) return;
+    if (!authReady || !currentUserId || !isStaffRole(currentUserRole)) return;
     setOverviewLoading(true);
     try {
-      const [ov, userList] = await Promise.all([
-        adminService.getOverview(),
-        adminService.listUsers(),
-      ]);
+      const ov = await adminService.getOverview();
       setOverview(ov);
-      setEnrichedUsers(userList);
+      const loadedUsers = ov.users ?? (await adminService.listUsers());
+      setEnrichedUsers(loadedUsers);
+      hasLoadedUsersRef.current = true;
+      setMissingProfiles(
+        ov.missingUserProfiles ??
+          (await adminService
+            .listMissingUserProfiles(new Set(loadedUsers.map((u) => u.id)))
+            .catch(() => []))
+      );
+      void refreshAuditRef.current();
     } catch (err) {
+      try {
+        const fallbackUsers = await adminService.listUsers();
+        setEnrichedUsers(fallbackUsers);
+        hasLoadedUsersRef.current = true;
+        const missing = await adminService
+          .listMissingUserProfiles(new Set(fallbackUsers.map((u) => u.id)))
+          .catch(() => []);
+        setMissingProfiles(missing);
+      } catch {
+        // Keep primary overview error message below
+      }
       setNotice({
         type: 'error',
         text: formatAppErrorMessage(err, 'Unable to load Admin Dashboard records.'),
@@ -105,18 +143,53 @@ export const AdminDashboard: React.FC = () => {
     } finally {
       setOverviewLoading(false);
     }
-  }, [authReady, user]);
+  }, [authReady, currentUserId, currentUserRole]);
 
   useEffect(() => {
-    if (authReady && user && isStaffRole(user.role)) {
+    if (authReady && currentUserId && isStaffRole(currentUserRole)) {
       loadOverviewAndUsers();
     }
-  }, [authReady, user, loadOverviewAndUsers]);
+  }, [authReady, currentUserId, currentUserRole, loadOverviewAndUsers]);
+
+  const handleUpdateUserStatus: typeof updateUserAccountStatus = async (userId, status) => {
+    await updateUserAccountStatus(userId, status);
+    setEnrichedUsers((prev) =>
+      prev.map((u) =>
+        u.id === userId
+          ? {
+              ...u,
+              status,
+              verificationStatus: status === 'verified' ? 'approved' : u.verificationStatus,
+            }
+          : u
+      )
+    );
+  };
+
+  const handleRestoreUser: typeof restoreUserAccount = async (userId) => {
+    const updated = await restoreUserAccount(userId);
+    setEnrichedUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updated } : u)));
+    return updated;
+  };
+
+  const handleUpdateUserRoleAndPermissions: typeof updateUserRoleAndPermissions = async (
+    userId,
+    role,
+    permissions
+  ) => {
+    const updated = await updateUserRoleAndPermissions(userId, role, permissions);
+    setEnrichedUsers((prev) => prev.map((u) => (u.id === userId ? { ...u, ...updated } : u)));
+    return updated;
+  };
 
   useEffect(() => {
-    const t = searchParams.get('tab');
-    if (t === 'dashboard' || t === 'users' || t === 'marketplace' || t === 'website_settings') {
-      setActiveTab(t);
+    const resolved = resolvePrimaryTab(searchParams.get('tab'));
+    if (resolved) {
+      setActiveTab(resolved);
+    }
+    const st = searchParams.get('subtab');
+    if (st) {
+      setSubTabHint(st);
     }
   }, [searchParams]);
 
@@ -125,28 +198,25 @@ export const AdminDashboard: React.FC = () => {
     setActiveTab(section);
   };
 
-  const pendingApprovalsCount =
-    (overview?.stats?.pendingListingApprovals ?? 0) +
-    (overview?.stats?.pendingVerifications ?? 0);
-
   // Strictly 4 Primary Navigation Sections as specified
   const navItems: SidebarNavItem[] = [
     {
       id: 'dashboard',
-      label: 'Dashboard',
+      label: 'Overview & Analytics',
       icon: <LayoutDashboard className="h-4 w-4" />,
     },
     {
       id: 'users',
       label: 'User Management',
       icon: <Users className="h-4 w-4" />,
-      badge: overview?.stats?.pendingVerifications || undefined,
+      badge:
+        (overview?.stats?.pendingUsersCount ?? overview?.stats?.pendingVerifications) || undefined,
     },
     {
       id: 'marketplace',
       label: 'Marketplace Management',
       icon: <Store className="h-4 w-4" />,
-      badge: pendingApprovalsCount > 0 ? pendingApprovalsCount : undefined,
+      badge: overview?.stats?.pendingListingApprovals || undefined,
     },
     {
       id: 'website_settings',
@@ -208,12 +278,13 @@ export const AdminDashboard: React.FC = () => {
         <AdminUsersSection
           users={enrichedUsers}
           verifications={adminVerifications}
+          missingProfiles={missingProfiles}
           currentUserRole={user?.role}
           initialSubTab={subTabHint}
           onRefresh={loadOverviewAndUsers}
-          onUpdateStatus={updateUserAccountStatus}
-          onRestoreUser={restoreUserAccount}
-          onUpdateRoleAndPermissions={updateUserRoleAndPermissions}
+          onUpdateStatus={handleUpdateUserStatus}
+          onRestoreUser={handleRestoreUser}
+          onUpdateRoleAndPermissions={handleUpdateUserRoleAndPermissions}
           onReviewVerification={reviewAdminVerification}
           onNotify={(text) => setNotice({ type: 'success', text })}
           onError={(text) => setNotice({ type: 'error', text: formatAppErrorMessage(text) })}
@@ -230,6 +301,7 @@ export const AdminDashboard: React.FC = () => {
           onAddCategory={addCategory}
           onUpdateCategory={updateCategory}
           onDeleteCategory={deleteCategory}
+          onInitializeMiscCategory={initializeMiscellaneousCategory}
           onUpdateRequirementStatus={updateAdminRequirementStatus}
           onDeleteRequirement={deleteAdminRequirement}
           onUpdateReport={updateListingReport}
@@ -252,14 +324,16 @@ export const AdminDashboard: React.FC = () => {
           recycleBin={recycleBin}
           currentUserRole={user?.role}
           onUpdateSiteConfig={updateSiteConfig}
+          onUpdateSiteConfigWithStatus={updateSiteConfigWithStatus}
           onUpdateMonetizationSettings={updateMonetizationSettings}
           onUpdateContactInfo={updateContactInfo}
           onBroadcastNotification={broadcastNotification}
-          onUpdateUserStatus={updateUserAccountStatus}
-          onUpdateUserRoleAndPermissions={updateUserRoleAndPermissions}
+          onUpdateUserStatus={handleUpdateUserStatus}
+          onUpdateUserRoleAndPermissions={handleUpdateUserRoleAndPermissions}
           onRestoreTrash={restoreFromRecycleBin}
           onPurgeTrash={purgeFromRecycleBin}
           onRefreshAudit={refreshAdminAuditData}
+          onRefreshUsers={loadOverviewAndUsers}
           onRefreshTrash={refreshAdminReportsAndTrash}
           onNotify={(text) => setNotice({ type: 'success', text })}
           onError={(text) => setNotice({ type: 'error', text: formatAppErrorMessage(text) })}

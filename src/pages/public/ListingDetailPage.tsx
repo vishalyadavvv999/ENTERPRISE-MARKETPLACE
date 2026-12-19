@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
@@ -32,7 +32,9 @@ import {
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
 import { listingService } from '../../services/listingService';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
 import { AssetVisual } from '../../components/common/AssetVisual';
+import { ResolvedImg } from '../../components/common/ResolvedImg';
 import {
   AdminContactCard,
   buildTelHref,
@@ -43,6 +45,8 @@ import { ScrollReveal } from '../../components/common/MotionPrimitives';
 import { MarketplaceListing } from '../../types';
 import { formatDateTime, formatMoney } from '../../utils/formatters';
 import { isStaffRole, ROLE_LABELS } from '../../utils/rbac';
+import { SITE_NAME, useJsonLd, usePageSeo } from '../../utils/seo';
+import { isExportListing } from '../../utils/tradeUtils';
 
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 
@@ -52,6 +56,9 @@ export const ListingDetailPage: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
   const {
     listings,
+    listingsLoading,
+    listingsError,
+    retryMarketplaceLoad,
     isWatched,
     toggleWatchlist,
     isCompared,
@@ -66,6 +73,8 @@ export const ListingDetailPage: React.FC = () => {
 
   const cached = listings.find((l) => l.id === id || l.listingCode === id);
   const [listing, setListing] = useState<MarketplaceListing | undefined>(cached);
+  const [fetchLoading, setFetchLoading] = useState(!cached);
+  const [fetchError, setFetchError] = useState('');
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [inlineZoomActive, setInlineZoomActive] = useState(false);
   const [zoomOrigin, setZoomOrigin] = useState({ x: 50, y: 50 });
@@ -105,18 +114,38 @@ export const ListingDetailPage: React.FC = () => {
   }, [id]);
 
   useEffect(() => {
+    if (cached && !listing) {
+      setListing(cached);
+    }
+  }, [cached, listing]);
+
+  const loadListingDetail = React.useCallback(async () => {
+    if (!id) return;
+    setFetchError('');
+    if (!cached) setFetchLoading(true);
+    try {
+      const fresh = await listingService.getById(id, true);
+      setListing(fresh);
+      trackRecentlyViewed(fresh.id);
+    } catch (err) {
+      if (cached) {
+        setListing(cached);
+      } else {
+        setFetchError(
+          (err as { message?: string }).message ||
+            'Unable to load product listing details right now.'
+        );
+      }
+    } finally {
+      setFetchLoading(false);
+    }
+  }, [id, cached, trackRecentlyViewed]);
+
+  useEffect(() => {
     if (!id) return;
     trackRecentlyViewed(id);
-    listingService
-      .getById(id, true)
-      .then((fresh) => {
-        setListing(fresh);
-        trackRecentlyViewed(fresh.id);
-      })
-      .catch(() => {
-        if (cached) setListing(cached);
-      });
-  }, [id, trackRecentlyViewed]);
+    void loadListingDetail();
+  }, [id, loadListingDetail, trackRecentlyViewed]);
 
   useEffect(() => {
     if (location.hash === '#inquiry') {
@@ -126,6 +155,62 @@ export const ListingDetailPage: React.FC = () => {
   }, [location.hash, listing?.id]);
 
   const validImages = listing ? listing.images.filter(Boolean) : [];
+  const listingCurrency = listing?.currency || 'INR';
+
+  usePageSeo(
+    listing
+      ? {
+          title: `${listing.title} | ${SITE_NAME}`,
+          description:
+            listing.description?.trim().slice(0, 155) ||
+            `${listing.title} (${listing.categoryName}) listed by ${listing.sellerCompany} on ${SITE_NAME}.`,
+          canonicalPath: `/listing/${listing.id}`,
+          ogType: 'product',
+        }
+      : null
+  );
+
+  const productJsonLd = useMemo(() => {
+    if (!listing) return null;
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin ? window.location.origin : '';
+    const pageUrl = origin ? `${origin}/listing/${listing.id}` : undefined;
+    const availability =
+      listing.status === 'active'
+        ? 'https://schema.org/InStock'
+        : 'https://schema.org/OutOfStock';
+    const offer: Record<string, unknown> = {
+      '@type': 'Offer',
+      url: pageUrl,
+      priceCurrency: listing.currency || 'INR',
+      availability,
+      seller: {
+        '@type': 'Organization',
+        name: listing.sellerCompany,
+      },
+    };
+    if (typeof listing.price === 'number' && listing.price > 0) {
+      offer.price = listing.price;
+    }
+
+    return {
+      '@context': 'https://schema.org',
+      '@type': 'Product',
+      name: listing.title,
+      description: listing.description || undefined,
+      sku: listing.sku || listing.listingCode || undefined,
+      category: listing.categoryName || undefined,
+      brand: listing.manufacturer
+        ? {
+            '@type': 'Brand',
+            name: listing.manufacturer,
+          }
+        : undefined,
+      offers: offer,
+    };
+  }, [listing]);
+
+  useJsonLd('listing-product', productJsonLd);
 
   useEffect(() => {
     if (!lightboxOpen) return;
@@ -141,6 +226,51 @@ export const ListingDetailPage: React.FC = () => {
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
   }, [lightboxOpen, validImages.length]);
+
+  if (!listing && (fetchLoading || listingsLoading)) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 py-12 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="space-y-4 lg:col-span-7">
+            <div className="aspect-[16/10] w-full animate-pulse rounded-md border border-[#E2E8F0] bg-white" />
+            <div className="h-48 w-full animate-pulse rounded-md border border-[#E2E8F0] bg-white" />
+          </div>
+          <div className="h-96 animate-pulse rounded-md border border-[#E2E8F0] bg-white lg:col-span-5" />
+        </div>
+      </div>
+    );
+  }
+
+  if (!listing && (fetchError || listingsError)) {
+    return (
+      <div className="mx-auto max-w-[1440px] px-4 py-20 text-center">
+        <AlertTriangle className="mx-auto h-10 w-10 text-amber-600" />
+        <h1 className="mt-3 font-display text-2xl font-bold text-[#0F233C]">
+          Unable to Load Product Listing
+        </h1>
+        <p className="mt-2 text-sm text-[#64748B]">{fetchError || listingsError}</p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              void retryMarketplaceLoad();
+              void loadListingDetail();
+            }}
+            className="inline-flex items-center gap-2 rounded-md bg-[#1E4FD6] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#1941B3]"
+          >
+            <span>Retry</span>
+          </button>
+          <Link
+            to="/marketplace"
+            className="inline-flex items-center gap-2 rounded-md border border-[#E2E8F0] bg-white px-5 py-2.5 text-sm font-medium text-[#0F233C]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Marketplace</span>
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (!listing) {
     return (
@@ -411,6 +541,7 @@ export const ListingDetailPage: React.FC = () => {
                     motif={listing.visualMotif}
                     auctionCode={listing.listingCode}
                     hsnCode={listing.hsnCode}
+                    priority={selectedIdx === 0}
                     className="h-full w-full"
                   />
                 </div>
@@ -494,10 +625,9 @@ export const ListingDetailPage: React.FC = () => {
                           : 'border-transparent opacity-70 hover:opacity-100'
                       }`}
                     >
-                      <img
+                      <ResolvedImg
                         src={img}
                         alt={`${listing.title} photo ${idx + 1}`}
-                        referrerPolicy="no-referrer"
                         className="h-full w-full object-cover"
                       />
                     </button>
@@ -606,20 +736,25 @@ export const ListingDetailPage: React.FC = () => {
                   </p>
                   <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {listing.documents.map((doc, idx) => (
-                      <a
+                      <button
                         key={`${doc.url}-${idx}`}
-                        href={doc.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        download={doc.name}
-                        className="flex items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-xs font-medium text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
+                        type="button"
+                        onClick={() =>
+                          void openOrDownloadMedia(doc.url, doc.name).catch((err) => {
+                            setErrorMsg(
+                              (err as { message?: string }).message ||
+                                'Unable to open technical document.'
+                            );
+                          })
+                        }
+                        className="flex items-center justify-between gap-2 rounded-md border border-[#E2E8F0] bg-white px-3 py-2 text-left text-xs font-medium text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                       >
                         <span className="flex items-center gap-2 truncate">
                           <FileText className="h-3.5 w-3.5 shrink-0 text-[#1E4FD6]" />
                           <span className="truncate">{doc.name}</span>
                         </span>
                         <Download className="h-3.5 w-3.5 shrink-0 text-[#64748B]" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -639,6 +774,9 @@ export const ListingDetailPage: React.FC = () => {
                   </h2>
                   <p className="mt-1 text-xs text-[#64748B]">
                     Primary Contact: {listing.sellerName} · {listing.sellerCity}
+                    {listing.country && listing.country.toLowerCase() !== 'india'
+                      ? `, ${listing.country}`
+                      : ''}
                   </p>
                 </div>
 
@@ -650,7 +788,7 @@ export const ListingDetailPage: React.FC = () => {
                 </Link>
               </div>
 
-              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-4 text-xs sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3 border-t border-[#E2E8F0] pt-4 text-xs sm:grid-cols-3">
                 <div className="rounded-md border border-[#E2E8F0] bg-[#F4F6F9]/70 px-3.5 py-2.5">
                   <p className="text-[11px] text-[#64748B]">Verification Status</p>
                   <p className="mt-0.5 flex items-center gap-1.5 font-semibold text-[#0F233C]">
@@ -673,6 +811,14 @@ export const ListingDetailPage: React.FC = () => {
                       : listing.gstApplicable === false
                       ? 'Non-GST / Exempt Lot'
                       : 'GST Invoice Available'}
+                  </p>
+                </div>
+
+                <div className="rounded-md border border-[#E2E8F0] bg-[#F4F6F9]/70 px-3.5 py-2.5">
+                  <p className="text-[11px] text-[#64748B]">Country &amp; Trade Terms</p>
+                  <p className="mt-0.5 font-semibold text-[#0F233C]">
+                    {listing.country || 'India'} · {listing.tradeTerms || 'Local'} (
+                    {isExportListing(listing) ? 'Export-Ready' : 'Domestic'})
                   </p>
                 </div>
               </div>
@@ -1017,7 +1163,7 @@ export const ListingDetailPage: React.FC = () => {
                               type="number"
                               value={offerPrice}
                               onChange={(e) => setOfferPrice(e.target.value)}
-                              placeholder="Offer Price (₹ optional)"
+                              placeholder={`Offer Price (${listingCurrency} optional)`}
                               className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                             />
                           </div>
@@ -1084,7 +1230,7 @@ export const ListingDetailPage: React.FC = () => {
                             type="number"
                             value={offerPrice}
                             onChange={(e) => setOfferPrice(e.target.value)}
-                            placeholder="Target Rate (₹ optional)"
+                            placeholder={`Target Rate (${listingCurrency} optional)`}
                             className="h-9 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                           />
                         </div>
@@ -1277,10 +1423,9 @@ export const ListingDetailPage: React.FC = () => {
             </div>
 
             <div className="relative mx-auto flex w-full max-w-5xl flex-1 items-center justify-center py-4">
-              <img
+              <ResolvedImg
                 src={activeImage}
                 alt={`${listing.title} enlarged view ${selectedIdx + 1}`}
-                referrerPolicy="no-referrer"
                 className="max-h-[75vh] w-auto max-w-full rounded object-contain"
               />
               {validImages.length > 1 && (
@@ -1320,10 +1465,9 @@ export const ListingDetailPage: React.FC = () => {
                         : 'border-transparent opacity-60 hover:opacity-100'
                     }`}
                   >
-                    <img
+                    <ResolvedImg
                       src={img}
                       alt=""
-                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover"
                     />
                   </button>

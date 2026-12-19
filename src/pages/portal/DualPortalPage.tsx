@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BuyerDashboard } from '../buyer/BuyerDashboard';
 import { SellerDashboard } from '../seller/SellerDashboard';
 
-const BUYER_ONLY_TABS = new Set(['browse', 'saved', 'saved_products', 'requirements', 'profile']);
+const BUYER_ONLY_TABS = new Set(['browse', 'saved', 'saved_products', 'watchlist', 'requirements', 'profile']);
 const SELLER_ONLY_TABS = new Set(['post_product', 'my_listings', 'company_profile']);
 
 export const DualPortalPage: React.FC = () => {

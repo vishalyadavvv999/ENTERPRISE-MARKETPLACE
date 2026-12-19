@@ -18,6 +18,7 @@ import { authService } from '../../services/authService';
 import { UserRole } from '../../types';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { canAccessDashboardPath, getDashboardPath } from '../../utils/rbac';
+import { formatAppErrorMessage } from '../../firebase';
 
 const PORTAL_OPTIONS: {
   role: UserRole;
@@ -47,8 +48,8 @@ const PORTAL_OPTIONS: {
 ];
 
 export const LoginPage: React.FC = () => {
-  const { login, signInWithGoogle } = useAuth();
-  const { toggleWatchlist } = useMarketplace();
+  const { login, signInWithGoogle, profileSyncError } = useAuth();
+  const { ensureWatchlistItem } = useMarketplace();
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = location.state as {
@@ -73,11 +74,7 @@ export const LoginPage: React.FC = () => {
   const completeAuthenticatedRedirect = async (loggedUser: { role: UserRole }) => {
     if (pendingWishlistId) {
       try {
-        const currentList = await authService.getWishlist();
-        if (!currentList.includes(pendingWishlistId)) {
-          await authService.toggleWishlist(pendingWishlistId);
-          toggleWatchlist(pendingWishlistId);
-        }
+        await ensureWatchlistItem(pendingWishlistId);
       } catch {
         // Non-fatal
       }
@@ -106,10 +103,14 @@ export const LoginPage: React.FC = () => {
 
     setLoading(true);
     try {
-      const loggedUser = await login({ email: cleanEmail, password });
+      const preferred =
+        selectedPortalRole === 'seller' || selectedPortalRole === 'both'
+          ? selectedPortalRole
+          : 'buyer';
+      const loggedUser = await login({ email: cleanEmail, password, role: preferred });
       await completeAuthenticatedRedirect(loggedUser);
     } catch (err) {
-      setError((err as { message?: string }).message || 'Invalid email or password.');
+      setError(formatAppErrorMessage(err, 'Invalid email or password.'));
     } finally {
       setLoading(false);
     }
@@ -127,9 +128,9 @@ export const LoginPage: React.FC = () => {
       const loggedUser = await signInWithGoogle(preferred);
       await completeAuthenticatedRedirect(loggedUser);
     } catch (err) {
-      const msg = (err as { message?: string }).message || '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setError(msg || 'Google Sign-In could not be completed. Please try again.');
+      const rawMsg = (err as { message?: string }).message || '';
+      if (!rawMsg.includes('popup-closed-by-user') && !rawMsg.includes('cancelled-popup-request')) {
+        setError(formatAppErrorMessage(err, 'Google Sign-In could not be completed. Please try again.'));
       }
     } finally {
       setLoading(false);
@@ -150,9 +151,7 @@ export const LoginPage: React.FC = () => {
       const res = await authService.forgotPassword(targetEmail);
       setSuccessMsg(res.message);
     } catch (err) {
-      setError(
-        (err as { message?: string }).message || 'Could not send password reset email.'
-      );
+      setError(formatAppErrorMessage(err, 'Could not send password reset email.'));
     } finally {
       setLoading(false);
     }
@@ -181,13 +180,13 @@ export const LoginPage: React.FC = () => {
                   Access your Buyer Procurement Portal, Seller Ad Desk, Dual Trade Workspace, or Admin Console.
                 </p>
 
-                {error && (
+                {(error || profileSyncError) && (
                   <div
                     role="alert"
                     className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800"
                   >
                     <AlertCircle className="h-4 w-4 shrink-0" />
-                    <span>{error}</span>
+                    <span>{error || profileSyncError}</span>
                   </div>
                 )}
 
@@ -452,7 +451,7 @@ export const LoginPage: React.FC = () => {
                 <span>Admin Console Access</span>
               </div>
               <p className="mt-1.5 leading-relaxed">
-                Authorized administrators sign in via Email/Password or Google Sign-In using an admin-verified email (<span className="font-mono text-white">globaleauction47@gmail.com</span> or an admin-granted staff account) to manage <span className="font-mono text-white">/dashboard/admin</span>.
+                Authorized administrators sign in via Email/Password or Google Sign-In using an account whose Firebase UID is explicitly provisioned for Super Admin or staff access to manage <span className="font-mono text-white">/dashboard/admin</span>.
               </p>
             </div>
           </div>

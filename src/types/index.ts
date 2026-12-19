@@ -210,6 +210,7 @@ export interface MarketplaceListing {
   currency?: string;
   tradeTerms?: 'FOB' | 'CIF' | 'EXW' | 'CFR' | 'DDP' | 'Local';
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface SellerPayoutRequest {
@@ -274,6 +275,7 @@ export interface ProductInquiry {
   assignedTo?: string;
   followUps?: EnquiryFollowUp[];
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface SellerPublicProfile {
@@ -959,6 +961,11 @@ export interface NotificationItem {
   previousBidAmount?: number;
   entityType?: string;
   entityId?: string;
+  userId?: string;
+  senderUid?: string;
+  eventType?: string;
+  relatedCollection?: string;
+  relatedId?: string;
 }
 
 export interface ServerNotification extends NotificationItem {
@@ -1019,6 +1026,14 @@ export interface WebsiteBannerSlide {
   active: boolean;
 }
 
+export interface BrandTaglines {
+  hero: string;
+  international: string;
+  marketplace: string;
+  registration: string;
+  footer: string;
+}
+
 export interface SiteConfig {
   banners: WebsiteBannerSlide[];
   featuredListingIds: string[];
@@ -1032,6 +1047,11 @@ export interface SiteConfig {
   financialModulesEnabled: boolean;
   externalAuctionUrl: string;
   updatedAt: string;
+  brandTaglines?: BrandTaglines;
+  visionTitle?: string;
+  visionStatement?: string;
+  missionTitle?: string;
+  missionPoints?: string[];
 }
 
 export interface ActivityLog {

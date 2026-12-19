@@ -6,6 +6,7 @@ import {
   Building2,
   ClipboardList,
   Clock,
+  FileSpreadsheet,
   Flag,
   Layers,
   MessageSquare,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { AdminOverviewResponse } from '../../services/adminService';
 import { formatDateTime } from '../../utils/formatters';
+import { ROLE_LABELS } from '../../utils/rbac';
 
 interface AdminOverviewSectionProps {
   overview: AdminOverviewResponse | null;
@@ -44,6 +46,10 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
   const maxReg = Math.max(1, ...regTrends.map((d) => d.count));
   const maxList = Math.max(1, ...listTrends.map((d) => d.count));
   const maxCat = Math.max(1, ...categories.map((c) => c.count));
+
+  const pendingListings = stats?.pendingListingApprovals ?? 0;
+  const pendingUsers = stats?.pendingUsersCount ?? 0;
+  const pendingKyc = stats?.pendingVerifications ?? 0;
 
   const kpiCards = [
     {
@@ -70,7 +76,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
     {
       label: 'Total Product Listings',
       value: stats?.totalListings ?? 0,
-      sub: `${stats?.activeListings ?? 0} active · ${stats?.pendingListingApprovals ?? 0} pending approval`,
+      sub: `${stats?.activeListings ?? 0} approved active · ${stats?.pendingListingApprovals ?? 0} pending · ${stats?.rejectedListingsCount ?? 0} rejected`,
       icon: <Package className="h-4 w-4 text-[#1E4FD6]" />,
       onClick: () => onNavigate('marketplace', 'listings'),
     },
@@ -90,13 +96,13 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
     },
     {
       label: 'Pending Approvals',
-      value: (stats?.pendingListingApprovals ?? 0) + (stats?.pendingVerifications ?? 0),
-      sub: `${stats?.pendingListingApprovals ?? 0} listings · ${stats?.pendingVerifications ?? 0} company KYC`,
+      value: pendingListings + pendingUsers,
+      sub: `${pendingListings} listings · ${pendingUsers} user accounts · ${pendingKyc} KYC`,
       icon: <Clock className="h-4 w-4 text-amber-600" />,
       onClick: () =>
         onNavigate(
-          (stats?.pendingListingApprovals ?? 0) > 0 ? 'marketplace' : 'users',
-          (stats?.pendingListingApprovals ?? 0) > 0 ? 'pending_listings' : 'kyc'
+          pendingListings > 0 ? 'marketplace' : 'users',
+          pendingListings > 0 ? 'pending_listings' : pendingUsers > 0 ? 'pending' : 'kyc'
         ),
     },
     {
@@ -113,12 +119,12 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
       {/* Header Banner */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-5">
         <div>
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#B68A2D]">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#7A5912]">
             <ShieldCheck className="h-4 w-4" />
             <span>GLOBAL E-MARKETPLACE · Operations Command</span>
           </div>
           <h1 className="mt-1 font-display text-xl font-bold text-[#091729]">
-            Real-Time Platform Overview
+            Overview &amp; Analytics
           </h1>
           <p className="mt-0.5 text-xs text-[#64748B]">
             Live database statistics across registered companies, active sessions, product catalogue, enquiries, RFQs, and moderation queues.
@@ -134,6 +140,14 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Refresh Data</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onNavigate('website_settings', 'reports')}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#1E4FD6]/30 bg-[#EFF6FF] px-3.5 text-xs font-semibold text-[#1E4FD6] hover:border-[#1E4FD6] hover:bg-[#1E4FD6] hover:text-white"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span>View Reports &amp; Exports</span>
           </button>
           <button
             type="button"
@@ -187,6 +201,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
               { label: 'Currently Active Sessions', count: stats?.currentlyActiveUsers ?? 0 },
               { label: "Today's Unique Logins", count: stats?.todaysLogins ?? 0 },
               { label: 'New Registrations Today', count: stats?.newRegistrationsToday ?? 0 },
+              { label: 'Pending Account Approvals', count: pendingUsers },
               { label: 'Suspended Accounts', count: stats?.suspendedUsersCount ?? 0 },
             ].map((row) => (
               <div key={row.label} className="flex items-center justify-between border-b border-[#F1F5F9] pb-2 last:border-b-0 last:pb-0">
@@ -287,7 +302,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
             >
               <UserPlus className="h-3.5 w-3.5" />
-              <span>Review Pending Users ({stats?.pendingVerifications ?? 0})</span>
+              <span>Review Pending Users ({pendingUsers})</span>
             </button>
             <button
               type="button"
@@ -310,7 +325,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
               onClick={() => onNavigate('website_settings', 'reports')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
             >
-              <span>Excel Reports &amp; Exports</span>
+              <span>Reports &amp; Exports (.xlsx / .csv)</span>
             </button>
           </div>
         </div>
@@ -415,7 +430,7 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
                   <div className="min-w-0">
                     <p className="truncate text-xs font-semibold text-[#0F233C]">{u.companyName}</p>
                     <p className="truncate text-[11px] text-[#64748B]">
-                      {u.name} · {u.role} · {u.city}
+                      {[u.name, ROLE_LABELS[u.role] || u.role, u.city].filter(Boolean).join(' · ')}
                     </p>
                   </div>
                   <span

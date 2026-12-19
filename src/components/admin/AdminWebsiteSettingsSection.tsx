@@ -1,43 +1,85 @@
-import React, { useEffect, useState } from 'react';
-import * as XLSX from 'xlsx';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
+  AlertTriangle,
   Archive,
   Bell,
+  Briefcase,
+  Compass,
   Download,
   FileSpreadsheet,
+  FileText,
   Globe,
   ImagePlus,
+  Info,
+  KeyRound,
   Layers,
+  MessageSquare,
+  Package,
   Phone,
+  Plus,
+  RefreshCw,
+  RotateCcw,
   Save,
   Send,
   Settings,
   ShieldCheck,
   Sliders,
   Star,
+  Target,
+  Trash2,
   UploadCloud,
+  Users,
 } from 'lucide-react';
 import {
   ActivityLog,
   AdminContactInfo,
+  BrandTaglines,
   Category,
   MarketplaceListing,
   MonetizationSettings,
   SiteConfig,
   User,
   UserRole,
+  UserSession,
   WebsiteBannerSlide,
 } from '../../types';
-import { AdminEnrichedUser, RecycleBinBundle, adminService } from '../../services/adminService';
+import {
+  AdminEnrichedUser,
+  AdminMarketplaceOverview,
+  RecycleBinBundle,
+  SiteConfigSaveResult,
+  adminService,
+} from '../../services/adminService';
 import { uploadService } from '../../services/uploadService';
 import { AdminContactConfiguration } from './AdminContactConfiguration';
 import { AdminActivityLogsTab } from './AdminActivityLogsTab';
 import { AdminUsersPermissionsTab } from './AdminUsersPermissionsTab';
 import { AdminRecycleBinTab } from './AdminRecycleBinTab';
+import { AdminManagementReviewCard } from './AdminManagementReviewCard';
 import { formatDateTime } from '../../utils/formatters';
+import { ROLE_LABELS } from '../../utils/rbac';
 import { auth, formatAppErrorMessage } from '../../firebase';
 import { backupService, type FirestoreBackupBundle } from '../../services/backupService';
+import { ResolvedImg } from '../common/ResolvedImg';
+import {
+  BRANDING_LIMITS,
+  BRAND_TAGLINE_META,
+  DEFAULT_BRANDING_CONTENT,
+  DEFAULT_BRAND_TAGLINES,
+  areBrandingFieldsEqual,
+  getResolvedBrandTaglines,
+  getResolvedVisionMission,
+  sanitizeBrandingFields,
+} from '../../utils/brandingUtils';
+import {
+  REPORT_RANGE_LABELS,
+  ReportRange,
+  downloadTextFile,
+  filterByDateRange,
+  rowsToCsv,
+  summarizeAdminReports,
+} from '../../utils/adminReportUtils';
 
 interface AdminWebsiteSettingsSectionProps {
   initialSubTab?: string;
@@ -51,6 +93,7 @@ interface AdminWebsiteSettingsSectionProps {
   recycleBin: RecycleBinBundle;
   currentUserRole?: UserRole;
   onUpdateSiteConfig: (updates: Partial<SiteConfig>) => Promise<SiteConfig>;
+  onUpdateSiteConfigWithStatus?: (updates: Partial<SiteConfig>) => Promise<SiteConfigSaveResult>;
   onUpdateMonetizationSettings: (
     updates: Partial<MonetizationSettings>
   ) => Promise<MonetizationSettings>;
@@ -69,6 +112,7 @@ interface AdminWebsiteSettingsSectionProps {
   onRestoreTrash: (type: 'catalogue' | 'auction' | 'listing', id: string) => Promise<void>;
   onPurgeTrash: (type: 'catalogue' | 'auction' | 'listing', id: string) => Promise<void>;
   onRefreshAudit: () => Promise<void>;
+  onRefreshUsers?: () => Promise<void>;
   onRefreshTrash: () => Promise<void>;
   onNotify: (msg: string) => void;
   onError: (msg: string) => void;
@@ -86,6 +130,55 @@ type SettingsSubTab =
   | 'recycle_bin'
   | 'config';
 
+const VALID_SETTINGS_SUBTABS: readonly SettingsSubTab[] = [
+  'banners',
+  'featured',
+  'branding',
+  'contact',
+  'notifications',
+  'reports',
+  'activity_logs',
+  'permissions',
+  'recycle_bin',
+  'config',
+];
+
+function resolveInitialSubTab(tab?: string): SettingsSubTab {
+  if (tab && VALID_SETTINGS_SUBTABS.includes(tab as SettingsSubTab)) {
+    return tab as SettingsSubTab;
+  }
+  return 'banners';
+}
+
+interface BrandingFormState {
+  siteTitle: string;
+  logoText: string;
+  siteTagline: string;
+  aboutContent: string;
+  marketplacePolicy: string;
+  brandTaglines: BrandTaglines;
+  visionTitle: string;
+  visionStatement: string;
+  missionTitle: string;
+  missionPoints: string[];
+}
+
+function buildBrandingFormFromConfig(config: SiteConfig): BrandingFormState {
+  const vm = getResolvedVisionMission(config);
+  return {
+    siteTitle: config.siteTitle || 'GLOBAL E-MARKETPLACE',
+    logoText: config.logoText || 'GLOBAL E-MARKETPLACE',
+    siteTagline: config.siteTagline || DEFAULT_BRAND_TAGLINES.hero,
+    aboutContent: config.aboutContent || '',
+    marketplacePolicy: config.marketplacePolicy || '',
+    brandTaglines: getResolvedBrandTaglines(config),
+    visionTitle: vm.visionTitle,
+    visionStatement: vm.visionStatement,
+    missionTitle: vm.missionTitle,
+    missionPoints: [...vm.missionPoints],
+  };
+}
+
 export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionProps> = ({
   initialSubTab,
   siteConfig,
@@ -98,6 +191,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
   recycleBin,
   currentUserRole,
   onUpdateSiteConfig,
+  onUpdateSiteConfigWithStatus,
   onUpdateMonetizationSettings,
   onUpdateContactInfo,
   onBroadcastNotification,
@@ -106,17 +200,29 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
   onRestoreTrash,
   onPurgeTrash,
   onRefreshAudit,
+  onRefreshUsers,
   onRefreshTrash,
   onNotify,
   onError,
 }) => {
-  const [subTab, setSubTab] = useState<SettingsSubTab>('banners');
+  const [subTab, setSubTab] = useState<SettingsSubTab>(() => resolveInitialSubTab(initialSubTab));
   const [saving, setSaving] = useState(false);
+  const [pendingRulesNotice, setPendingRulesNotice] = useState<string | null>(null);
+  const preserveExtendedDraftRef = useRef(false);
   const [backupProgress, setBackupProgress] = useState('');
   const [lastBackupMeta, setLastBackupMeta] = useState<FirestoreBackupBundle['metadata'] | null>(
     null
   );
   const [lastBackupWarnings, setLastBackupWarnings] = useState<string[]>([]);
+
+  // Reports & Exports state (lazy-loaded on demand from live Firestore collections)
+  const [reportRange, setReportRange] = useState<ReportRange>('all');
+  const [reportMarketplace, setReportMarketplace] = useState<AdminMarketplaceOverview | null>(null);
+  const [reportSessions, setReportSessions] = useState<UserSession[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportError, setReportError] = useState('');
+  const [exportingKey, setExportingKey] = useState<string | null>(null);
+  const reportLoadedRef = useRef(false);
 
   // Banners form
   const [bannersDraft, setBannersDraft] = useState<WebsiteBannerSlide[]>(siteConfig.banners || []);
@@ -130,13 +236,9 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
   const [tickerText, setTickerText] = useState(monetizationSettings.siteBannerText || '');
 
   // Branding & content form
-  const [brandingForm, setBrandingForm] = useState({
-    siteTitle: siteConfig.siteTitle || 'GLOBAL E-MARKETPLACE',
-    logoText: siteConfig.logoText || 'GLOBAL E-MARKETPLACE',
-    siteTagline: siteConfig.siteTagline || '',
-    aboutContent: siteConfig.aboutContent || '',
-    marketplacePolicy: siteConfig.marketplacePolicy || '',
-  });
+  const [brandingForm, setBrandingForm] = useState<BrandingFormState>(() =>
+    buildBrandingFormFromConfig(siteConfig)
+  );
 
   // Website config form
   const [configForm, setConfigForm] = useState({
@@ -157,12 +259,20 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
     setBannersDraft(siteConfig.banners || []);
     setFeaturedIds(siteConfig.featuredListingIds || []);
     setFeaturedCatSlugs(siteConfig.featuredCategorySlugs || []);
-    setBrandingForm({
-      siteTitle: siteConfig.siteTitle || 'GLOBAL E-MARKETPLACE',
-      logoText: siteConfig.logoText || 'GLOBAL E-MARKETPLACE',
-      siteTagline: siteConfig.siteTagline || '',
-      aboutContent: siteConfig.aboutContent || '',
-      marketplacePolicy: siteConfig.marketplacePolicy || '',
+    setBrandingForm((prev) => {
+      const next = buildBrandingFormFromConfig(siteConfig);
+      if (preserveExtendedDraftRef.current) {
+        preserveExtendedDraftRef.current = false;
+        return {
+          ...next,
+          brandTaglines: prev.brandTaglines,
+          visionTitle: prev.visionTitle,
+          visionStatement: prev.visionStatement,
+          missionTitle: prev.missionTitle,
+          missionPoints: prev.missionPoints,
+        };
+      }
+      return next;
     });
     setConfigForm({
       idleTimeoutMinutes: String(siteConfig.idleTimeoutMinutes || 45),
@@ -177,22 +287,68 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
 
   useEffect(() => {
     if (!initialSubTab) return;
-    const valid: SettingsSubTab[] = [
-      'banners',
-      'featured',
-      'branding',
-      'contact',
-      'notifications',
-      'reports',
-      'activity_logs',
-      'permissions',
-      'recycle_bin',
-      'config',
-    ];
-    if (valid.includes(initialSubTab as SettingsSubTab)) {
+    if (VALID_SETTINGS_SUBTABS.includes(initialSubTab as SettingsSubTab)) {
       setSubTab(initialSubTab as SettingsSubTab);
     }
   }, [initialSubTab]);
+
+  const loadReportData = useCallback(async (force = false) => {
+    if (reportLoadedRef.current && !force) return;
+    setReportLoading(true);
+    setReportError('');
+    try {
+      const [ovRes, sessRes] = await Promise.allSettled([
+        adminService.getMarketplaceOverview(),
+        adminService.listSessions(),
+      ]);
+      const warnings: string[] = [];
+      if (ovRes.status === 'fulfilled') {
+        setReportMarketplace(ovRes.value);
+      } else {
+        warnings.push(
+          `Marketplace records: ${formatAppErrorMessage(ovRes.reason, 'unavailable')}`
+        );
+      }
+      if (sessRes.status === 'fulfilled') {
+        setReportSessions(sessRes.value);
+      } else {
+        warnings.push(
+          `Login sessions: ${formatAppErrorMessage(sessRes.reason, 'unavailable')}`
+        );
+      }
+      if (warnings.length > 0) {
+        setReportError(warnings.join(' · '));
+      }
+      reportLoadedRef.current = true;
+    } catch (err) {
+      setReportError(formatAppErrorMessage(err, 'Unable to load report data.'));
+    } finally {
+      setReportLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (subTab === 'reports') {
+      void loadReportData(false);
+    }
+  }, [subTab, loadReportData]);
+
+  const reportSummary = useMemo(
+    () =>
+      summarizeAdminReports({
+        users,
+        sessions: reportSessions,
+        listings,
+        productInquiries: reportMarketplace?.productInquiries || [],
+        requirements: reportMarketplace?.requirements || [],
+        quotations: reportMarketplace?.quotations || [],
+        businessInquiries: reportMarketplace?.businessInquiries || [],
+        auctionLeads: reportMarketplace?.auctionLeads || [],
+        activityLogs,
+        range: reportRange,
+      }),
+    [users, reportSessions, listings, reportMarketplace, activityLogs, reportRange]
+  );
 
   const handleSaveBanners = async () => {
     setSaving(true);
@@ -209,7 +365,10 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
   const handleBannerImageUpload = async (idx: number, file: File) => {
     setUploadingSlideIdx(idx);
     try {
-      const url = await uploadService.uploadImage(file);
+      const url = await uploadService.uploadImage(file, {
+        visibility: 'public',
+        purpose: 'banner_public',
+      });
       setBannersDraft((prev) =>
         prev.map((slide, i) => (i === idx ? { ...slide, imageUrl: url } : slide))
       );
@@ -239,13 +398,82 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
     }
   };
 
+  const handleLoadOfficialBrandingDefaults = () => {
+    setPendingRulesNotice(null);
+    setBrandingForm((prev) => ({
+      ...prev,
+      siteTagline: DEFAULT_BRAND_TAGLINES.hero,
+      brandTaglines: { ...DEFAULT_BRANDING_CONTENT.brandTaglines },
+      visionTitle: DEFAULT_BRANDING_CONTENT.visionTitle,
+      visionStatement: DEFAULT_BRANDING_CONTENT.visionStatement,
+      missionTitle: DEFAULT_BRANDING_CONTENT.missionTitle,
+      missionPoints: [...DEFAULT_BRANDING_CONTENT.missionPoints],
+    }));
+    onNotify(
+      'Loaded official Director-approved taglines, Our Vision, and Our Mission into the draft. Click Save Branding & Content to apply.'
+    );
+  };
+
   const handleSaveBranding = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nonEmptyPoints = brandingForm.missionPoints
+      .map((pt) => pt.trim())
+      .filter((pt) => pt.length > 0);
+    if (nonEmptyPoints.length < BRANDING_LIMITS.missionPointsMin) {
+      onError('Please keep at least one non-empty mission point before saving.');
+      return;
+    }
+
+    const sanitizedExtended = sanitizeBrandingFields(
+      {
+        brandTaglines: brandingForm.brandTaglines,
+        visionTitle: brandingForm.visionTitle,
+        visionStatement: brandingForm.visionStatement,
+        missionTitle: brandingForm.missionTitle,
+        missionPoints: nonEmptyPoints,
+      },
+      DEFAULT_BRANDING_CONTENT
+    );
+
+    const payload: Partial<SiteConfig> = {
+      siteTitle: brandingForm.siteTitle.trim() || 'GLOBAL E-MARKETPLACE',
+      logoText: brandingForm.logoText.trim() || 'GLOBAL E-MARKETPLACE',
+      siteTagline: brandingForm.siteTagline.trim(),
+      aboutContent: brandingForm.aboutContent.trim(),
+      marketplacePolicy: brandingForm.marketplacePolicy.trim(),
+      brandTaglines: sanitizedExtended.brandTaglines,
+      visionTitle: sanitizedExtended.visionTitle,
+      visionStatement: sanitizedExtended.visionStatement,
+      missionTitle: sanitizedExtended.missionTitle,
+      missionPoints: sanitizedExtended.missionPoints,
+    };
+
+    const customizedExtended = !areBrandingFieldsEqual(sanitizedExtended, DEFAULT_BRANDING_CONTENT);
+
     setSaving(true);
+    setPendingRulesNotice(null);
     try {
-      await onUpdateSiteConfig(brandingForm);
-      onNotify('Website branding & content updated.');
+      if (onUpdateSiteConfigWithStatus) {
+        preserveExtendedDraftRef.current = true;
+        const result = await onUpdateSiteConfigWithStatus(payload);
+        if (result.extendedFieldsPendingRules) {
+          const msg = customizedExtended
+            ? 'Core branding fields were saved to Firestore. Custom Website Taglines, Our Vision, and Our Mission edits could not be stored yet because the live Firestore security rules do not allow those new fields until firestore.phase2.rules is approved and deployed. Your draft edits remain visible below.'
+            : 'Core branding fields were saved to Firestore. The official default taglines, Our Vision, and Our Mission continue to display automatically; saving custom overrides requires approving and deploying firestore.phase2.rules.';
+          setPendingRulesNotice(msg);
+          onNotify('Core branding saved. Extended branding fields await Firestore rules deployment.');
+        } else {
+          preserveExtendedDraftRef.current = false;
+          setBrandingForm(buildBrandingFormFromConfig(result.config));
+          onNotify('Website branding, official taglines, Vision & Mission updated.');
+        }
+      } else {
+        const updated = await onUpdateSiteConfig(payload);
+        setBrandingForm(buildBrandingFormFromConfig(updated));
+        onNotify('Website branding & content updated.');
+      }
     } catch (err) {
+      preserveExtendedDraftRef.current = false;
       onError(formatAppErrorMessage(err, 'Failed to save branding.'));
     } finally {
       setSaving(false);
@@ -329,17 +557,72 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
     }
   };
 
-  const exportWorkbook = async (kind: 'users' | 'listings' | 'marketplace_bundle' | 'activity') => {
-    try {
-      const wb = XLSX.utils.book_new();
-      const dateStr = new Date().toISOString().slice(0, 10);
+  type AdminReportKind =
+    | 'registrations'
+    | 'login_activity'
+    | 'products'
+    | 'enquiries'
+    | 'business_leads'
+    | 'activity';
 
-      if (kind === 'users') {
-        const rows = users.map((u) => ({
+  const exportReport = async (kind: AdminReportKind, format: 'xlsx' | 'csv') => {
+    const busyKey = `${kind}:${format}`;
+    setExportingKey(busyKey);
+    try {
+      let marketplaceData = reportMarketplace;
+      let sessionsData = reportSessions;
+
+      if ((kind === 'enquiries' || kind === 'business_leads') && !marketplaceData) {
+        marketplaceData = await adminService.getMarketplaceOverview();
+        setReportMarketplace(marketplaceData);
+      }
+      if (kind === 'login_activity' && !reportLoadedRef.current) {
+        sessionsData = await adminService.listSessions();
+        setReportSessions(sessionsData);
+      }
+
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const rangeSuffix = reportRange === 'all' ? 'all' : reportRange;
+      const writeOutput = async (
+        baseFileName: string,
+        csvRows: Record<string, unknown>[],
+        csvColumns: string[],
+        sheets: Array<{ name: string; columns: string[]; rows: Record<string, unknown>[] }>
+      ) => {
+        if (format === 'csv') {
+          const csv = rowsToCsv(csvRows, csvColumns);
+          downloadTextFile(csv, `${baseFileName}-${rangeSuffix}-${dateStr}.csv`);
+          onNotify('CSV report downloaded.');
+          return;
+        }
+        const { downloadWorkbookXlsx } = await import('../../utils/spreadsheetUtils');
+        await downloadWorkbookXlsx(sheets, `${baseFileName}-${rangeSuffix}-${dateStr}.xlsx`);
+        onNotify('Excel (.xlsx) report downloaded.');
+      };
+
+      if (kind === 'registrations') {
+        const cols = [
+          'ID',
+          'Name',
+          'Company',
+          'Role',
+          'Email',
+          'Phone',
+          'City',
+          'State',
+          'Country',
+          'Exporter',
+          'Status',
+          'Verification',
+          'JoinedDate',
+          'LastLogin',
+          'ProductsPosted',
+        ];
+        const rows = filterByDateRange(users, (u) => u.joinedDate, reportRange).map((u) => ({
           ID: u.id,
           Name: u.name,
           Company: u.companyName,
-          Role: u.role,
+          Role: ROLE_LABELS[u.role] || u.role,
           Email: u.email,
           Phone: u.phone,
           City: u.city,
@@ -348,38 +631,147 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
           Exporter: u.isExporter ? 'Yes' : 'No',
           Status: u.status,
           Verification: u.verificationStatus || 'unverified',
-          Joined: u.joinedDate,
+          JoinedDate: u.joinedDate,
           LastLogin: u.lastLoginAt ? formatDateTime(u.lastLoginAt) : '',
           ProductsPosted: u.productsPosted ?? 0,
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Users');
-        XLSX.writeFile(wb, `global-marketplace-users-${dateStr}.xlsx`);
-      } else if (kind === 'listings') {
-        const rows = listings
-          .filter((l) => !l.isDeleted)
-          .map((l) => ({
-            Code: l.listingCode,
-            Title: l.title,
-            Category: l.categoryName,
-            Subcategory: l.subcategory || '',
-            Price: l.price,
-            Currency: l.currency || 'INR',
-            Quantity: l.quantity,
-            Unit: l.unit,
-            TradeTerms: l.tradeTerms || 'Local',
-            Country: l.country || 'India',
-            SellerCompany: l.sellerCompany,
-            Status: l.status,
-            Moderation: l.moderationStatus || 'approved',
-            Views: l.views,
-            Inquiries: l.inquiriesCount,
-            CreatedAt: formatDateTime(l.createdAt),
-          }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Product Listings');
-        XLSX.writeFile(wb, `global-marketplace-listings-${dateStr}.xlsx`);
-      } else if (kind === 'marketplace_bundle') {
-        const ov = await adminService.getMarketplaceOverview();
-        const rfqRows = ov.requirements.map((r) => ({
+        await writeOutput('global-marketplace-registrations', rows, cols, [
+          { name: 'Registrations', columns: cols, rows },
+        ]);
+      } else if (kind === 'login_activity') {
+        const cols = [
+          'SessionID',
+          'UserID',
+          'UserName',
+          'Email',
+          'Company',
+          'Role',
+          'Status',
+          'StartedAt',
+          'LastActiveAt',
+          'ExpiresAt',
+          'LoggedOutAt',
+        ];
+        const rows = filterByDateRange(
+          sessionsData,
+          (s) => s.createdAt || s.lastActiveAt,
+          reportRange
+        ).map((s) => ({
+          SessionID: s.id,
+          UserID: s.userId,
+          UserName: s.userName || '',
+          Email: s.userEmail || '',
+          Company: s.companyName || '',
+          Role: (s.userRole && ROLE_LABELS[s.userRole as UserRole]) || s.userRole || '',
+          Status: s.status,
+          StartedAt: s.createdAt ? formatDateTime(s.createdAt) : '',
+          LastActiveAt: s.lastActiveAt ? formatDateTime(s.lastActiveAt) : '',
+          ExpiresAt: s.expiresAt ? formatDateTime(s.expiresAt) : '',
+          LoggedOutAt: s.loggedOutAt ? formatDateTime(s.loggedOutAt) : '',
+        }));
+        await writeOutput('global-marketplace-login-activity', rows, cols, [
+          { name: 'Login Sessions', columns: cols, rows },
+        ]);
+      } else if (kind === 'products') {
+        const cols = [
+          'Code',
+          'Title',
+          'Category',
+          'Subcategory',
+          'Price',
+          'Currency',
+          'Quantity',
+          'Unit',
+          'TradeTerms',
+          'Country',
+          'City',
+          'SellerCompany',
+          'ListingStatus',
+          'ModerationStatus',
+          'Views',
+          'Inquiries',
+          'CreatedAt',
+        ];
+        const mapListing = (l: MarketplaceListing) => ({
+          Code: l.listingCode,
+          Title: l.title,
+          Category: l.categoryName,
+          Subcategory: l.subcategory || '',
+          Price: l.price > 0 ? l.price : 'Price on Request',
+          Currency: l.currency || 'INR',
+          Quantity: l.quantity,
+          Unit: l.unit,
+          TradeTerms: l.tradeTerms || 'Local',
+          Country: l.country || 'India',
+          City: l.city || '',
+          SellerCompany: l.sellerCompany,
+          ListingStatus: l.status,
+          ModerationStatus: l.moderationStatus || 'approved',
+          Views: l.views,
+          Inquiries: l.inquiriesCount,
+          CreatedAt: formatDateTime(l.createdAt),
+        });
+        const scoped = filterByDateRange(
+          listings.filter((l) => !l.isDeleted),
+          (l) => l.createdAt,
+          reportRange
+        );
+        const approvedRows = scoped
+          .filter((l) => l.status === 'active' && (l.moderationStatus || 'approved') === 'approved')
+          .map(mapListing);
+        const allRows = scoped.map(mapListing);
+        await writeOutput('global-marketplace-products', approvedRows, cols, [
+          { name: 'Approved Active', columns: cols, rows: approvedRows },
+          { name: 'All Listings', columns: cols, rows: allRows },
+        ]);
+      } else if (kind === 'enquiries') {
+        const enqCols = [
+          'ListingCode',
+          'Product',
+          'BuyerCompany',
+          'BuyerEmail',
+          'SellerCompany',
+          'Status',
+          'CreatedAt',
+        ];
+        const rfqCols = [
+          'Code',
+          'Title',
+          'BuyerCompany',
+          'Category',
+          'Quantity',
+          'Location',
+          'Status',
+          'CreatedAt',
+        ];
+        const quoteCols = [
+          'QuoteCode',
+          'Product',
+          'BuyerCompany',
+          'SellerCompany',
+          'Quantity',
+          'QuotedPrice',
+          'Status',
+          'CreatedAt',
+        ];
+        const enqRows = filterByDateRange(
+          marketplaceData?.productInquiries || [],
+          (i) => i.createdAt,
+          reportRange
+        ).map((i) => ({
+          ListingCode: i.listingCode,
+          Product: i.listingTitle,
+          BuyerCompany: i.buyerCompany,
+          BuyerEmail: i.buyerEmail,
+          SellerCompany: i.sellerCompany,
+          Status: i.status,
+          CreatedAt: formatDateTime(i.createdAt),
+        }));
+        const rfqRows = filterByDateRange(
+          marketplaceData?.requirements || [],
+          (r) => r.createdAt,
+          reportRange
+        ).map((r) => ({
           Code: r.reqCode,
           Title: r.title,
           BuyerCompany: r.buyerCompany,
@@ -389,16 +781,11 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
           Status: r.status,
           CreatedAt: formatDateTime(r.createdAt),
         }));
-        const enqRows = ov.productInquiries.map((i) => ({
-          ListingCode: i.listingCode,
-          Product: i.listingTitle,
-          BuyerCompany: i.buyerCompany,
-          BuyerEmail: i.buyerEmail,
-          SellerCompany: i.sellerCompany,
-          Status: i.status,
-          CreatedAt: formatDateTime(i.createdAt),
-        }));
-        const quoteRows = ov.quotations.map((q) => ({
+        const quoteRows = filterByDateRange(
+          marketplaceData?.quotations || [],
+          (q) => q.createdAt,
+          reportRange
+        ).map((q) => ({
           QuoteCode: q.quoteCode,
           Product: q.listingTitle,
           BuyerCompany: q.buyerCompany,
@@ -408,26 +795,178 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
           Status: q.status,
           CreatedAt: formatDateTime(q.createdAt),
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rfqRows), 'Buying Requirements');
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(enqRows), 'Product Enquiries');
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(quoteRows), 'Quotations');
-        XLSX.writeFile(wb, `global-marketplace-trade-activity-${dateStr}.xlsx`);
+        const csvCols = [
+          'RecordType',
+          'Code',
+          'ProductOrTitle',
+          'BuyerCompany',
+          'SellerCompany',
+          'Quantity',
+          'Status',
+          'CreatedAt',
+        ];
+        const csvRows = [
+          ...enqRows.map((e) => ({
+            RecordType: 'Product Enquiry',
+            Code: e.ListingCode,
+            ProductOrTitle: e.Product,
+            BuyerCompany: e.BuyerCompany,
+            SellerCompany: e.SellerCompany,
+            Quantity: '',
+            Status: e.Status,
+            CreatedAt: e.CreatedAt,
+          })),
+          ...rfqRows.map((r) => ({
+            RecordType: 'Buying Requirement (RFQ)',
+            Code: r.Code,
+            ProductOrTitle: r.Title,
+            BuyerCompany: r.BuyerCompany,
+            SellerCompany: '',
+            Quantity: r.Quantity,
+            Status: r.Status,
+            CreatedAt: r.CreatedAt,
+          })),
+          ...quoteRows.map((q) => ({
+            RecordType: 'Quotation',
+            Code: q.QuoteCode,
+            ProductOrTitle: q.Product,
+            BuyerCompany: q.BuyerCompany,
+            SellerCompany: q.SellerCompany,
+            Quantity: q.Quantity,
+            Status: q.Status,
+            CreatedAt: q.CreatedAt,
+          })),
+        ];
+        await writeOutput('global-marketplace-enquiries-rfqs', csvRows, csvCols, [
+          { name: 'Product Enquiries', columns: enqCols, rows: enqRows },
+          { name: 'Buying Requirements', columns: rfqCols, rows: rfqRows },
+          { name: 'Quotations', columns: quoteCols, rows: quoteRows },
+        ]);
+      } else if (kind === 'business_leads') {
+        const bizCols = [
+          'ID',
+          'ContactName',
+          'Company',
+          'Phone',
+          'Email',
+          'InterestedMaterial',
+          'SourcePage',
+          'Status',
+          'CreatedAt',
+        ];
+        const aucCols = [
+          'LeadCode',
+          'Company',
+          'ContactPerson',
+          'Phone',
+          'Email',
+          'Category',
+          'EstimatedQuantity',
+          'Location',
+          'Status',
+          'CreatedAt',
+        ];
+        const bizRows = filterByDateRange(
+          marketplaceData?.businessInquiries || [],
+          (b) => b.createdAt,
+          reportRange
+        ).map((b) => ({
+          ID: b.id,
+          ContactName: b.name,
+          Company: b.companyName,
+          Phone: b.phone,
+          Email: b.email,
+          InterestedMaterial: b.interestedMaterial,
+          SourcePage: b.sourcePage || b.sourceModule || '',
+          Status: b.status,
+          CreatedAt: formatDateTime(b.createdAt),
+        }));
+        const aucRows = filterByDateRange(
+          marketplaceData?.auctionLeads || [],
+          (a) => a.createdAt,
+          reportRange
+        ).map((a) => ({
+          LeadCode: a.leadCode,
+          Company: a.companyName,
+          ContactPerson: a.contactPerson,
+          Phone: a.phone,
+          Email: a.email,
+          Category: a.materialCategory,
+          EstimatedQuantity: `${a.estimatedQuantity} ${a.unit}`.trim(),
+          Location: a.location,
+          Status: a.status,
+          CreatedAt: formatDateTime(a.createdAt),
+        }));
+        const csvCols = [
+          'LeadSource',
+          'ReferenceCode',
+          'Company',
+          'ContactName',
+          'Phone',
+          'Email',
+          'MaterialOrCategory',
+          'LocationOrSource',
+          'Status',
+          'CreatedAt',
+        ];
+        const csvRows = [
+          ...bizRows.map((b) => ({
+            LeadSource: 'Business Enquiry',
+            ReferenceCode: b.ID,
+            Company: b.Company,
+            ContactName: b.ContactName,
+            Phone: b.Phone,
+            Email: b.Email,
+            MaterialOrCategory: b.InterestedMaterial,
+            LocationOrSource: b.SourcePage,
+            Status: b.Status,
+            CreatedAt: b.CreatedAt,
+          })),
+          ...aucRows.map((a) => ({
+            LeadSource: 'Auction / Disposal Lead',
+            ReferenceCode: a.LeadCode,
+            Company: a.Company,
+            ContactName: a.ContactPerson,
+            Phone: a.Phone,
+            Email: a.Email,
+            MaterialOrCategory: a.Category,
+            LocationOrSource: a.Location,
+            Status: a.Status,
+            CreatedAt: a.CreatedAt,
+          })),
+        ];
+        await writeOutput('global-marketplace-business-leads', csvRows, csvCols, [
+          { name: 'Business Enquiries', columns: bizCols, rows: bizRows },
+          { name: 'Auction Leads', columns: aucCols, rows: aucRows },
+        ]);
       } else {
-        const rows = activityLogs.map((a) => ({
+        const cols = [
+          'Timestamp',
+          'Actor',
+          'Role',
+          'Company',
+          'ActivityType',
+          'RecordId',
+          'Details',
+        ];
+        const rows = filterByDateRange(activityLogs, (a) => a.createdAt, reportRange).map((a) => ({
           Timestamp: formatDateTime(a.createdAt),
           Actor: a.actorName,
-          Role: a.userRole || a.actorRole,
+          Role:
+            ROLE_LABELS[(a.userRole || a.actorRole) as UserRole] || a.userRole || a.actorRole,
           Company: a.companyName || '',
           ActivityType: a.activityType || a.action,
           RecordId: a.recordId || a.entityId,
           Details: a.details,
         }));
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), 'Activity Logs');
-        XLSX.writeFile(wb, `global-marketplace-activity-${dateStr}.xlsx`);
+        await writeOutput('global-marketplace-activity-log', rows, cols, [
+          { name: 'Activity Logs', columns: cols, rows },
+        ]);
       }
-      onNotify('Excel (.xlsx) report downloaded.');
     } catch (err) {
-      onError(formatAppErrorMessage(err, 'Unable to generate Excel report.'));
+      onError(formatAppErrorMessage(err, 'Unable to generate report export.'));
+    } finally {
+      setExportingKey(null);
     }
   };
 
@@ -553,7 +1092,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
               >
                 <div className="space-y-2">
                   <div className="aspect-[16/9] overflow-hidden rounded-lg border border-[#E2E8F0] bg-white">
-                    <img
+                    <ResolvedImg
                       src={slide.imageUrl}
                       alt={slide.alt}
                       className="h-full w-full object-cover"
@@ -809,75 +1348,382 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
       {subTab === 'branding' && (
         <form
           onSubmit={handleSaveBranding}
-          className="rounded-xl border border-[#E2E8F0] bg-white p-6 space-y-4 text-xs"
+          className="rounded-xl border border-[#E2E8F0] bg-white p-4 sm:p-6 space-y-6 text-xs"
         >
-          <div className="border-b border-[#E2E8F0] pb-4">
-            <h2 className="font-display text-base font-bold text-[#0F233C]">
-              Company Logo, Branding &amp; Website Content
-            </h2>
-            <p className="text-[#64748B]">
-              Customize public GLOBAL E-MARKETPLACE brand titles, about statement, and marketplace policy copy.
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div className="min-w-0 max-w-2xl">
+              <h2 className="font-display text-base font-bold text-[#0F233C]">
+                Company Logo, Branding &amp; Website Content
+              </h2>
+              <p className="mt-0.5 leading-relaxed text-[#64748B]">
+                Manage public GLOBAL E-MARKETPLACE brand titles, the five official website taglines,
+                Our Vision, Our Mission, and marketplace policy copy.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleLoadOfficialBrandingDefaults}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 font-semibold text-[#0F233C] transition-colors hover:border-[#B68A2D] hover:bg-[#FBF6EA] disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[#7A5912]" />
+                <span>Load Official Defaults</span>
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 font-semibold text-white transition-colors hover:bg-[#183FA8] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Branding & Content'}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-2.5 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 py-3 text-[12px] leading-relaxed text-[#5C430D]">
+            <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#7A5912]" />
+            <p>
+              The five official taglines, Our Vision, and Our Mission display immediately across
+              the website using non-destructive defaults without modifying existing live Firestore
+              records. Persisting custom overrides to those five fields in{' '}
+              <span className="font-mono font-semibold">siteConfig/main</span> requires the updated
+              candidate rules in{' '}
+              <span className="font-mono font-semibold">firestore.phase2.rules</span> to be
+              approved and deployed; until then, core branding fields continue to save normally.
             </p>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div>
-              <label className="block font-semibold text-[#0F233C]">Platform Name</label>
-              <input
-                type="text"
-                value={brandingForm.siteTitle}
-                onChange={(e) => setBrandingForm({ ...brandingForm, siteTitle: e.target.value })}
-                className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-semibold"
-              />
+
+          {pendingRulesNotice && (
+            <div
+              role="status"
+              className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-[12px] leading-relaxed text-amber-950"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <p>{pendingRulesNotice}</p>
             </div>
-            <div>
-              <label className="block font-semibold text-[#0F233C]">Navbar Logo Text</label>
-              <input
-                type="text"
-                value={brandingForm.logoText}
-                onChange={(e) => setBrandingForm({ ...brandingForm, logoText: e.target.value })}
-                className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-semibold"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-semibold text-[#0F233C]">Tagline</label>
-              <input
-                type="text"
-                value={brandingForm.siteTagline}
-                onChange={(e) => setBrandingForm({ ...brandingForm, siteTagline: e.target.value })}
-                className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-semibold text-[#0F233C]">About Content</label>
-              <textarea
-                rows={3}
-                value={brandingForm.aboutContent}
-                onChange={(e) => setBrandingForm({ ...brandingForm, aboutContent: e.target.value })}
-                className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-semibold text-[#0F233C]">
-                Marketplace Policy &amp; Free Launch Notice
-              </label>
-              <textarea
-                rows={3}
-                value={brandingForm.marketplacePolicy}
-                onChange={(e) =>
-                  setBrandingForm({ ...brandingForm, marketplacePolicy: e.target.value })
-                }
-                className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] p-3"
-              />
+          )}
+
+          {/* Core Brand Identity & Policy */}
+          <div className="space-y-4">
+            <h3 className="font-display text-sm font-bold text-[#091729]">
+              Core Brand Identity &amp; Policy
+            </h3>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block font-semibold text-[#0F233C]">Platform Name</label>
+                <input
+                  type="text"
+                  maxLength={160}
+                  value={brandingForm.siteTitle}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, siteTitle: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 font-semibold text-[#091729] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-[#0F233C]">Navbar Logo Text</label>
+                <input
+                  type="text"
+                  maxLength={120}
+                  value={brandingForm.logoText}
+                  onChange={(e) => setBrandingForm({ ...brandingForm, logoText: e.target.value })}
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 font-semibold text-[#091729] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-[#0F233C]">
+                  Primary Site Tagline (Legacy / Metadata Fallback)
+                </label>
+                <input
+                  type="text"
+                  maxLength={400}
+                  value={brandingForm.siteTagline}
+                  onChange={(e) =>
+                    setBrandingForm({ ...brandingForm, siteTagline: e.target.value })
+                  }
+                  className="mt-1 h-9 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-3 text-[#091729] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-[#0F233C]">About Content</label>
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  value={brandingForm.aboutContent}
+                  onChange={(e) =>
+                    setBrandingForm({ ...brandingForm, aboutContent: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[#091729] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-semibold text-[#0F233C]">
+                  Marketplace Policy &amp; Free Launch Notice
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={3000}
+                  value={brandingForm.marketplacePolicy}
+                  onChange={(e) =>
+                    setBrandingForm({ ...brandingForm, marketplacePolicy: e.target.value })
+                  }
+                  className="mt-1 w-full rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 text-[#091729] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+              </div>
             </div>
           </div>
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-5 font-semibold text-white hover:bg-[#183FA8]"
-          >
-            <Save className="h-3.5 w-3.5" />
-            <span>{saving ? 'Saving...' : 'Save Branding & Content'}</span>
-          </button>
+
+          {/* Five Official Website Taglines */}
+          <div className="space-y-4 border-t border-[#E2E8F0] pt-6">
+            <div>
+              <h3 className="flex items-center gap-2 font-display text-sm font-bold text-[#091729]">
+                <Globe className="h-4 w-4 text-[#7A5912]" />
+                <span>Official Website Taglines (5)</span>
+              </h3>
+              <p className="mt-0.5 text-[#64748B]">
+                Control each placement-specific tagline shown across the Homepage, Marketplace,
+                Registration page, and global Footer.
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#E2E8F0] rounded-lg border border-[#E2E8F0] bg-[#F8FAFC]">
+              {BRAND_TAGLINE_META.map((meta) => {
+                const value = brandingForm.brandTaglines[meta.key];
+                return (
+                  <div
+                    key={meta.key}
+                    className="grid grid-cols-1 gap-3 p-4 lg:grid-cols-12 lg:items-center"
+                  >
+                    <div className="min-w-0 lg:col-span-5">
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="font-mono text-[11px] font-bold text-[#7A5912] tabular-nums">
+                          {String(meta.number).padStart(2, '0')}
+                        </span>
+                        <label
+                          htmlFor={`tagline-${meta.key}`}
+                          className="font-semibold text-[#091729]"
+                        >
+                          {meta.label}
+                        </label>
+                      </div>
+                      <p className="mt-0.5 pl-6 text-[11px] text-[#64748B]">{meta.placement}</p>
+                    </div>
+                    <div className="min-w-0 lg:col-span-7">
+                      <div className="flex items-center gap-2.5">
+                        <input
+                          id={`tagline-${meta.key}`}
+                          type="text"
+                          maxLength={BRANDING_LIMITS.taglineMax}
+                          value={value}
+                          onChange={(e) =>
+                            setBrandingForm((prev) => ({
+                              ...prev,
+                              brandTaglines: {
+                                ...prev.brandTaglines,
+                                [meta.key]: e.target.value,
+                              },
+                            }))
+                          }
+                          className="h-9 min-w-0 flex-1 rounded-lg border border-[#CBD5E1] bg-white px-3 text-[#091729] focus:border-[#1E4FD6] focus:outline-none"
+                        />
+                        <span className="w-12 shrink-0 text-right font-mono text-[11px] text-[#64748B] tabular-nums">
+                          {value.length}/{BRANDING_LIMITS.taglineMax}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Our Vision & Our Mission */}
+          <div className="space-y-4 border-t border-[#E2E8F0] pt-6">
+            <div>
+              <h3 className="font-display text-sm font-bold text-[#091729]">
+                Our Vision &amp; Our Mission
+              </h3>
+              <p className="mt-0.5 text-[#64748B]">
+                Displayed in the compact institutional overview on the Homepage and the dedicated
+                Vision &amp; Mission section on the About Us page.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+              {/* Vision */}
+              <div className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 xl:col-span-5">
+                <div className="flex items-center gap-2 border-b border-[#E2E8F0] pb-2.5">
+                  <Compass className="h-4 w-4 text-[#7A5912]" />
+                  <span className="font-display text-sm font-bold text-[#091729]">Vision</span>
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="vision-title" className="font-semibold text-[#0F233C]">
+                      Section Heading
+                    </label>
+                    <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                      {brandingForm.visionTitle.length}/{BRANDING_LIMITS.titleMax}
+                    </span>
+                  </div>
+                  <input
+                    id="vision-title"
+                    type="text"
+                    maxLength={BRANDING_LIMITS.titleMax}
+                    value={brandingForm.visionTitle}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, visionTitle: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 font-semibold text-[#091729] focus:border-[#1E4FD6] focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="vision-statement" className="font-semibold text-[#0F233C]">
+                      Vision Statement
+                    </label>
+                    <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                      {brandingForm.visionStatement.length}/{BRANDING_LIMITS.visionMax}
+                    </span>
+                  </div>
+                  <textarea
+                    id="vision-statement"
+                    rows={6}
+                    maxLength={BRANDING_LIMITS.visionMax}
+                    value={brandingForm.visionStatement}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, visionStatement: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-lg border border-[#CBD5E1] bg-white p-3 leading-relaxed text-[#091729] focus:border-[#1E4FD6] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Mission */}
+              <div className="space-y-3 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 xl:col-span-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
+                  <div className="flex items-center gap-2">
+                    <Target className="h-4 w-4 text-[#7A5912]" />
+                    <span className="font-display text-sm font-bold text-[#091729]">
+                      Mission ({brandingForm.missionPoints.length}/{BRANDING_LIMITS.missionPointsMax})
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={brandingForm.missionPoints.length >= BRANDING_LIMITS.missionPointsMax}
+                    onClick={() =>
+                      setBrandingForm((prev) => ({
+                        ...prev,
+                        missionPoints: [...prev.missionPoints, ''],
+                      }))
+                    }
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-[#CBD5E1] bg-white px-2.5 text-[11.5px] font-semibold text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] disabled:opacity-45"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Mission Point</span>
+                  </button>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between">
+                    <label htmlFor="mission-title" className="font-semibold text-[#0F233C]">
+                      Section Heading
+                    </label>
+                    <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                      {brandingForm.missionTitle.length}/{BRANDING_LIMITS.titleMax}
+                    </span>
+                  </div>
+                  <input
+                    id="mission-title"
+                    type="text"
+                    maxLength={BRANDING_LIMITS.titleMax}
+                    value={brandingForm.missionTitle}
+                    onChange={(e) =>
+                      setBrandingForm({ ...brandingForm, missionTitle: e.target.value })
+                    }
+                    className="mt-1 h-9 w-full rounded-lg border border-[#CBD5E1] bg-white px-3 font-semibold text-[#091729] focus:border-[#1E4FD6] focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-2.5">
+                  <p className="font-semibold text-[#0F233C]">Numbered Mission Points</p>
+                  {brandingForm.missionPoints.map((point, idx) => (
+                    <div key={`mission-pt-${idx}`} className="flex items-start gap-2.5">
+                      <span className="mt-2.5 w-6 shrink-0 font-mono text-[11.5px] font-bold text-[#7A5912] tabular-nums">
+                        {String(idx + 1).padStart(2, '0')}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <textarea
+                          rows={2}
+                          aria-label={`Mission point ${idx + 1}`}
+                          maxLength={BRANDING_LIMITS.missionPointMax}
+                          value={point}
+                          onChange={(e) =>
+                            setBrandingForm((prev) => ({
+                              ...prev,
+                              missionPoints: prev.missionPoints.map((item, i) =>
+                                i === idx ? e.target.value : item
+                              ),
+                            }))
+                          }
+                          placeholder={`Enter mission point ${idx + 1}...`}
+                          className="w-full resize-none rounded-lg border border-[#CBD5E1] bg-white px-3 py-2 leading-relaxed text-[#091729] focus:border-[#1E4FD6] focus:outline-none"
+                        />
+                        <p className="mt-0.5 text-right font-mono text-[10.5px] text-[#64748B] tabular-nums">
+                          {point.length}/{BRANDING_LIMITS.missionPointMax}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label={`Remove mission point ${idx + 1}`}
+                        disabled={
+                          brandingForm.missionPoints.length <= BRANDING_LIMITS.missionPointsMin
+                        }
+                        onClick={() =>
+                          setBrandingForm((prev) => ({
+                            ...prev,
+                            missionPoints: prev.missionPoints.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="mt-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#E2E8F0] bg-white text-[#64748B] transition-colors hover:border-rose-300 hover:text-rose-700 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                  <p className="text-[11px] text-[#64748B]">
+                    Maintain between {BRANDING_LIMITS.missionPointsMin} and{' '}
+                    {BRANDING_LIMITS.missionPointsMax} mission points (up to{' '}
+                    {BRANDING_LIMITS.missionPointMax} characters each).
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4">
+            <span className="text-[11.5px] text-[#64748B]">
+              Draft changes take effect only after clicking Save Branding &amp; Content.
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleLoadOfficialBrandingDefaults}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3.5 font-semibold text-[#0F233C] transition-colors hover:border-[#B68A2D] hover:bg-[#FBF6EA] disabled:opacity-50"
+              >
+                <RotateCcw className="h-3.5 w-3.5 text-[#7A5912]" />
+                <span>Load Official Defaults</span>
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-5 font-semibold text-white transition-colors hover:bg-[#183FA8] disabled:opacity-50"
+              >
+                <Save className="h-3.5 w-3.5" />
+                <span>{saving ? 'Saving...' : 'Save Branding & Content'}</span>
+              </button>
+            </div>
+          </div>
         </form>
       )}
 
@@ -964,38 +1810,153 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
         </form>
       )}
 
-      {/* 6. Reports & Excel Exports */}
+      {/* 6. Reports & Excel/CSV Exports */}
       {subTab === 'reports' && (
-        <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-          <div className="border-b border-[#E2E8F0] pb-4">
-            <h2 className="font-display text-base font-bold text-[#0F233C]">
-              Reports &amp; Excel (.xlsx) Exports
-            </h2>
-            <p className="text-xs text-[#64748B]">
-              Download real database-backed spreadsheets for authorised compliance and business reporting.
-            </p>
+        <div className="space-y-5 rounded-xl border border-[#E2E8F0] bg-white p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#E2E8F0] pb-4">
+            <div>
+              <h2 className="font-display text-base font-bold text-[#0F233C]">
+                Reports &amp; Exports (.xlsx / .csv)
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Live database-backed summaries and formula-safe exports for registrations, login activity, approved products, enquiries, and business leads.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                role="group"
+                aria-label="Report date range"
+                className="inline-flex rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-0.5"
+              >
+                {(['all', '7d', '30d', '90d'] as ReportRange[]).map((rangeKey) => (
+                  <button
+                    key={rangeKey}
+                    type="button"
+                    aria-pressed={reportRange === rangeKey}
+                    onClick={() => setReportRange(rangeKey)}
+                    className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      reportRange === rangeKey
+                        ? 'bg-[#0F233C] text-white'
+                        : 'text-[#475569] hover:text-[#0F233C]'
+                    }`}
+                  >
+                    {REPORT_RANGE_LABELS[rangeKey]}
+                  </button>
+                ))}
+              </div>
+              <button
+                type="button"
+                disabled={reportLoading}
+                onClick={() => {
+                  void loadReportData(true);
+                  void onRefreshAudit();
+                  void onRefreshUsers?.();
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 text-xs font-semibold text-[#0F233C] hover:border-[#1E4FD6] disabled:opacity-60"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${reportLoading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+
+          {reportError && (
+            <div
+              role="alert"
+              className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-900"
+            >
+              Some report sources could not be loaded: {reportError}
+            </div>
+          )}
+
+          {/* 5-Card Live Database Summary */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {[
               {
-                id: 'users' as const,
-                title: 'Registered Users & Companies',
-                desc: `${users.length} accounts with roles, contacts, KYC & login timestamps.`,
+                label: 'Registrations',
+                value: reportSummary.registrations.total,
+                sub: `${reportSummary.registrations.buyers} buyers · ${reportSummary.registrations.sellers} sellers · ${reportSummary.registrations.both} both · ${reportSummary.registrations.pending} pending`,
+                icon: <Users className="h-4 w-4 text-[#1E4FD6]" />,
               },
               {
-                id: 'listings' as const,
-                title: 'Product Listings Catalogue',
-                desc: `${listings.filter((l) => !l.isDeleted).length} listings with currency, trade terms & views.`,
+                label: 'Login Activity',
+                value: reportSummary.loginActivity.totalSessions,
+                sub: `${reportSummary.loginActivity.activeSessions} active · ${reportSummary.loginActivity.uniqueUsers} unique users`,
+                icon: <KeyRound className="h-4 w-4 text-[#1E4FD6]" />,
               },
               {
-                id: 'marketplace_bundle' as const,
+                label: 'Approved Products',
+                value: reportSummary.products.approvedActive,
+                sub: `${reportSummary.products.pending} pending · ${reportSummary.products.rejected} rejected · ${reportSummary.products.exportReady} export`,
+                icon: <Package className="h-4 w-4 text-emerald-700" />,
+              },
+              {
+                label: 'Enquiries & RFQs',
+                value: reportSummary.enquiries.total,
+                sub: `${reportSummary.enquiries.productInquiries} product · ${reportSummary.enquiries.requirements} RFQs · ${reportSummary.enquiries.quotations} quotes`,
+                icon: <MessageSquare className="h-4 w-4 text-[#1E4FD6]" />,
+              },
+              {
+                label: 'Business Leads',
+                value: reportSummary.businessLeads.total,
+                sub: `${reportSummary.businessLeads.businessInquiries} business · ${reportSummary.businessLeads.auctionLeads} auction leads`,
+                icon: <Briefcase className="h-4 w-4 text-[#7A5912]" />,
+              },
+            ].map((card) => (
+              <div
+                key={card.label}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#475569]">{card.label}</span>
+                  {card.icon}
+                </div>
+                <p className="mt-1.5 font-display text-2xl font-bold text-[#0F233C] tabular-nums">
+                  {card.value.toLocaleString('en-IN')}
+                </p>
+                <p className="mt-0.5 text-[11px] text-[#64748B]">{card.sub}</p>
+              </div>
+            ))}
+          </div>
+
+          {/* 6 Sanitized Export Cards (.xlsx + .csv) */}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                id: 'registrations' as const,
+                title: 'Registrations Report',
+                count: `${reportSummary.registrations.total} accounts`,
+                desc: 'Registered buyers, sellers, dual-role accounts, verification status, country, exporter flag, and join dates.',
+              },
+              {
+                id: 'login_activity' as const,
+                title: 'Login Activity & Sessions',
+                count: `${reportSummary.loginActivity.totalSessions} sessions`,
+                desc: 'Recorded login sessions with active/expired/logged-out state, timestamps, and unique user activity.',
+              },
+              {
+                id: 'products' as const,
+                title: 'Approved Products & Catalogue',
+                count: `${reportSummary.products.approvedActive} approved / ${reportSummary.products.total} total`,
+                desc: 'Approved active listings (plus full catalogue sheet in .xlsx) with currency, trade terms, views, and moderation state.',
+              },
+              {
+                id: 'enquiries' as const,
                 title: 'Enquiries, RFQs & Quotations',
-                desc: 'Multi-sheet workbook covering Buyer RFQs, Enquiries & B2B Quotations.',
+                count: `${reportSummary.enquiries.total} records`,
+                desc: 'Multi-sheet Excel workbook (or unified CSV) covering product enquiries, buyer RFQs, and formal quotations.',
+              },
+              {
+                id: 'business_leads' as const,
+                title: 'Business Leads Report',
+                count: `${reportSummary.businessLeads.total} leads`,
+                desc: 'Combines general business desk enquiries and industrial auction/disposal leads from actual database records.',
               },
               {
                 id: 'activity' as const,
                 title: 'Platform Activity Audit Log',
-                desc: `${activityLogs.length} server-recorded events with timestamps & actors.`,
+                count: `${filterByDateRange(activityLogs, (a) => a.createdAt, reportRange).length} events`,
+                desc: 'Recorded audit trail events with timestamps, actors, roles, company names, and record references.',
               },
             ].map((rep) => (
               <div
@@ -1003,20 +1964,37 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
                 className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4"
               >
                 <div>
-                  <FileSpreadsheet className="h-5 w-5 text-[#1E4FD6]" />
+                  <div className="flex items-center justify-between gap-2">
+                    <FileSpreadsheet className="h-5 w-5 text-[#1E4FD6]" />
+                    <span className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-[#0F233C] ring-1 ring-[#E2E8F0] tabular-nums">
+                      {rep.count}
+                    </span>
+                  </div>
                   <h3 className="mt-2 font-display text-sm font-bold text-[#0F233C]">
                     {rep.title}
                   </h3>
-                  <p className="mt-1 text-xs text-[#64748B]">{rep.desc}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#64748B]">{rep.desc}</p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => exportWorkbook(rep.id)}
-                  className="mt-4 inline-flex h-9 items-center justify-center gap-1.5 rounded-lg bg-[#0F233C] px-3 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  <span>Download .xlsx</span>
-                </button>
+                <div className="mt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={exportingKey !== null}
+                    onClick={() => void exportReport(rep.id, 'xlsx')}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#0F233C] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#1E4FD6] disabled:opacity-60"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>{exportingKey === `${rep.id}:xlsx` ? 'Exporting...' : '.xlsx'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={exportingKey !== null}
+                    onClick={() => void exportReport(rep.id, 'csv')}
+                    className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-3 text-xs font-semibold text-[#0F233C] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6] disabled:opacity-60"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    <span>{exportingKey === `${rep.id}:csv` ? 'Exporting...' : '.csv'}</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -1077,6 +2055,15 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
               )}
             </div>
           )}
+
+          {currentUserRole === 'admin' && import.meta.env.DEV && (
+            <AdminManagementReviewCard
+              onExportZip={handleExportZip}
+              exportingZip={saving}
+              onNotify={onNotify}
+              onError={onError}
+            />
+          )}
         </div>
       )}
 
@@ -1090,8 +2077,15 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
         <AdminUsersPermissionsTab
           users={users}
           currentUserRole={currentUserRole}
-          onUpdateStatus={onUpdateUserStatus}
-          onUpdateRoleAndPermissions={onUpdateUserRoleAndPermissions}
+          onUpdateStatus={async (userId, status) => {
+            await onUpdateUserStatus(userId, status);
+            await onRefreshUsers?.();
+          }}
+          onUpdateRoleAndPermissions={async (userId, role, permissions) => {
+            const updated = await onUpdateUserRoleAndPermissions(userId, role, permissions);
+            await onRefreshUsers?.();
+            return updated;
+          }}
           onNotify={onNotify}
           onError={onError}
         />
@@ -1168,7 +2162,9 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
                   setConfigForm({ ...configForm, freeLaunchPhase: e.target.checked })
                 }
               />
-              <span>Free Launch Phase Active (Zero listing fees &amp; zero commissions)</span>
+              <span>
+                Free Launch Phase Active — Initial 2–3 Months (Zero listing fees &amp; zero commissions)
+              </span>
             </label>
 
             <div className="flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5">
@@ -1177,7 +2173,7 @@ export const AdminWebsiteSettingsSection: React.FC<AdminWebsiteSettingsSectionPr
                   Paid Checkout, EMD &amp; Auction Bidding Modules
                 </p>
                 <p className="text-[11px] text-[#64748B]">
-                  Disabled during free launch phase while preserving historical code &amp; records.
+                  Disabled during the initial 2–3 month free launch phase while preserving historical code &amp; records.
                 </p>
               </div>
               <span className="rounded bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">

@@ -28,7 +28,17 @@ import { listingService, ListingFilterParams } from '../../services/listingServi
 import { ListingCard } from '../../components/marketplace/ListingCard';
 import { Pagination } from '../../components/common/Pagination';
 import { ListingCondition, ListingType, MarketplaceListing } from '../../types';
+import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
 import { formatMoney } from '../../utils/formatters';
+import {
+  CURRENCY_META,
+  getCountryCounts,
+  getPricePresets,
+  INCOTERMS_OPTIONS,
+  isExportListing,
+  TRADE_COUNTRIES,
+  TRADE_CURRENCIES,
+} from '../../utils/tradeUtils';
 
 const PAGE_SIZE = 12;
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -119,7 +129,7 @@ const buildFiltersFromParams = (params: URLSearchParams): FilterState => {
     manufacturer: params.get('manufacturer') || '',
     supplierType: params.get('supplierType') || 'all',
     verifiedOnly: params.get('verified') === 'true',
-    savedOnly: params.get('saved') === '1',
+    savedOnly: params.get('saved') === '1' || params.get('saved') === 'true',
     minPrice: params.get('minPrice') || '',
     maxPrice: params.get('maxPrice') || '',
     minQuantity: params.get('minQuantity') || '',
@@ -159,6 +169,9 @@ export const MarketplacePage: React.FC = () => {
   const { user } = useAuth();
   const {
     listings,
+    listingsLoading,
+    listingsError,
+    retryMarketplaceLoad,
     categories,
     compareIds,
     watchlist,
@@ -177,6 +190,7 @@ export const MarketplacePage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
+  const taglines = useMemo(() => getResolvedBrandTaglines(siteConfig), [siteConfig]);
 
   const initialSortParam = searchParams.get('sort');
   const validInitialSort: SortOption =
@@ -358,21 +372,23 @@ export const MarketplacePage: React.FC = () => {
   }, [activeBaseListings]);
 
   const countryOptions = useMemo(() => {
-    const set = new Set<string>([
-      'India',
-      'United Arab Emirates',
-      'United States',
-      'Germany',
-      'United Kingdom',
-      'Singapore',
-      'Saudi Arabia',
-    ]);
+    const set = new Set<string>(TRADE_COUNTRIES.map((c) => c.name));
     activeBaseListings.forEach((l) => {
       if (l.country) set.add(l.country);
       if (l.countryOfOrigin) set.add(l.countryOfOrigin);
     });
     return Array.from(set).sort();
   }, [activeBaseListings]);
+
+  const countryDiscoveryCounts = useMemo(
+    () => getCountryCounts(activeBaseListings).slice(0, 10),
+    [activeBaseListings]
+  );
+
+  const pricePresets = useMemo(
+    () => getPricePresets(draftFilters.currency),
+    [draftFilters.currency]
+  );
 
   const manufacturerSuggestions = useMemo(() => {
     const set = new Set<string>();
@@ -536,12 +552,8 @@ export const MarketplacePage: React.FC = () => {
       ) {
         return false;
       }
-      if (appliedFilters.exporterOnly) {
-        const isExport =
-          (item.tradeTerms && item.tradeTerms !== 'Local') ||
-          (item.currency && item.currency !== 'INR') ||
-          (item.country && item.country !== 'India');
-        if (!isExport) return false;
+      if (appliedFilters.exporterOnly && !isExportListing(item)) {
+        return false;
       }
       if (appliedFilters.type !== 'all' && item.listingType !== appliedFilters.type) return false;
       if (
@@ -1006,7 +1018,7 @@ export const MarketplacePage: React.FC = () => {
             }
             className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
-            <option value="all">All 12 Industry Verticals</option>
+            <option value="all">All {PRIMARY_CATEGORY_GROUPS.length} Industry Verticals</option>
             {PRIMARY_CATEGORY_GROUPS.map((grp) => (
               <option key={grp} value={grp}>
                 {grp}
@@ -1182,29 +1194,67 @@ export const MarketplacePage: React.FC = () => {
           </select>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className="block text-xs font-semibold text-[#0F233C]">Min Price</label>
-            <input
-              type="number"
-              min={0}
-              value={draftFilters.minPrice}
-              onChange={(e) => setDraftFilters({ ...draftFilters, minPrice: e.target.value })}
-              placeholder="0"
-              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-            />
+        <div>
+          <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className="block text-xs font-semibold text-[#0F233C]">
+                Min Price {draftFilters.currency !== 'all' ? `(${draftFilters.currency})` : ''}
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={draftFilters.minPrice}
+                onChange={(e) => setDraftFilters({ ...draftFilters, minPrice: e.target.value })}
+                placeholder="0"
+                className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-[#0F233C]">
+                Max Price {draftFilters.currency !== 'all' ? `(${draftFilters.currency})` : ''}
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={draftFilters.maxPrice}
+                onChange={(e) => setDraftFilters({ ...draftFilters, maxPrice: e.target.value })}
+                placeholder="Any"
+                className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+              />
+            </div>
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-[#0F233C]">Max Price</label>
-            <input
-              type="number"
-              min={0}
-              value={draftFilters.maxPrice}
-              onChange={(e) => setDraftFilters({ ...draftFilters, maxPrice: e.target.value })}
-              placeholder="Any"
-              className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 font-mono text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-            />
+          <div className="mt-2 grid grid-cols-2 gap-1.5">
+            {pricePresets.map((preset) => {
+              const isSelected =
+                draftFilters.minPrice === preset.min && draftFilters.maxPrice === preset.max;
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={isSelected}
+                  onClick={() =>
+                    setDraftFilters({
+                      ...draftFilters,
+                      minPrice: isSelected ? '' : preset.min,
+                      maxPrice: isSelected ? '' : preset.max,
+                    })
+                  }
+                  className={`rounded border px-2 py-1 text-[10.5px] font-semibold transition-colors ${
+                    isSelected
+                      ? 'border-[#1E4FD6] bg-[#EFF6FF] text-[#1E4FD6]'
+                      : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#1E4FD6]/50 hover:text-[#0F233C]'
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              );
+            })}
           </div>
+          {(draftFilters.minPrice || draftFilters.maxPrice) && draftFilters.currency === 'all' && (
+            <p className="mt-1.5 text-[10.5px] leading-snug text-[#64748B]">
+              Tip: select a currency below for exact cross-currency price filtering.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -1241,11 +1291,11 @@ export const MarketplacePage: React.FC = () => {
               className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All</option>
-              <option value="INR">INR (₹)</option>
-              <option value="USD">USD ($)</option>
-              <option value="EUR">EUR (€)</option>
-              <option value="AED">AED</option>
-              <option value="GBP">GBP (£)</option>
+              {TRADE_CURRENCIES.map((code) => (
+                <option key={code} value={code}>
+                  {code} ({CURRENCY_META[code].symbol})
+                </option>
+              ))}
             </select>
           </div>
           <div>
@@ -1256,12 +1306,11 @@ export const MarketplacePage: React.FC = () => {
               className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
             >
               <option value="all">All Terms</option>
-              <option value="Local">Local / Ex-Works</option>
-              <option value="FOB">FOB</option>
-              <option value="CIF">CIF</option>
-              <option value="EXW">EXW</option>
-              <option value="CFR">CFR</option>
-              <option value="DDP">DDP</option>
+              {INCOTERMS_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.code === 'Local' ? 'Local (Domestic)' : opt.code}
+                </option>
+              ))}
             </select>
           </div>
         </div>
@@ -1278,7 +1327,7 @@ export const MarketplacePage: React.FC = () => {
               : 'bg-[#0F233C] hover:bg-[#1E4FD6]'
           }`}
         >
-          {hasPendingSidebarChanges ? 'Apply Filters' : 'Apply Filters'}
+          {hasPendingSidebarChanges ? 'Apply Changes' : 'Apply Filters'}
         </button>
         <button
           type="button"
@@ -1340,12 +1389,15 @@ export const MarketplacePage: React.FC = () => {
 
           <div className="mt-3 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 GLOBAL E-MARKETPLACE · Domestic &amp; International B2B Trade
               </p>
               <h1 className="mt-1 font-display text-2xl font-extrabold tracking-tight text-[#091729] sm:text-3xl">
                 Industrial Products &amp; Materials Catalogue
               </h1>
+              <p className="mt-1 text-sm font-semibold text-[#7A5912] sm:text-[15px]">
+                {taglines.marketplace}
+              </p>
               <p className="mt-1.5 text-sm text-[#64748B]">
                 Showing{' '}
                 <span className="font-mono font-semibold text-[#091729] tabular-nums">
@@ -1380,7 +1432,55 @@ export const MarketplacePage: React.FC = () => {
         </div>
       </div>
 
-      <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8">
+        {/* Country-Based Quick Discovery & Saved Searches Bar */}
+        <div className="mb-3 flex items-center justify-between gap-3 overflow-x-auto rounded-md border border-[#E2E8F0] bg-white px-3 py-2 no-scrollbar">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="mr-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#0F233C] whitespace-nowrap">
+              <Globe className="h-3.5 w-3.5 text-[#1E4FD6]" />
+              <span>Country:</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => applyImmediatePatch({ country: 'all' })}
+              className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                appliedFilters.country === 'all'
+                  ? 'border-[#091729] bg-[#091729] text-white'
+                  : 'border-[#E2E8F0] bg-[#F8FAFC] text-[#334155] hover:border-[#1E4FD6]'
+              }`}
+            >
+              All ({activeBaseListings.length})
+            </button>
+            {countryDiscoveryCounts.map((item) => {
+              const active = appliedFilters.country.toLowerCase() === item.country.toLowerCase();
+              return (
+                <button
+                  key={item.country}
+                  type="button"
+                  onClick={() => applyImmediatePatch({ country: active ? 'all' : item.country })}
+                  className={`rounded border px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                    active
+                      ? 'border-[#1E4FD6] bg-[#EFF6FF] text-[#1E4FD6]'
+                      : 'border-[#E2E8F0] bg-white text-[#334155] hover:border-[#1E4FD6]'
+                  }`}
+                >
+                  {item.country}{' '}
+                  <span className="font-mono text-[10px] opacity-80 tabular-nums">
+                    ({item.count})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <Link
+            to="/saved"
+            className="hidden shrink-0 items-center gap-1 text-[11px] font-semibold text-[#1E4FD6] hover:underline whitespace-nowrap sm:inline-flex"
+          >
+            <Bookmark className="h-3 w-3" />
+            <span>Saved Searches{savedSearches.length > 0 ? ` (${savedSearches.length})` : ''}</span>
+          </Link>
+        </div>
+
         {/* Search Autocomplete + Collapsible Filters Toggle + Sort + Wishlist + View Switcher Bar */}
         <div className="mb-4 flex flex-col gap-3 rounded-md border border-[#E2E8F0] bg-white p-3 lg:flex-row lg:items-center lg:justify-between">
           <div ref={searchWrapRef} className="relative flex-1">
@@ -1837,7 +1937,7 @@ export const MarketplacePage: React.FC = () => {
               </Link>
             )}
 
-            {isFetchingServer && pagedListings.length === 0 ? (
+            {(listingsLoading || isFetchingServer) && pagedListings.length === 0 ? (
               <div
                 aria-label="Loading industrial listings"
                 className={
@@ -1857,6 +1957,20 @@ export const MarketplacePage: React.FC = () => {
                     <div className="skeleton-shimmer mt-5 h-8 w-full rounded-lg" />
                   </div>
                 ))}
+              </div>
+            ) : listingsError && pagedListings.length === 0 ? (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-10 text-center">
+                <h3 className="font-display text-lg font-bold text-[#091729]">
+                  Unable to Load Marketplace Catalogue
+                </h3>
+                <p className="mt-2 text-sm text-[#64748B]">{listingsError}</p>
+                <button
+                  type="button"
+                  onClick={() => void retryMarketplaceLoad()}
+                  className="mt-5 inline-flex items-center rounded-lg bg-[#1E4FD6] px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-[#1941B3]"
+                >
+                  Retry
+                </button>
               </div>
             ) : pagedListings.length === 0 ? (
               <div className="rounded-xl border border-[#E2E8F0] bg-white p-12 text-center">

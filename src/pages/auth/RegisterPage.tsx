@@ -5,6 +5,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { BrandLogo } from '../../components/common/BrandLogo';
 import { getDashboardPath } from '../../utils/rbac';
+import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
+import { formatAppErrorMessage } from '../../firebase';
 
 interface RegisterLocationState {
   from?: string;
@@ -12,8 +14,9 @@ interface RegisterLocationState {
 }
 
 export const RegisterPage: React.FC = () => {
-  const { register, signInWithGoogle } = useAuth();
-  const { toggleWatchlist, watchlist } = useMarketplace();
+  const { register, signInWithGoogle, profileSyncError } = useAuth();
+  const { ensureWatchlistItem, siteConfig } = useMarketplace();
+  const taglines = getResolvedBrandTaglines(siteConfig);
   const navigate = useNavigate();
   const location = useLocation();
   const locationState = (location.state as RegisterLocationState | null) || null;
@@ -105,13 +108,13 @@ export const RegisterPage: React.FC = () => {
         password: form.password,
       });
 
-      if (locationState?.pendingWishlistId && !watchlist.includes(locationState.pendingWishlistId)) {
-        toggleWatchlist(locationState.pendingWishlistId);
+      if (locationState?.pendingWishlistId) {
+        await ensureWatchlistItem(locationState.pendingWishlistId).catch(() => {});
       }
       navigate(locationState?.from || getDashboardPath(created.role), { replace: true });
     } catch (err) {
       setServerError(
-        (err as { message?: string }).message || 'Unable to complete registration. Please retry.'
+        formatAppErrorMessage(err, 'Unable to complete registration. Please retry.')
       );
     } finally {
       setLoading(false);
@@ -122,15 +125,34 @@ export const RegisterPage: React.FC = () => {
     setServerError('');
     setLoading(true);
     try {
-      const created = await signInWithGoogle(form.role);
-      if (locationState?.pendingWishlistId && !watchlist.includes(locationState.pendingWishlistId)) {
-        toggleWatchlist(locationState.pendingWishlistId);
+      const exportMarkets = form.exportMarkets
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const created = await signInWithGoogle(form.role, {
+        name: form.name.trim() || undefined,
+        companyName: form.companyName.trim() || undefined,
+        phone: form.phone.trim() || undefined,
+        gstin: form.gstin.trim().toUpperCase() || undefined,
+        pan: form.pan.trim().toUpperCase() || undefined,
+        city: form.city.trim() || undefined,
+        state: form.city.trim() ? form.state.trim() || undefined : undefined,
+        country: form.country.trim() || 'India',
+        businessType: form.businessType.trim() || undefined,
+        isExporter: form.isExporter || undefined,
+        iecCode: form.iecCode.trim().toUpperCase() || undefined,
+        exportMarkets: exportMarkets.length > 0 ? exportMarkets : undefined,
+      });
+      if (locationState?.pendingWishlistId) {
+        await ensureWatchlistItem(locationState.pendingWishlistId).catch(() => {});
       }
       navigate(locationState?.from || getDashboardPath(created.role), { replace: true });
     } catch (err) {
-      const msg = (err as { message?: string }).message || '';
-      if (!msg.includes('popup-closed-by-user')) {
-        setServerError(msg || 'Google registration could not be completed. Please retry.');
+      const rawMsg = (err as { message?: string }).message || '';
+      if (!rawMsg.includes('popup-closed-by-user') && !rawMsg.includes('cancelled-popup-request')) {
+        setServerError(
+          formatAppErrorMessage(err, 'Google registration could not be completed. Please retry.')
+        );
       }
     } finally {
       setLoading(false);
@@ -152,15 +174,20 @@ export const RegisterPage: React.FC = () => {
           <h1 className="font-display text-2xl font-extrabold text-[#0F233C]">
             Create Your GLOBAL E-MARKETPLACE Account
           </h1>
+          <p className="mt-1 text-sm font-semibold text-[#7A5912]">
+            {taglines.registration}
+          </p>
           <p className="mt-1.5 text-sm text-[#64748B]">
             Onboard your company for industrial machinery &amp; scrap sourcing, direct enquiries, RFQs, B2B quotations, and international trade.
           </p>
 
-          {(Object.keys(errors).length > 0 || serverError) && (
+          {(Object.keys(errors).length > 0 || serverError || profileSyncError) && (
             <div className="mt-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-800">
               <AlertCircle className="h-4 w-4 shrink-0" />
               <span>
-                {serverError || 'Please resolve the highlighted validation fields below.'}
+                {serverError ||
+                  profileSyncError ||
+                  'Please resolve the highlighted validation fields below.'}
               </span>
             </div>
           )}

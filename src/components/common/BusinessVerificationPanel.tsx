@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { enterpriseService } from '../../services/enterpriseService';
+import { openOrDownloadMedia } from '../../services/mediaResolver';
 import { uploadService } from '../../services/uploadService';
 import { VerificationRequest } from '../../types';
 import { formatDateTime } from '../../utils/formatters';
@@ -53,7 +54,10 @@ export const BusinessVerificationPanel: React.FC = () => {
     setFeedback(null);
     setUploading(true);
     try {
-      const uploaded = await uploadService.uploadAttachment(file);
+      const uploaded = await uploadService.uploadAttachment(file, {
+        visibility: 'private',
+        purpose: 'kyc_private',
+      });
       setDocumentUrls((prev) => [
         ...prev,
         { label: docLabel.trim() || uploaded.name, url: uploaded.url },
@@ -317,16 +321,22 @@ export const BusinessVerificationPanel: React.FC = () => {
                 {req.documentUrls.length > 0 && (
                   <div className="flex flex-wrap gap-2">
                     {req.documentUrls.map((d, i) => (
-                      <a
+                      <button
                         key={`${d.url}-${i}`}
-                        href={d.url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        type="button"
+                        onClick={() => {
+                          openOrDownloadMedia(d.url, d.label).catch((err) => {
+                            setFeedback({
+                              type: 'error',
+                              text: err instanceof Error ? err.message : 'Unable to open document.',
+                            });
+                          });
+                        }}
                         className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 py-1 font-medium text-[#1E4FD6] hover:border-[#1E4FD6]"
                       >
                         <span>{d.label}</span>
                         <ExternalLink className="h-3 w-3" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 )}

@@ -343,6 +343,25 @@
         "siteTitle": { "type": "string", "maxLength": 160 },
         "siteTagline": { "type": "string", "maxLength": 400 },
         "logoText": { "type": "string", "maxLength": 120 },
+        "brandTaglines": {
+          "type": "object",
+          "properties": {
+            "hero": { "type": "string", "maxLength": 160 },
+            "international": { "type": "string", "maxLength": 160 },
+            "marketplace": { "type": "string", "maxLength": 160 },
+            "registration": { "type": "string", "maxLength": 160 },
+            "footer": { "type": "string", "maxLength": 160 }
+          }
+        },
+        "visionTitle": { "type": "string", "maxLength": 100 },
+        "visionStatement": { "type": "string", "maxLength": 1200 },
+        "missionTitle": { "type": "string", "maxLength": 100 },
+        "missionPoints": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 10,
+          "items": { "type": "string", "maxLength": 320 }
+        },
         "banners": { "type": "array" },
         "featuredListingIds": { "type": "array" },
         "featuredCategorySlugs": { "type": "array" },

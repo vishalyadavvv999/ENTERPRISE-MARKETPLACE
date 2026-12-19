@@ -5,7 +5,6 @@ import type { StaffPermission, StaffRole, UserRole } from '../../src/types/index
 
 const FIREBASE_JWK_URL =
   'https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com';
-export const BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL = 'globaleauction47@gmail.com';
 
 interface FirebaseAppletConfig {
   projectId: string;
@@ -161,25 +160,7 @@ export async function resolveFirebaseStaffClaims(
   idToken: string,
   claims: VerifiedFirebaseClaims
 ): Promise<{ role: UserRole; permissions: StaffPermission[] }> {
-  if (
-    claims.email === BOOTSTRAPPED_FIREBASE_ADMIN_EMAIL &&
-    claims.email_verified === true
-  ) {
-    return {
-      role: 'admin',
-      permissions: [
-        'manage_auctions',
-        'manage_catalogues',
-        'verify_emd',
-        'manage_accounts',
-        'moderate_listings',
-        'manage_enquiries',
-        'manage_users',
-        'manage_content',
-        'view_reports',
-      ],
-    };
-  }
+  // Strictly UID-based: privileges are read only from Firestore admins/{claims.sub}.
 
   const { projectId, firestoreDatabaseId } = getFirebaseAppletConfig();
   if (!projectId) {

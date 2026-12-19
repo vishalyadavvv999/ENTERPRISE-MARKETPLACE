@@ -11,8 +11,8 @@ import {
   requirePermission,
 } from '../middleware/auth.ts';
 import { store } from '../db/store.ts';
-import { parseAuctionCatalogueDocument } from '../services/catalogueParser.ts';
 import { INDUSTRIAL_CATEGORIES } from '../../src/data/categories.ts';
+import { LEGACY_XLS_ERROR_MESSAGE } from '../../src/utils/csvUtils.ts';
 import type {
   AuctionLot,
   CatalogueDocument,
@@ -26,7 +26,7 @@ const __dirname = path.dirname(__filename);
 export const CATALOGUES_DIR = path.resolve(__dirname, '..', '..', 'uploads', 'catalogues');
 
 const MAX_CATALOGUE_BYTES = 12 * 1024 * 1024; // 12 MB
-const ALLOWED_EXTS = new Set(['.pdf', '.doc', '.docx', '.xls', '.xlsx', '.csv']);
+const ALLOWED_EXTS = new Set(['.pdf', '.doc', '.docx', '.xlsx', '.csv']);
 
 function sanitizeOriginalFileName(name: string): string {
   const base = path.basename(name || 'catalogue.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
@@ -52,8 +52,11 @@ function storeUploadedCatalogueFile(rawName: string, dataBase64: string): {
 } {
   const safeOriginalName = sanitizeOriginalFileName(rawName);
   const ext = path.extname(safeOriginalName).toLowerCase();
+  if (ext === '.xls') {
+    throw new Error(LEGACY_XLS_ERROR_MESSAGE);
+  }
   if (!ALLOWED_EXTS.has(ext)) {
-    throw new Error('Unsupported file extension. Please upload DOC, DOCX, XLS, XLSX, or PDF.');
+    throw new Error('Unsupported file extension. Please upload DOC, DOCX, XLSX, CSV, or PDF.');
   }
   const cleanBase64 = dataBase64.includes(',') ? dataBase64.split(',')[1] : dataBase64;
   const buffer = Buffer.from(cleanBase64, 'base64');
@@ -228,6 +231,7 @@ catalogueRouter.post(
       }
 
       const id = `catimp-${Date.now()}`;
+      const { parseAuctionCatalogueDocument } = await import('../services/catalogueParser.ts');
       const parsed = await parseAuctionCatalogueDocument({
         buffer: stored.buffer,
         fileName: stored.safeOriginalName,

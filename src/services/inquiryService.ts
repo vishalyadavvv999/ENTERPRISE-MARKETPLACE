@@ -13,6 +13,7 @@ import { db, handleFirestoreError, OperationType } from '../firebase';
 import type { MarketplaceListing, ProductInquiry } from '../types';
 import {
   clampStr,
+  dispatchValidatedNotification,
   hydrateUserFromFirestore,
   logActivityToFirestore,
   makeRecordId,
@@ -20,6 +21,10 @@ import {
   stripUndefined,
   toSafeId,
 } from './firestoreCore';
+import {
+  buildInquiryReplyNotification,
+  buildProductInquiryNotification,
+} from '../utils/notificationUtils';
 
 export interface CreateInquiryPayload {
   listingId: string;
@@ -90,18 +95,21 @@ export const inquiryService = {
       // Non-fatal if listing has legacy fields
     }
 
-    const notifId = makeRecordId('notif-inq');
-    await setDoc(doc(db, 'notifications', notifId), {
-      id: notifId,
-      userId: record.sellerId,
-      title: `New Buyer Enquiry · ${record.listingCode}`,
-      message: `${record.buyerCompany} enquired about "${record.listingTitle}".`,
-      timestamp: nowIso,
-      read: false,
-      type: 'inquiry',
-      targetRoute: '/dashboard/seller',
-      listingId: record.listingId,
-    }).catch(() => {});
+    if (record.sellerId && record.sellerId !== fbUser.uid) {
+      await dispatchValidatedNotification(
+        buildProductInquiryNotification({
+          id: makeRecordId('notif-inq'),
+          inquiryId: id,
+          sellerId: record.sellerId,
+          buyerId: fbUser.uid,
+          buyerCompany: record.buyerCompany,
+          listingId: record.listingId,
+          listingCode: record.listingCode,
+          listingTitle: record.listingTitle,
+          timestamp: nowIso,
+        })
+      );
+    }
 
     await logActivityToFirestore({
       actorId: fbUser.uid,
@@ -169,21 +177,25 @@ export const inquiryService = {
         replyMessage,
         status: nextStatus,
         repliedAt: nowIso,
+        updatedAt: nowIso,
       });
 
       const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
-      const repNotifId = makeRecordId('notif-rep');
-      await setDoc(doc(db, 'notifications', repNotifId), {
-        id: repNotifId,
-        userId: existing.buyerId,
-        title: `Seller Replied · ${existing.listingCode}`,
-        message: `${existing.sellerCompany} responded to your inquiry on "${existing.listingTitle}".`,
-        timestamp: nowIso,
-        read: false,
-        type: 'seller_response',
-        targetRoute: '/dashboard/buyer',
-        listingId: existing.listingId,
-      }).catch(() => {});
+      if (existing.buyerId && existing.buyerId !== fbUser.uid) {
+        await dispatchValidatedNotification(
+          buildInquiryReplyNotification({
+            id: makeRecordId('notif-rep'),
+            inquiryId: safeId,
+            buyerId: existing.buyerId,
+            sellerId: fbUser.uid,
+            sellerCompany: existing.sellerCompany,
+            listingId: existing.listingId,
+            listingCode: existing.listingCode,
+            listingTitle: existing.listingTitle,
+            timestamp: nowIso,
+          })
+        );
+      }
 
       await logActivityToFirestore({
         actorId: fbUser.uid,
@@ -198,7 +210,7 @@ export const inquiryService = {
         details: `Replied to buyer inquiry ${safeId} (${existing.buyerCompany}) — status: ${nextStatus}.`,
       });
 
-      return { ...existing, replyMessage, status: nextStatus };
+      return { ...existing, replyMessage, status: nextStatus, updatedAt: nowIso };
     } catch (error) {
       handleFirestoreError(error, OperationType.UPDATE, `productInquiries/${safeId}`);
     }

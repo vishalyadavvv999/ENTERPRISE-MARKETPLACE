@@ -29,9 +29,27 @@ import type {
   UserRole,
   UserSession,
 } from '../types';
-import { ROLE_DEFAULT_PERMISSIONS, isStaffRole } from '../utils/rbac';
+import {
+  ROLE_DEFAULT_PERMISSIONS,
+  isStaffRole,
+  normalizeAccountStatus,
+  normalizeUserRole,
+} from '../utils/rbac';
+import {
+  buildOwnerPrivateContactBackfill,
+  buildOwnerProfileBackfill,
+  clampNonEmpty,
+  firstNonEmptyString,
+  resolveNewUserProfileDefaults,
+  serializeByUid,
+  waitForActiveAuthFlow,
+} from '../utils/authSyncCoordinator';
+import {
+  DEFAULT_BRANDING_CONTENT,
+  DEFAULT_BRAND_TAGLINES,
+  pickLegacySiteConfigFields,
+} from '../utils/brandingUtils';
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'globaleauction47@gmail.com';
 export const VALID_ID_REGEX = /^[a-zA-Z0-9_-]+$/;
 
 export function toSafeId(raw: string, prefix = 'id'): string {
@@ -79,12 +97,6 @@ export function toIsoString(val: unknown, fallback = new Date().toISOString()): 
     if (Number.isFinite(secs)) return new Date(secs * 1000).toISOString();
   }
   return fallback;
-}
-
-export function isBootstrappedAdminFbUser(fbUser?: FirebaseUser | null): boolean {
-  return Boolean(
-    fbUser?.emailVerified && fbUser.email?.trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL
-  );
 }
 
 export function requireCurrentFirebaseUser(): FirebaseUser {
@@ -170,7 +182,7 @@ export const DEFAULT_SITE_CONFIG_DOC: SiteConfig = {
     'construction-equipment',
   ],
   siteTitle: 'GLOBAL E-MARKETPLACE',
-  siteTagline: 'Free Industrial & International B2B Trade Directory for Buyers, Sellers & Exporters',
+  siteTagline: DEFAULT_BRAND_TAGLINES.hero,
   aboutContent:
     'GLOBAL E-MARKETPLACE connects manufacturers, industrial suppliers, scrap recyclers, traders, and global buyers on an intuitive, free-launch B2B discovery and quotation platform.',
   marketplacePolicy:
@@ -180,6 +192,11 @@ export const DEFAULT_SITE_CONFIG_DOC: SiteConfig = {
   financialModulesEnabled: false,
   externalAuctionUrl: 'https://www.globaleauctions.in',
   updatedAt: new Date().toISOString(),
+  brandTaglines: { ...DEFAULT_BRANDING_CONTENT.brandTaglines },
+  visionTitle: DEFAULT_BRANDING_CONTENT.visionTitle,
+  visionStatement: DEFAULT_BRANDING_CONTENT.visionStatement,
+  missionTitle: DEFAULT_BRANDING_CONTENT.missionTitle,
+  missionPoints: [...DEFAULT_BRANDING_CONTENT.missionPoints],
 };
 
 export const DEFAULT_MONETIZATION_DOC: MonetizationSettings = {
@@ -418,20 +435,18 @@ export function combineFirestoreUser(
   adminData?: Record<string, unknown>,
   options?: { fbUser?: FirebaseUser | null; enforceTrustedAdmin?: boolean }
 ): User {
-  const rawAdminRole = adminData?.role as UserRole | undefined;
-  const rawProfileRole = profileData.role as UserRole | undefined;
-  const isTrustedBootstrap = isBootstrappedAdminFbUser(options?.fbUser);
+  const hasAdminRole = typeof adminData?.role === 'string' && adminData.role.trim().length > 0;
+  const normalizedAdminRole = hasAdminRole ? normalizeUserRole(adminData?.role) : undefined;
+  const normalizedProfileRole = normalizeUserRole(profileData.role, 'buyer');
 
   let role: UserRole;
-  if (rawAdminRole && isStaffRole(rawAdminRole)) {
-    role = rawAdminRole;
-  } else if (isTrustedBootstrap) {
-    role = 'admin';
-  } else if (options?.enforceTrustedAdmin && isStaffRole(rawProfileRole)) {
-    // Never grant Admin/Staff portal access from a plain users/{uid} label without an /admins/{uid} record or verified bootstrap token
+  if (normalizedAdminRole && isStaffRole(normalizedAdminRole)) {
+    role = normalizedAdminRole;
+  } else if (options?.enforceTrustedAdmin && isStaffRole(normalizedProfileRole)) {
+    // Never grant Admin/Staff portal access from a plain users/{uid} label without an /admins/{uid} record
     role = 'buyer';
   } else {
-    role = (rawProfileRole || 'buyer') as UserRole;
+    role = normalizedProfileRole;
   }
 
   const permissions = Array.isArray(adminData?.permissions)
@@ -446,22 +461,31 @@ export function combineFirestoreUser(
 
   return {
     id: uid,
-    name: clampStr(profileData.displayName, 120, 'Enterprise Member'),
-    email: clampStr(privateData?.email || adminData?.email, 160, ''),
+    name: firstNonEmptyString(profileData.displayName, profileData.name, 'Enterprise Member').slice(
+      0,
+      120
+    ),
+    email: firstNonEmptyString(privateData?.email, adminData?.email, profileData.email)
+      .slice(0, 160)
+      .toLowerCase(),
     phone: clampStr(privateData?.phone, 32, ''),
-    companyName: clampStr(profileData.companyName, 160, 'Enterprise Business'),
+    companyName: firstNonEmptyString(
+      profileData.companyName,
+      profileData.company,
+      'Enterprise Business'
+    ).slice(0, 160),
     gstin: clampStr(privateData?.gstin, 20, ''),
     pan: clampStr(privateData?.pan, 16, ''),
     city: clampStr(profileData.city, 80, ''),
     state: clampStr(profileData.state, 80, ''),
-    country: clampStr(profileData.country, 80, 'India') || 'India',
+    country: firstNonEmptyString(profileData.country, 'India').slice(0, 80),
     isExporter: Boolean(profileData.isExporter),
     iecCode: clampStr(profileData.iecCode, 32, '') || undefined,
     exportMarkets: Array.isArray(profileData.exportMarkets)
       ? (profileData.exportMarkets as string[])
       : [],
     role,
-    status: (profileData.status as User['status']) || (isStaffRole(role) ? 'verified' : 'pending'),
+    status: normalizeAccountStatus(profileData.status, isStaffRole(role) ? 'verified' : 'pending'),
     verificationStatus:
       (profileData.verificationStatus as User['verificationStatus']) ||
       (isStaffRole(role) ? 'approved' : 'unverified'),
@@ -486,31 +510,16 @@ export function combineFirestoreUser(
   };
 }
 
-export async function refreshBootstrapAdminClaimsIfNeeded(fbUser?: FirebaseUser | null): Promise<void> {
-  if (!fbUser) return;
-  if (fbUser.email?.trim().toLowerCase() !== BOOTSTRAPPED_ADMIN_EMAIL) return;
-  if (!fbUser.emailVerified) {
-    await fbUser.reload().catch(() => {});
-  }
-  if (fbUser.emailVerified) {
-    const tokenRes = await fbUser.getIdTokenResult().catch(() => null);
-    if (!tokenRes || tokenRes.claims?.email_verified !== true) {
-      await fbUser.getIdToken(true).catch(() => {});
-    }
-  }
-}
+const repairedPrivateContactUids = new Set<string>();
 
 export async function hydrateUserFromFirestore(
   uid: string,
-  fbUser?: FirebaseUser | null
+  fbUser?: FirebaseUser | null,
+  options?: { allowCreateIfMissing?: boolean }
 ): Promise<User | null> {
   if (!VALID_ID_REGEX.test(uid)) return null;
   const userPath = `users/${uid}`;
   const isCurrentSession = Boolean(fbUser && fbUser.uid === uid);
-
-  if (isCurrentSession) {
-    await refreshBootstrapAdminClaimsIfNeeded(fbUser);
-  }
 
   try {
     const [userSnap, privateSnap, adminSnap] = await Promise.all([
@@ -520,23 +529,41 @@ export async function hydrateUserFromFirestore(
     ]);
 
     if (!userSnap.exists()) {
-      if (isCurrentSession && fbUser) {
+      if (isCurrentSession && fbUser && options?.allowCreateIfMissing !== false) {
         return ensureUserDocsInFirestore(fbUser);
       }
       return null;
     }
 
     const userData = userSnap.data();
-    const isBootstrapSession = isCurrentSession && isBootstrappedAdminFbUser(fbUser);
+
+    // One-time best-effort repair when users/{uid} exists without private/contact
+    // so the user's email appears in Admin User Management without requiring re-login.
     if (
-      isBootstrapSession &&
+      isCurrentSession &&
       fbUser &&
-      (!adminSnap?.exists() ||
-        userData.role !== 'admin' ||
-        userData.status !== 'verified' ||
-        userData.verificationStatus !== 'approved')
+      privateSnap &&
+      !privateSnap.exists() &&
+      !repairedPrivateContactUids.has(uid)
     ) {
-      return ensureUserDocsInFirestore(fbUser);
+      repairedPrivateContactUids.add(uid);
+      const fallbackEmail = firstNonEmptyString(
+        fbUser.email,
+        userData.email,
+        `${uid}@users.globaleauctions.in`
+      )
+        .slice(0, 160)
+        .toLowerCase();
+      if (fallbackEmail.length >= 3) {
+        await setDoc(doc(db, 'users', uid, 'private', 'contact'), {
+          uid,
+          email: fallbackEmail,
+          phone: '',
+          gstin: '',
+          pan: '',
+          updatedAt: serverTimestamp(),
+        }).catch(() => {});
+      }
     }
 
     const combined = combineFirestoreUser(
@@ -577,190 +604,91 @@ export interface EnsureUserProfileInput {
 
 export async function ensureUserDocsInFirestore(
   fbUser: FirebaseUser,
-  input?: EnsureUserProfileInput
+  input?: EnsureUserProfileInput,
+  options?: { insideAuthFlow?: boolean; onCreated?: () => void }
 ): Promise<User> {
   const uid = fbUser.uid;
   if (!VALID_ID_REGEX.test(uid)) {
     throw new Error('Invalid Firebase UID.');
   }
 
-  await refreshBootstrapAdminClaimsIfNeeded(fbUser);
-
-  const email = clampStr(
-    fbUser.email || input?.email,
-    160,
-    `${uid}@users.globaleauctions.in`
-  ).toLowerCase();
-  const bootstrappedAdmin =
-    Boolean(fbUser.emailVerified) && email === BOOTSTRAPPED_ADMIN_EMAIL;
-
-  const userRef = doc(db, 'users', uid);
-  const privateRef = doc(db, 'users', uid, 'private', 'contact');
-  const adminRef = doc(db, 'admins', uid);
-
-  let existingUserSnap;
-  try {
-    existingUserSnap = await getDoc(userRef);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+  // Wait for any active explicit registration/sign-in flow before creating a bare doc
+  if (!options?.insideAuthFlow) {
+    await waitForActiveAuthFlow();
   }
 
-  const nowIso = new Date().toISOString();
+  return serializeByUid(uid, async () => {
+    const userRef = doc(db, 'users', uid);
+    const privateRef = doc(db, 'users', uid, 'private', 'contact');
+    const adminRef = doc(db, 'admins', uid);
 
-  if (!existingUserSnap.exists()) {
-    const requestedRole =
-      input?.role === 'seller' || input?.role === 'both' ? input.role : 'buyer';
-    const safeRole: UserRole = bootstrappedAdmin ? 'admin' : requestedRole;
+    let existingUserSnap;
+    let existingAdminSnap;
+    try {
+      [existingUserSnap, existingAdminSnap] = await Promise.all([
+        getDoc(userRef),
+        getDoc(adminRef).catch(() => null),
+      ]);
+    } catch (error) {
+      handleFirestoreError(error, OperationType.GET, `users/${uid}`);
+    }
 
-    const displayName = clampStr(
-      input?.name || fbUser.displayName,
-      120,
-      email.split('@')[0] || 'Enterprise Member'
-    );
-    const companyName = clampStr(
-      input?.companyName || (bootstrappedAdmin ? 'GLOBAL E-AUCTION PRIVATE LIMITED' : ''),
-      160,
-      `${displayName} Enterprises`
-    );
+    // Strictly UID-based: never auto-create /admins/{uid} or escalate based on email.
+    const authorizedAdminData = existingAdminSnap?.exists() ? existingAdminSnap.data() : undefined;
+    const authorizedAdminRole =
+      typeof authorizedAdminData?.role === 'string' && authorizedAdminData.role.trim().length > 0
+        ? normalizeUserRole(authorizedAdminData.role)
+        : undefined;
+    const isAuthorizedStaff = Boolean(authorizedAdminRole && isStaffRole(authorizedAdminRole));
+    const isAuthorizedAdmin = authorizedAdminRole === 'admin';
 
-    const profilePayload = stripUndefined({
+    const resolvedDefaults = resolveNewUserProfileDefaults({
       uid,
-      displayName,
-      companyName,
-      city: clampStr(input?.city, 80, bootstrappedAdmin ? 'New Delhi' : ''),
-      state: clampStr(input?.state, 80, bootstrappedAdmin ? 'Delhi NCR' : ''),
-      country: clampStr(input?.country, 80, 'India') || 'India',
-      role: safeRole,
-      status: bootstrappedAdmin ? 'verified' : 'pending',
-      verificationStatus: bootstrappedAdmin ? 'approved' : 'unverified',
-      businessType: clampStr(
-        input?.businessType,
-        160,
-        bootstrappedAdmin
-          ? 'Official E-Auction & Industrial Marketplace Platform'
-          : safeRole === 'both'
-          ? 'Integrated Industrial Buyer & Seller'
-          : safeRole === 'seller'
-          ? 'Industrial Machinery & Scrap Supplier'
-          : 'Industrial Raw Material & Machinery Buyer'
-      ),
-      yearEstablished: String(new Date().getFullYear()),
-      aboutCompany: `${companyName} on GLOBAL E-MARKETPLACE.`,
-      categoriesHandled: [],
-      isExporter: Boolean(input?.isExporter),
-      iecCode: clampStr(input?.iecCode, 32, '') || undefined,
-      exportMarkets: Array.isArray(input?.exportMarkets) ? input!.exportMarkets.slice(0, 20) : [],
-      subscriptionPlanId: 'plan-free',
-      subscriptionPlanName: 'Free Marketplace Plan',
-      featuredProfile: false,
-      emdBalance: 0,
-      joinedDate: nowIso.slice(0, 10),
-      lastLoginAt: nowIso,
-      lastActiveAt: nowIso,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+      fbEmail: fbUser.email,
+      fbDisplayName: fbUser.displayName,
+      input,
+      isAuthorizedAdmin,
+      isAuthorizedStaff,
     });
+    const email = resolvedDefaults.email;
+    const nowIso = new Date().toISOString();
 
-    try {
-      await setDoc(userRef, profilePayload);
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${uid}`);
-    }
+    if (!existingUserSnap.exists()) {
+      const profilePayload = stripUndefined({
+        uid,
+        displayName: resolvedDefaults.displayName,
+        companyName: resolvedDefaults.companyName,
+        city: resolvedDefaults.city,
+        state: resolvedDefaults.state,
+        country: resolvedDefaults.country,
+        role: resolvedDefaults.role,
+        status: isAuthorizedStaff ? 'verified' : 'pending',
+        verificationStatus: isAuthorizedStaff ? 'approved' : 'unverified',
+        businessType: resolvedDefaults.businessType,
+        yearEstablished: String(new Date().getFullYear()),
+        aboutCompany: `${resolvedDefaults.companyName} on GLOBAL E-MARKETPLACE.`,
+        categoriesHandled: [],
+        isExporter: Boolean(input?.isExporter),
+        iecCode: firstNonEmptyString(input?.iecCode).toUpperCase().slice(0, 32) || undefined,
+        exportMarkets: Array.isArray(input?.exportMarkets) ? input.exportMarkets.slice(0, 20) : [],
+        subscriptionPlanId: 'plan-free',
+        subscriptionPlanName: 'Free Marketplace Plan',
+        featuredProfile: false,
+        emdBalance: 0,
+        joinedDate: nowIso.slice(0, 10),
+        lastLoginAt: nowIso,
+        lastActiveAt: nowIso,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
 
-    if (bootstrappedAdmin) {
       try {
-        await setDoc(adminRef, {
-          uid,
-          role: 'admin',
-          email,
-          permissions: ROLE_DEFAULT_PERMISSIONS.admin,
-          grantedAt: serverTimestamp(),
-        });
+        await setDoc(userRef, profilePayload);
+        options?.onCreated?.();
       } catch (error) {
-        handleFirestoreError(error, OperationType.CREATE, `admins/${uid}`);
+        handleFirestoreError(error, OperationType.CREATE, `users/${uid}`);
       }
-    }
 
-    try {
-      await setDoc(
-        privateRef,
-        stripUndefined({
-          uid,
-          email,
-          phone: clampStr(input?.phone, 32, ''),
-          gstin: clampStr(input?.gstin, 20, '').toUpperCase(),
-          pan: clampStr(input?.pan, 16, '').toUpperCase(),
-          updatedAt: serverTimestamp(),
-        })
-      );
-    } catch (error) {
-      handleFirestoreError(error, OperationType.CREATE, `users/${uid}/private/contact`);
-    }
-  } else {
-    const existingData = existingUserSnap.data();
-    if (bootstrappedAdmin) {
-      const adminSnap = await getDoc(adminRef).catch(() => null);
-      if (!adminSnap?.exists() || adminSnap.data()?.role !== 'admin') {
-        try {
-          await setDoc(adminRef, {
-            uid,
-            role: 'admin',
-            email,
-            permissions: ROLE_DEFAULT_PERMISSIONS.admin,
-            grantedAt: serverTimestamp(),
-          });
-        } catch (error) {
-          handleFirestoreError(error, OperationType.CREATE, `admins/${uid}`);
-        }
-      }
-      if (
-        existingData.role !== 'admin' ||
-        existingData.status !== 'verified' ||
-        existingData.verificationStatus !== 'approved'
-      ) {
-        try {
-          await setDoc(
-            userRef,
-            {
-              uid,
-              displayName: clampStr(existingData.displayName || fbUser.displayName, 120, 'Super Admin'),
-              companyName: clampStr(
-                existingData.companyName,
-                160,
-                'GLOBAL E-AUCTION PRIVATE LIMITED'
-              ),
-              role: 'admin',
-              status: 'verified',
-              verificationStatus: 'approved',
-              permissions: ROLE_DEFAULT_PERMISSIONS.admin,
-              lastLoginAt: nowIso,
-              lastActiveAt: nowIso,
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        } catch (error) {
-          handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
-        }
-      }
-    } else {
-      try {
-        await setDoc(
-          userRef,
-          {
-            lastLoginAt: nowIso,
-            lastActiveAt: nowIso,
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      } catch {
-        // Non-fatal login timestamp touch
-      }
-    }
-
-    const privateSnap = await getDoc(privateRef).catch(() => null);
-    if (!privateSnap?.exists()) {
       try {
         await setDoc(
           privateRef,
@@ -776,19 +704,122 @@ export async function ensureUserDocsInFirestore(
       } catch (error) {
         handleFirestoreError(error, OperationType.CREATE, `users/${uid}/private/contact`);
       }
+    } else {
+      const existingData = existingUserSnap.data() as Record<string, unknown>;
+      if (
+        isAuthorizedAdmin &&
+        (existingData.role !== 'admin' ||
+          existingData.status !== 'verified' ||
+          existingData.verificationStatus !== 'approved')
+      ) {
+        const adminPerms = Array.isArray(authorizedAdminData?.permissions)
+          ? authorizedAdminData.permissions
+          : ROLE_DEFAULT_PERMISSIONS.admin;
+        try {
+          await setDoc(
+            userRef,
+            {
+              uid,
+              displayName: firstNonEmptyString(
+                existingData.displayName,
+                existingData.name,
+                fbUser.displayName,
+                'Super Admin'
+              ).slice(0, 120),
+              companyName: firstNonEmptyString(
+                existingData.companyName,
+                existingData.company,
+                'GLOBAL E-AUCTION PRIVATE LIMITED'
+              ).slice(0, 160),
+              role: 'admin',
+              status: 'verified',
+              verificationStatus: 'approved',
+              permissions: adminPerms,
+              lastLoginAt: nowIso,
+              lastActiveAt: nowIso,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } catch (error) {
+          handleFirestoreError(error, OperationType.UPDATE, `users/${uid}`);
+        }
+      } else {
+        const ownerBackfill = input ? buildOwnerProfileBackfill(existingData, input, email) : {};
+        try {
+          await setDoc(
+            userRef,
+            {
+              ...ownerBackfill,
+              lastLoginAt: nowIso,
+              lastActiveAt: nowIso,
+              updatedAt: serverTimestamp(),
+            },
+            { merge: true }
+          );
+        } catch (err) {
+          if (Object.keys(ownerBackfill).length > 0) {
+            console.warn('Could not backfill placeholder user profile fields:', err);
+          }
+          // Non-fatal login timestamp touch
+        }
+      }
+
+      const privateSnap = await getDoc(privateRef).catch(() => null);
+      if (privateSnap && !privateSnap.exists()) {
+        try {
+          await setDoc(
+            privateRef,
+            stripUndefined({
+              uid,
+              email,
+              phone: clampStr(input?.phone, 32, ''),
+              gstin: clampStr(input?.gstin, 20, '').toUpperCase(),
+              pan: clampStr(input?.pan, 16, '').toUpperCase(),
+              updatedAt: serverTimestamp(),
+            })
+          );
+        } catch (error) {
+          handleFirestoreError(error, OperationType.CREATE, `users/${uid}/private/contact`);
+        }
+      } else if (privateSnap?.exists()) {
+        const privateBackfill = buildOwnerPrivateContactBackfill(
+          privateSnap.data() as Record<string, unknown>,
+          input,
+          email
+        );
+        if (Object.keys(privateBackfill).length > 0) {
+          try {
+            await setDoc(
+              privateRef,
+              {
+                ...privateBackfill,
+                updatedAt: serverTimestamp(),
+              },
+              { merge: true }
+            );
+          } catch (err) {
+            console.warn('Could not backfill private contact fields:', err);
+          }
+        }
+      }
     }
-  }
 
-  const hydrated = await hydrateUserFromFirestore(uid, fbUser);
-  if (!hydrated) {
-    throw new Error('Unable to load user profile from Firestore.');
-  }
+    const hydrated = await hydrateUserFromFirestore(uid, fbUser, { allowCreateIfMissing: false });
+    if (!hydrated) {
+      throw new Error('Unable to load user profile from Firestore.');
+    }
 
-  if (hydrated.role === 'seller' || hydrated.role === 'both') {
-    await syncPublicSellerProfile(hydrated).catch(() => {});
-  }
+    // Current Firestore rules allow non-staff owners to write publicSellers only while status == 'pending'.
+    if (
+      (hydrated.role === 'seller' || hydrated.role === 'both') &&
+      (isAuthorizedStaff || hydrated.status === 'pending')
+    ) {
+      await syncPublicSellerProfile(hydrated).catch(() => {});
+    }
 
-  return hydrated;
+    return hydrated;
+  });
 }
 
 export async function syncPublicSellerProfile(user: User): Promise<void> {
@@ -796,11 +827,11 @@ export async function syncPublicSellerProfile(user: User): Promise<void> {
   if (user.role !== 'seller' && user.role !== 'both' && user.role !== 'admin') return;
   const payload = stripUndefined({
     sellerId: user.id,
-    name: clampStr(user.name, 120, 'Verified Seller'),
-    companyName: clampStr(user.companyName, 160, 'Industrial Enterprise'),
+    name: clampNonEmpty(user.name, 120, 'Verified Seller'),
+    companyName: clampNonEmpty(user.companyName, 160, 'Industrial Enterprise'),
     city: clampStr(user.city, 80, ''),
     state: clampStr(user.state, 80, ''),
-    country: clampStr(user.country, 80, 'India'),
+    country: clampNonEmpty(user.country, 80, 'India'),
     role: user.role === 'seller' || user.role === 'both' ? user.role : 'seller',
     status: user.status || 'pending',
     isExporter: Boolean(user.isExporter),
@@ -855,6 +886,28 @@ export async function logActivityToFirestore(
   } catch (err) {
     console.warn('Could not persist activity log:', err);
     return null;
+  }
+}
+
+export interface NotificationDispatchResult {
+  ok: boolean;
+  id: string;
+  error?: string;
+}
+
+export async function dispatchValidatedNotification(
+  payload: object & { id: string }
+): Promise<NotificationDispatchResult> {
+  try {
+    await setDoc(
+      doc(db, 'notifications', payload.id),
+      stripUndefined(payload as Record<string, unknown>)
+    );
+    return { ok: true, id: payload.id };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Unable to persist notification.';
+    console.warn(`Notification dispatch failed (${payload.id}):`, err);
+    return { ok: false, id: payload.id, error: message };
   }
 }
 
@@ -921,16 +974,13 @@ export async function seedMarketplaceDefaultsIfNeeded(): Promise<boolean> {
     return false;
   }
 
-  // Only staff/admin have write privilege for global reference collections
-  const isBootstrap = isBootstrappedAdminFbUser(fbUser);
-  if (!isBootstrap) {
-    const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
-    if (!adminSnap?.exists()) return false;
-  }
+  // Only staff/admin UIDs with an /admins/{uid} record have write privilege
+  const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
+  if (!adminSnap?.exists()) return false;
 
   // Seed core singletons only if missing (non-destructive)
   const singletons: [string, unknown][] = [
-    ['main', DEFAULT_SITE_CONFIG_DOC],
+    ['main', pickLegacySiteConfigFields(DEFAULT_SITE_CONFIG_DOC)],
     ['settings', DEFAULT_MONETIZATION_DOC],
     ['contactInfo', DEFAULT_CONTACT_INFO_DOC],
     ['paymentConfig', DEFAULT_PAYMENT_CONFIG_DOC],

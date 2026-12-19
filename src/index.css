@@ -39,6 +39,17 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid #1E4FD6;
+    outline-offset: 2px;
+  }
 }
 
 .uppercase {
@@ -69,6 +80,24 @@
   animation: shimmerSweep 1.5s infinite linear;
 }
 
+@keyframes heroProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.hero-progress-bar {
+  transform-origin: left center;
+  animation: heroProgressFill 5000ms linear forwards;
+}
+
+.hero-progress-paused {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -76,5 +105,9 @@
   .skeleton-shimmer {
     animation: none;
     background: #EDF1F7;
+  }
+  .hero-progress-bar {
+    animation: none;
+    transform: scaleX(1);
   }
 }

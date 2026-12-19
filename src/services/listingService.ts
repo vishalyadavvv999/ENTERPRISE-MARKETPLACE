@@ -11,8 +11,18 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
-import { INDUSTRIAL_CATEGORIES } from '../data/categories';
-import { INITIAL_LISTINGS } from '../data/mockListings';
+import {
+  INDUSTRIAL_CATEGORIES,
+  mergeSystemCategories,
+  resolveCategoryFromList,
+} from '../data/categories';
+import {
+  MAX_LISTING_PAYLOAD_BYTES,
+  estimateJsonPayloadBytes,
+  pickAllowedListingFields,
+  sanitizeListingUpdatesForActor,
+  validateListingPayloadSize,
+} from '../utils/listingUtils';
 import type {
   AttachmentFile,
   Category,
@@ -24,14 +34,15 @@ import type {
 } from '../types';
 import {
   clampStr,
+  dispatchValidatedNotification,
   hydrateUserFromFirestore,
-  isBootstrappedAdminFbUser,
   logActivityToFirestore,
   makeRecordId,
   requireCurrentFirebaseUser,
   stripUndefined,
   toSafeId,
 } from './firestoreCore';
+import { buildValidatedNotificationRecord } from '../utils/notificationUtils';
 
 export interface ListingFilterParams {
   q?: string;
@@ -149,91 +160,17 @@ export type UpdateListingPayload = Partial<
   >
 >;
 
-const ALLOWED_LISTING_FIELDS: (keyof MarketplaceListing | 'updatedAt' | 'auctionLeadId' | 'catalogueImportId')[] = [
-  'id',
-  'listingCode',
-  'title',
-  'categoryId',
-  'categorySlug',
-  'categoryName',
-  'subcategory',
-  'materialType',
-  'manufacturer',
-  'supplierType',
-  'listingType',
-  'condition',
-  'price',
-  'priceUnit',
-  'negotiable',
-  'quantity',
-  'unit',
-  'city',
-  'state',
-  'country',
-  'countryOfOrigin',
-  'location',
-  'hsnCode',
-  'hsCode',
-  'moq',
-  'deliveryLeadTime',
-  'currency',
-  'tradeTerms',
-  'gstNumber',
-  'gstApplicable',
-  'description',
-  'specifications',
-  'images',
-  'documents',
-  'sku',
-  'minStockAlert',
-  'visualMotif',
-  'sellerId',
-  'sellerName',
-  'sellerCompany',
-  'sellerCity',
-  'sellerPhone',
-  'sellerEmail',
-  'sellerVerified',
-  'featured',
-  'boostedUntil',
-  'isSponsored',
-  'isHomepagePromoted',
-  'moderationStatus',
-  'moderationNote',
-  'status',
-  'views',
-  'inquiriesCount',
-  'isFreeListing',
-  'showPhonePublicly',
-  'showEmailPublicly',
-  'allowWhatsappContact',
-  'expiresAt',
-  'auctionSubmissionStatus',
-  'auctionLeadId',
-  'catalogueImportId',
-  'linkedAuctionId',
-  'isDeleted',
-  'deletedAt',
-  'deletedBy',
-  'createdAt',
-  'updatedAt',
-];
-
-export function pickAllowedListingFields(raw: Record<string, unknown>): Record<string, unknown> {
-  const allowedSet = new Set<string>(ALLOWED_LISTING_FIELDS as string[]);
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    if (allowedSet.has(k) && v !== undefined) {
-      out[k] = v;
-    }
-  }
-  return stripUndefined(out);
-}
+export {
+  MAX_LISTING_PAYLOAD_BYTES,
+  estimateJsonPayloadBytes,
+  pickAllowedListingFields,
+  sanitizeListingUpdatesForActor,
+  validateListingPayloadSize,
+};
 
 async function isCurrentUserStaff(): Promise<boolean> {
   const fbUser = auth.currentUser;
   if (!fbUser) return false;
-  if (isBootstrappedAdminFbUser(fbUser)) return true;
   const adminSnap = await getDoc(doc(db, 'admins', fbUser.uid)).catch(() => null);
   return Boolean(adminSnap?.exists());
 }
@@ -241,12 +178,13 @@ async function isCurrentUserStaff(): Promise<boolean> {
 async function resolveCategoryMeta(slug: string): Promise<Category> {
   const cleanSlug = clampStr(slug, 80, 'machinery');
   const catsSnap = await getDocs(query(collection(db, 'categories'), limit(80))).catch(() => null);
-  const categories: Category[] =
+  const categories: Category[] = mergeSystemCategories(
     catsSnap && !catsSnap.empty
       ? catsSnap.docs.map((d) => d.data() as Category)
-      : INDUSTRIAL_CATEGORIES;
+      : INDUSTRIAL_CATEGORIES
+  );
   return (
-    categories.find((c) => c.slug === cleanSlug) ||
+    resolveCategoryFromList(cleanSlug, categories) ||
     categories[0] || {
       id: 'cat-machinery',
       slug: cleanSlug,
@@ -473,13 +411,6 @@ export const listingService = {
         raw = Array.from(merged.values());
       }
 
-      if (raw.length === 0) {
-        const seedSnap = await getDoc(doc(db, 'siteConfig', '_seedMeta')).catch(() => null);
-        if (!seedSnap?.exists()) {
-          raw = [...INITIAL_LISTINGS];
-        }
-      }
-
       return applyListingFilters(raw, params, fbUser?.uid || null, isStaff);
     } catch (error) {
       handleFirestoreError(error, OperationType.LIST, 'listings');
@@ -494,11 +425,6 @@ export const listingService = {
       const snap = await getDoc(ref);
       if (snap.exists()) {
         item = snap.data() as MarketplaceListing;
-      } else {
-        const seedSnap = await getDoc(doc(db, 'siteConfig', '_seedMeta')).catch(() => null);
-        if (!seedSnap?.exists()) {
-          item = INITIAL_LISTINGS.find((l) => l.id === safeId) || null;
-        }
       }
     } catch (error) {
       handleFirestoreError(error, OperationType.GET, `listings/${safeId}`);
@@ -576,7 +502,7 @@ export const listingService = {
       visualMotif: cat.motif || 'machinery',
       sellerId: fbUser.uid,
       sellerName: clampStr(user.name, 120, 'Seller'),
-      sellerCompany: clampStr(user.companyName, 160, 'Verified Supplier'),
+      sellerCompany: clampStr(user.companyName, 160, 'Industrial Supplier'),
       sellerCity: clampStr(payload.city || user.city, 80, 'Mumbai'),
       sellerPhone: payload.showPhonePublicly === false ? '' : clampStr(user.phone, 32, ''),
       sellerEmail: payload.showEmailPublicly === false ? '' : clampStr(user.email, 160, ''),
@@ -601,10 +527,13 @@ export const listingService = {
       throw new Error('Product title must be at least 3 characters.');
     }
 
-    const sanitized = pickAllowedListingFields({
-      ...record,
-      updatedAt: nowIso,
-    } as unknown as Record<string, unknown>);
+    const sanitized = stripUndefined(
+      pickAllowedListingFields({
+        ...record,
+        updatedAt: nowIso,
+      } as unknown as Record<string, unknown>)
+    );
+    validateListingPayloadSize(sanitized);
 
     try {
       await setDoc(doc(db, 'listings', id), sanitized);
@@ -624,26 +553,33 @@ export const listingService = {
       action: record.status === 'draft' ? 'LISTING_DRAFTED' : 'LISTING_CREATED',
       entityType: 'listing',
       entityId: id,
-      details: `Posted "${record.title}" (${record.listingCode}) · ${record.quantity} ${record.unit} @ ₹${record.price.toLocaleString('en-IN')}.`,
+      details: `Posted "${record.title}" (${record.listingCode}) · ${record.quantity} ${record.unit} @ ${record.price > 0 ? `${record.currency} ${record.price.toLocaleString('en-IN')}` : 'Price on Request'}.`,
     });
 
-    const notifId = makeRecordId('notif-lst');
-    await setDoc(doc(db, 'notifications', notifId), {
-      id: notifId,
-      userId: fbUser.uid,
-      title:
-        record.moderationStatus === 'pending'
-          ? `Listing Submitted · ${record.listingCode}`
-          : `Listing Live · ${record.listingCode}`,
-      message:
-        record.moderationStatus === 'pending'
-          ? `"${record.title}" was saved to Firestore and is queued for Admin moderation.`
-          : `"${record.title}" is now published live on GLOBAL E-MARKETPLACE.`,
-      timestamp: nowIso,
-      read: false,
-      type: 'system',
-      targetRoute: `/listing/${id}`,
-    }).catch(() => {});
+    await dispatchValidatedNotification(
+      buildValidatedNotificationRecord({
+        id: makeRecordId('notif-lst'),
+        userId: fbUser.uid,
+        senderUid: fbUser.uid,
+        eventType: 'listing_submitted',
+        relatedCollection: 'listings',
+        relatedId: id,
+        title:
+          record.moderationStatus === 'pending'
+            ? `Listing Submitted · ${record.listingCode}`
+            : `Listing Live · ${record.listingCode}`,
+        message:
+          record.moderationStatus === 'pending'
+            ? `"${record.title}" was saved to Firestore and is queued for Admin moderation.`
+            : `"${record.title}" is now published live on GLOBAL E-MARKETPLACE.`,
+        timestamp: nowIso,
+        type: 'system',
+        targetRoute: `/listing/${id}`,
+        listingId: id,
+        entityType: 'listing',
+        entityId: id,
+      })
+    );
 
     return record;
   },
@@ -698,27 +634,27 @@ export const listingService = {
         categoryId: cat.id,
         categorySlug: cat.slug,
         categoryName: cat.name,
+        listingType: cat.listingType,
         visualMotif: cat.motif,
       };
     }
 
-    const safeUpdates: Record<string, unknown> = { ...updates, ...nextCategoryPatch };
-    if (!isStaff) {
-      delete safeUpdates.moderationStatus;
-      delete safeUpdates.moderationNote;
-      delete safeUpdates.featured;
-      delete safeUpdates.isSponsored;
-      delete safeUpdates.isHomepagePromoted;
-    }
+    const safeUpdates = sanitizeListingUpdatesForActor(
+      { ...updates, ...nextCategoryPatch },
+      isStaff
+    );
 
-    const merged = pickAllowedListingFields({
-      ...existing,
-      ...safeUpdates,
-      id: existing.id,
-      sellerId: existing.sellerId,
-      createdAt: existing.createdAt,
-      updatedAt: nowIso,
-    });
+    const merged = stripUndefined(
+      pickAllowedListingFields({
+        ...existing,
+        ...safeUpdates,
+        id: existing.id,
+        sellerId: existing.sellerId,
+        createdAt: existing.createdAt,
+        updatedAt: nowIso,
+      })
+    );
+    validateListingPayloadSize(merged);
 
     try {
       await setDoc(ref, merged);
@@ -726,44 +662,58 @@ export const listingService = {
       handleFirestoreError(error, OperationType.UPDATE, `listings/${safeId}`);
     }
 
+    const appliedModerationStatus = isStaff
+      ? (safeUpdates.moderationStatus as MarketplaceListing['moderationStatus'] | undefined)
+      : undefined;
+    const appliedModerationNote = isStaff
+      ? (safeUpdates.moderationNote as string | undefined)
+      : undefined;
+
     await logActivityToFirestore({
       actorId: fbUser.uid,
       actorName: actor?.name || fbUser.displayName || 'User',
       actorRole: actor?.role || (isStaff ? 'admin' : 'seller'),
       activityType:
-        updates.moderationStatus === 'approved'
+        appliedModerationStatus === 'approved'
           ? 'LISTING_APPROVED'
-          : updates.moderationStatus === 'rejected'
+          : appliedModerationStatus === 'rejected'
           ? 'LISTING_REJECTED'
           : 'LISTING_UPDATED',
       recordId: safeId,
       status: 'success',
       action:
-        updates.moderationStatus === 'approved'
+        appliedModerationStatus === 'approved'
           ? 'LISTING_APPROVED'
-          : updates.moderationStatus === 'rejected'
+          : appliedModerationStatus === 'rejected'
           ? 'LISTING_REJECTED'
           : 'LISTING_UPDATED',
       entityType: 'listing',
       entityId: safeId,
-      details: `Updated listing "${existing.title}" (${existing.listingCode})${updates.moderationStatus ? ` -> moderation: ${updates.moderationStatus}` : ''}.`,
+      details: `Updated listing "${existing.title}" (${existing.listingCode})${appliedModerationStatus ? ` -> moderation: ${appliedModerationStatus}` : ''}.`,
     });
 
-    if (updates.moderationStatus && existing.sellerId) {
-      const modNotifId = makeRecordId('notif-mod');
-      await setDoc(doc(db, 'notifications', modNotifId), {
-        id: modNotifId,
-        userId: existing.sellerId,
-        title: `Listing ${updates.moderationStatus === 'approved' ? 'Approved' : 'Moderation Update'} · ${existing.listingCode}`,
-        message:
-          updates.moderationStatus === 'approved'
-            ? `"${existing.title}" has been approved and is now live on the marketplace.`
-            : `"${existing.title}" moderation status changed to ${updates.moderationStatus}.${updates.moderationNote ? ` Note: ${updates.moderationNote}` : ''}`,
-        timestamp: nowIso,
-        read: false,
-        type: 'approval',
-        targetRoute: `/listing/${safeId}`,
-      }).catch(() => {});
+    if (appliedModerationStatus && existing.sellerId) {
+      await dispatchValidatedNotification(
+        buildValidatedNotificationRecord({
+          id: makeRecordId('notif-mod'),
+          userId: existing.sellerId,
+          senderUid: fbUser.uid,
+          eventType: 'listing_moderation',
+          relatedCollection: 'listings',
+          relatedId: safeId,
+          title: `Listing ${appliedModerationStatus === 'approved' ? 'Approved' : 'Moderation Update'} · ${existing.listingCode}`,
+          message:
+            appliedModerationStatus === 'approved'
+              ? `"${existing.title}" has been approved and is now live on the marketplace.`
+              : `"${existing.title}" moderation status changed to ${appliedModerationStatus}.${appliedModerationNote ? ` Note: ${appliedModerationNote}` : ''}`,
+          timestamp: nowIso,
+          type: 'approval',
+          targetRoute: `/listing/${safeId}`,
+          listingId: safeId,
+          entityType: 'listing',
+          entityId: safeId,
+        })
+      );
     }
 
     return merged as unknown as MarketplaceListing;
@@ -824,14 +774,16 @@ export const listingService = {
         const snap = await getDoc(ref);
         if (!snap.exists()) return;
         const existing = snap.data() as MarketplaceListing;
-        const merged = pickAllowedListingFields({
-          ...existing,
-          isDeleted: true,
-          status: 'paused',
-          deletedAt: new Date().toISOString(),
-          deletedBy: fbUser.uid,
-          updatedAt: new Date().toISOString(),
-        });
+        const merged = stripUndefined(
+          pickAllowedListingFields({
+            ...existing,
+            isDeleted: true,
+            status: 'paused',
+            deletedAt: new Date().toISOString(),
+            deletedBy: fbUser.uid,
+            updatedAt: new Date().toISOString(),
+          })
+        );
         await setDoc(ref, merged);
       }
       await logActivityToFirestore({

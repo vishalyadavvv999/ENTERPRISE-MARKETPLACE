@@ -27,7 +27,11 @@ import { HeroCarousel } from '../../components/home/HeroCarousel';
 import { ScrollReveal } from '../../components/common/MotionPrimitives';
 import { ListingCard } from '../../components/marketplace/ListingCard';
 import { AdminContactCard } from '../../components/common/AdminContactCard';
+import { VisionMissionSection } from '../../components/common/VisionMissionSection';
+import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
 import { formatDateShort, formatMoney } from '../../utils/formatters';
+import { isStaffRole } from '../../utils/rbac';
+import { getCountryCounts, isExportListing } from '../../utils/tradeUtils';
 
 interface SignatureVerticalSpec {
   id: string;
@@ -134,6 +138,9 @@ export const HomePage: React.FC = () => {
   const { user } = useAuth();
   const {
     listings,
+    listingsLoading,
+    listingsError,
+    retryMarketplaceLoad,
     categories,
     openRequirements,
     monetizationSettings,
@@ -144,6 +151,7 @@ export const HomePage: React.FC = () => {
   } = useMarketplace();
 
   const [activeFeaturedTab, setActiveFeaturedTab] = useState<FeaturedTab>('featured');
+  const [hubDiscoveryTab, setHubDiscoveryTab] = useState<'cities' | 'countries'>('cities');
   const [verifiedSellers, setVerifiedSellers] = useState<VerifiedSellerSummary[]>([]);
   const prefersReducedMotion = useReducedMotion();
 
@@ -159,6 +167,7 @@ export const HomePage: React.FC = () => {
   const [enqSuccessCode, setEnqSuccessCode] = useState('');
 
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
+  const taglines = useMemo(() => getResolvedBrandTaglines(siteConfig), [siteConfig]);
 
   useEffect(() => {
     if (user) {
@@ -212,9 +221,33 @@ export const HomePage: React.FC = () => {
   }, [categories, activeListings]);
 
   const additionalCategories = useMemo(
-    () => categories.filter((c) => !SIGNATURE_SLUGS.has(c.slug)).slice(0, 12),
+    () => categories.filter((c) => !SIGNATURE_SLUGS.has(c.slug)),
     [categories]
   );
+
+  const rfqLinkTo = !user
+    ? '/register'
+    : user.role === 'both'
+    ? '/dashboard/both?mode=buyer&tab=requirements'
+    : user.role === 'buyer'
+    ? '/dashboard/buyer?tab=requirements'
+    : isStaffRole(user.role)
+    ? '/dashboard/admin?tab=marketplace'
+    : '/marketplace';
+
+  const getSupplyRfqLink = (categorySlug: string) => {
+    if (!user) return '/register';
+    if (user.role === 'seller') return '/dashboard/seller?tab=dashboard';
+    if (user.role === 'both') return '/dashboard/both?mode=seller&tab=dashboard';
+    return `/marketplace?category=${encodeURIComponent(categorySlug)}`;
+  };
+
+  const savedLinkTo =
+    user?.role === 'both'
+      ? '/dashboard/both?mode=buyer&tab=saved'
+      : user?.role === 'buyer'
+      ? '/dashboard/buyer?tab=saved'
+      : '/saved';
 
   // Featured Products (prioritize admin-curated featuredListingIds from siteConfig)
   const featuredProducts = useMemo(() => {
@@ -268,16 +301,15 @@ export const HomePage: React.FC = () => {
       .slice(0, 6);
   }, [activeListings]);
 
-  // International & Export-Ready Products
+  // International & Export-Ready Products (strictly explicit export/international listings)
   const exportReadyProducts = useMemo(() => {
-    const explicit = activeListings.filter(
-      (l) =>
-        (l.tradeTerms && l.tradeTerms !== 'Local') ||
-        (l.currency && l.currency !== 'INR') ||
-        (l.country && l.country !== 'India')
-    );
-    return (explicit.length >= 4 ? explicit : activeListings).slice(0, 4);
+    return activeListings.filter(isExportListing).slice(0, 4);
   }, [activeListings]);
+
+  const countryDiscoveryCounts = useMemo(
+    () => getCountryCounts(activeListings).slice(0, 8),
+    [activeListings]
+  );
 
   const fallbackVerifiedSellers = useMemo<VerifiedSellerSummary[]>(() => {
     const map = new Map<string, VerifiedSellerSummary>();
@@ -296,13 +328,13 @@ export const HomePage: React.FC = () => {
           companyName: item.sellerCompany,
           city: item.city,
           state: item.state,
-          gstin: 'Verified Business',
+          gstin: '',
           status: 'verified',
           role: 'seller',
           joinedDate: item.createdAt,
-          businessType: 'Verified Industrial Supplier',
-          yearEstablished: '2016',
-          aboutCompany: `Verified supplier listing ${item.categoryName} and industrial assets from ${item.city}.`,
+          businessType: item.supplierType || 'Industrial Supplier',
+          yearEstablished: '',
+          aboutCompany: `Listing ${item.categoryName} and industrial assets from ${item.city}.`,
           categoriesHandled: [item.categoryName],
           activeListingsCount: 1,
         });
@@ -316,10 +348,14 @@ export const HomePage: React.FC = () => {
     return source.filter((s) => s.status === 'verified').slice(0, 4);
   }, [verifiedSellers, fallbackVerifiedSellers]);
 
-  const activeOpenRfqs = useMemo(
-    () => openRequirements.filter((r) => r.status === 'open').slice(0, 6),
+  const allOpenRfqs = useMemo(
+    () => openRequirements.filter((r) => r.status === 'open'),
     [openRequirements]
   );
+
+  const totalOpenRfqsCount = allOpenRfqs.length;
+
+  const activeOpenRfqs = useMemo(() => allOpenRfqs.slice(0, 6), [allOpenRfqs]);
 
   const highlightAuctionServices = useMemo(() => OFFICIAL_AUCTION_SERVICES.slice(0, 4), []);
 
@@ -446,7 +482,7 @@ export const HomePage: React.FC = () => {
               <div className="flex flex-1 flex-col justify-between rounded-xl border border-[#DCE3ED] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)]">
                 <div>
                   <div className="flex items-center justify-between gap-2 border-b border-[#E2E8F0] pb-2.5">
-                    <span className="text-[11px] font-bold tracking-wide text-[#B68A2D] uppercase">
+                    <span className="text-[11px] font-bold tracking-wide text-[#7A5912] uppercase">
                       Direct Trade Desk
                     </span>
                     <span className="font-mono text-[11px] font-semibold text-[#1E4FD6]">
@@ -469,14 +505,14 @@ export const HomePage: React.FC = () => {
 
                     <div className="grid grid-cols-2 gap-2">
                       <Link
-                        to={user ? '/dashboard/buyer?tab=requirements' : '/register'}
+                        to={rfqLinkTo}
                         className="flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE3ED] bg-[#F8FAFC] px-2.5 text-[11.5px] font-semibold text-[#091729] transition-colors hover:border-[#1E4FD6] hover:text-[#1E4FD6]"
                       >
                         <ClipboardList className="h-3.5 w-3.5 text-[#1E4FD6]" />
                         <span>Post RFQ</span>
                       </Link>
                       <Link
-                        to={user ? '/dashboard/buyer?tab=watchlist' : '/marketplace?saved=true'}
+                        to={savedLinkTo}
                         className="flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-[#DCE3ED] bg-[#F8FAFC] px-2.5 text-[11.5px] font-semibold text-[#091729] transition-colors hover:border-[#B68A2D] hover:text-[#091729]"
                       >
                         <Heart className="h-3.5 w-3.5 text-[#B68A2D]" />
@@ -502,7 +538,7 @@ export const HomePage: React.FC = () => {
                         {leadRfq.quantity} {leadRfq.unit} · {leadRfq.city}
                       </span>
                       <Link
-                        to={`/marketplace?category=${encodeURIComponent(leadRfq.categorySlug)}`}
+                        to={getSupplyRfqLink(leadRfq.categorySlug)}
                         className="font-bold text-[#1E4FD6] hover:underline"
                       >
                         Quote →
@@ -552,29 +588,29 @@ export const HomePage: React.FC = () => {
 
       {/* Live Marketplace Summary Strip (Database-Driven Counts) */}
       <section className="border-b border-[#E2E8F0] bg-white">
-        <div className="mx-auto grid max-w-[1440px] grid-cols-2 divide-x divide-y divide-[#E2E8F0] sm:grid-cols-4 sm:divide-y-0">
+        <div className="mx-auto grid max-w-[1440px] grid-cols-2 divide-x divide-y divide-[#E2E8F0] lg:grid-cols-4 lg:divide-y-0">
           <div className="px-5 py-3.5 sm:px-7">
-            <p className="text-xs font-medium text-[#64748B]">Listing Policy</p>
-            <p className="mt-0.5 font-mono text-base font-bold text-[#B68A2D] tabular-nums sm:text-lg">
+            <p className="text-xs font-medium text-[#64748B]">Listing Policy (First 2–3 Months)</p>
+            <p className="mt-0.5 font-mono text-base font-bold text-[#7A5912] tabular-nums sm:text-lg">
               {monetizationSettings.freeLaunchPhase ? '₹0 Free Launch' : 'Active Trade'}
             </p>
           </div>
           <div className="px-5 py-3.5 sm:px-7">
-            <p className="text-xs font-medium text-[#64748B]">Active Verified Products</p>
+            <p className="text-xs font-medium text-[#64748B]">Active Approved Products</p>
             <p className="mt-0.5 font-mono text-base font-bold text-[#091729] tabular-nums sm:text-lg">
-              {activeListings.length} Products
+              {activeListings.length} {activeListings.length === 1 ? 'Product' : 'Products'}
             </p>
           </div>
           <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Industrial Categories</p>
             <p className="mt-0.5 font-mono text-base font-bold text-[#091729] tabular-nums sm:text-lg">
-              {categories.length} Verticals
+              {categories.length} {categories.length === 1 ? 'Vertical' : 'Verticals'}
             </p>
           </div>
           <div className="px-5 py-3.5 sm:px-7">
             <p className="text-xs font-medium text-[#64748B]">Open Buyer RFQs</p>
             <p className="mt-0.5 font-mono text-base font-bold text-[#1E4FD6] tabular-nums sm:text-lg">
-              {openRequirements.filter((r) => r.status === 'open').length} Requirements
+              {totalOpenRfqsCount} {totalOpenRfqsCount === 1 ? 'Requirement' : 'Requirements'}
             </p>
           </div>
         </div>
@@ -585,7 +621,7 @@ export const HomePage: React.FC = () => {
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 Core Industrial Sectors
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
@@ -667,35 +703,77 @@ export const HomePage: React.FC = () => {
 
             <div className="lg:col-span-4 lg:border-l lg:border-[#E2E8F0] lg:pl-7">
               <div className="flex items-center justify-between gap-2 pb-2.5">
-                <h3 className="font-display text-sm font-bold text-[#091729]">
-                  Regional Supply Hubs
-                </h3>
+                <div className="flex items-center gap-3" role="tablist" aria-label="Discover products by location">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={hubDiscoveryTab === 'cities'}
+                    onClick={() => setHubDiscoveryTab('cities')}
+                    className={`border-b-2 pb-0.5 font-display text-sm font-bold transition-colors ${
+                      hubDiscoveryTab === 'cities'
+                        ? 'border-[#091729] text-[#091729]'
+                        : 'border-transparent text-[#64748B] hover:text-[#091729]'
+                    }`}
+                  >
+                    Indian Hubs
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={hubDiscoveryTab === 'countries'}
+                    onClick={() => setHubDiscoveryTab('countries')}
+                    className={`border-b-2 pb-0.5 font-display text-sm font-bold transition-colors ${
+                      hubDiscoveryTab === 'countries'
+                        ? 'border-[#091729] text-[#091729]'
+                        : 'border-transparent text-[#64748B] hover:text-[#091729]'
+                    }`}
+                  >
+                    Countries
+                  </button>
+                </div>
                 <Link
                   to="/marketplace"
-                  className="text-xs font-semibold text-[#1E4FD6] hover:underline"
+                  className="text-xs font-semibold text-[#1E4FD6] hover:underline whitespace-nowrap"
                 >
-                  All Cities →
+                  {hubDiscoveryTab === 'cities' ? 'All Cities →' : 'All Markets →'}
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1">
-                {INDUSTRIAL_HUB_CITIES.map((item) => {
-                  const cityCount = activeListings.filter((l) =>
-                    l.city.toLowerCase().includes(item.city.toLowerCase())
-                  ).length;
-                  return (
+              {hubDiscoveryTab === 'cities' ? (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                  {INDUSTRIAL_HUB_CITIES.map((item) => {
+                    const cityCount = activeListings.filter((l) =>
+                      l.city.toLowerCase().includes(item.city.toLowerCase())
+                    ).length;
+                    return (
+                      <Link
+                        key={item.city}
+                        to={`/marketplace?city=${encodeURIComponent(item.city)}`}
+                        className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
+                      >
+                        <span className="truncate">{item.city}</span>
+                        <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
+                          {cityCount}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-1">
+                  {countryDiscoveryCounts.map((item) => (
                     <Link
-                      key={item.city}
-                      to={`/marketplace?city=${encodeURIComponent(item.city)}`}
+                      key={item.country}
+                      to={`/marketplace?country=${encodeURIComponent(item.country)}`}
                       className="flex items-center justify-between gap-2 border-b border-[#E2E8F0]/70 py-1.5 text-xs font-medium text-[#334155] transition-colors hover:text-[#1E4FD6]"
                     >
-                      <span className="truncate">{item.city}</span>
+                      <span className="truncate">{item.country}</span>
                       <span className="font-mono text-[11px] text-[#64748B] tabular-nums">
-                        {cityCount}
+                        {item.count}
                       </span>
                     </Link>
-                  );
-                })}
-              </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </ScrollReveal>
@@ -706,12 +784,15 @@ export const HomePage: React.FC = () => {
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-4 lg:flex-row lg:items-end">
             <div>
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 Curated B2B Procurement
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
                 Featured Industrial Products
               </h2>
+              <p className="mt-1 text-sm font-semibold text-[#7A5912]">
+                {taglines.marketplace}
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -770,11 +851,50 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {displayedFeaturedProducts.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
-            ))}
-          </div>
+          {listingsLoading && activeListings.length === 0 ? (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-white p-4">
+                  <div className="skeleton-shimmer aspect-[4/3] w-full rounded-lg" />
+                  <div className="skeleton-shimmer mt-4 h-4 w-3/4 rounded" />
+                  <div className="skeleton-shimmer mt-2 h-3 w-1/2 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : listingsError && activeListings.length === 0 ? (
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-5 text-xs text-amber-950">
+              <div>
+                <p className="font-bold">Unable to load marketplace inventory</p>
+                <p className="mt-0.5 text-amber-800">{listingsError}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void retryMarketplaceLoad()}
+                className="rounded-lg bg-[#091729] px-4 py-2 font-semibold text-white hover:bg-[#1E4FD6]"
+              >
+                Retry Loading Products
+              </button>
+            </div>
+          ) : displayedFeaturedProducts.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-8 text-center">
+              <p className="text-sm font-medium text-[#64748B]">
+                No approved active industrial products available right now.
+              </p>
+              <Link
+                to="/post-ad"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1941B3]"
+              >
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span>Post Free Product</span>
+              </Link>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {displayedFeaturedProducts.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          )}
         </ScrollReveal>
       </section>
 
@@ -799,11 +919,26 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {latestProducts.map((listing) => (
-              <ListingCard key={`latest-${listing.id}`} listing={listing} />
-            ))}
-          </div>
+          {listingsLoading && latestProducts.length === 0 ? (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {[1, 2, 3, 4].map((idx) => (
+                <div key={idx} className="overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                  <div className="skeleton-shimmer aspect-[4/3] w-full rounded-lg" />
+                  <div className="skeleton-shimmer mt-4 h-4 w-3/4 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : latestProducts.length === 0 ? (
+            <p className="mt-6 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 text-center text-xs text-[#64748B]">
+              New approved listings will appear here as sellers publish inventory.
+            </p>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {latestProducts.map((listing) => (
+                <ListingCard key={`latest-${listing.id}`} listing={listing} />
+              ))}
+            </div>
+          )}
         </ScrollReveal>
       </section>
 
@@ -814,11 +949,12 @@ export const HomePage: React.FC = () => {
             {/* Editorial Machinery Highlight Panel */}
             <div className="flex flex-col justify-between overflow-hidden rounded-xl border border-[#1B3554] bg-[#091729] text-white shadow-sm lg:col-span-4">
               <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-[#B68A2D]/30">
-                <img
-                  src={WORKSHOP_VMC_IMAGE}
-                  alt="Precision automotive workshop operating a VMC CNC machining center"
-                  referrerPolicy="no-referrer"
-                  className="h-full w-full object-cover"
+                <AssetVisual
+                  imageUrl={WORKSHOP_VMC_IMAGE}
+                  title="Precision automotive workshop operating a VMC CNC machining center"
+                  motif="machinery"
+                  auctionCode="CNC / VMC"
+                  className="h-full w-full"
                 />
                 <div
                   className="absolute inset-0 bg-gradient-to-t from-[#091729]/90 via-transparent to-transparent"
@@ -886,10 +1022,31 @@ export const HomePage: React.FC = () => {
             </div>
 
             {/* Live Machinery Cards */}
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:col-span-8">
-              {machineryProducts.map((listing) => (
-                <ListingCard key={listing.id} listing={listing} />
-              ))}
+            <div className="lg:col-span-8">
+              {machineryProducts.length === 0 ? (
+                <div className="flex h-full min-h-[260px] flex-col items-center justify-center rounded-xl border border-[#E2E8F0] bg-white p-8 text-center">
+                  <p className="text-sm font-semibold text-[#091729]">
+                    No machinery listings published yet
+                  </p>
+                  <p className="mt-1 max-w-md text-xs text-[#64748B]">
+                    List CNC machines, lathes, hydraulic presses, or plant equipment free during our
+                    initial 2–3 month launch phase.
+                  </p>
+                  <Link
+                    to="/post-ad"
+                    className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white hover:bg-[#1941B3]"
+                  >
+                    <PlusCircle className="h-3.5 w-3.5" />
+                    <span>Post Machinery Free</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                  {machineryProducts.map((listing) => (
+                    <ListingCard key={listing.id} listing={listing} />
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </ScrollReveal>
@@ -902,14 +1059,15 @@ export const HomePage: React.FC = () => {
             <div className="flex flex-col justify-between lg:col-span-5">
               <div>
                 <div className="aspect-[16/10] w-full overflow-hidden rounded-xl border border-[#E2E8F0] bg-[#091729] shadow-sm">
-                  <img
-                    src={SCRAP_Yard_IMAGE}
-                    alt="Aerial view of organized ferrous, copper, and surplus industrial yard"
-                    referrerPolicy="no-referrer"
-                    className="h-full w-full object-cover"
+                  <AssetVisual
+                    imageUrl={SCRAP_Yard_IMAGE}
+                    title="Aerial view of organized ferrous, copper, and surplus industrial yard"
+                    motif="ferrous"
+                    auctionCode="SCRAP / LOT"
+                    className="h-full w-full"
                   />
                 </div>
-                <p className="mt-4 text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                <p className="mt-4 text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                   Ferrous, Non-Ferrous &amp; Plant Inventory
                 </p>
                 <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
@@ -937,7 +1095,7 @@ export const HomePage: React.FC = () => {
                 </Link>
                 <Link
                   to="/post-ad"
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#8A6518] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
+                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#7A5912] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
                 >
                   <span>List Material Free</span>
                 </Link>
@@ -950,10 +1108,24 @@ export const HomePage: React.FC = () => {
                   Active Scrap &amp; Surplus Materials
                 </span>
                 <span className="text-xs font-medium text-[#64748B]">
-                  Direct Seller Contact · Verified Suppliers
+                  Direct Seller Contact · Approved Listings
                 </span>
               </div>
               <div className="divide-y divide-[#E2E8F0]">
+                {scrapAndSurplusListings.length === 0 && (
+                  <div className="px-5 py-10 text-center">
+                    <p className="text-sm font-medium text-[#64748B]">
+                      No approved scrap or surplus listings available yet.
+                    </p>
+                    <Link
+                      to="/post-ad"
+                      className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-[#1E4FD6] hover:underline"
+                    >
+                      <span>Publish a scrap or surplus lot free</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                )}
                 {scrapAndSurplusListings.map((item) => {
                   const hasPrice = typeof item.price === 'number' && item.price > 0;
                   return (
@@ -1025,7 +1197,7 @@ export const HomePage: React.FC = () => {
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 GST &amp; KYC Screened Network
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
@@ -1041,7 +1213,24 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          {displayedSellers.length > 0 && (
+          {displayedSellers.length === 0 ? (
+            <div className="mt-6 rounded-xl border border-[#E2E8F0] bg-white p-8 text-center">
+              <p className="text-sm font-semibold text-[#091729]">
+                Verified supplier profiles appear here once KYC review is approved
+              </p>
+              <p className="mx-auto mt-1 max-w-lg text-xs text-[#64748B]">
+                Only businesses verified by the platform Admin team receive a Verified Supplier
+                badge. Register free and submit your GSTIN/IEC details from your dashboard.
+              </p>
+              <Link
+                to="/register"
+                className="mt-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#091729] px-4 text-xs font-semibold text-white hover:bg-[#1E4FD6]"
+              >
+                <span>Create Seller Account</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          ) : (
             <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {displayedSellers.map((seller) => (
                 <article
@@ -1050,24 +1239,30 @@ export const HomePage: React.FC = () => {
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2 text-xs">
-                      <span className="inline-flex items-center gap-1 font-bold text-[#B68A2D]">
+                      <span className="inline-flex items-center gap-1 font-bold text-[#7A5912]">
                         <Award className="h-3.5 w-3.5" />
                         <span>Verified Supplier</span>
                       </span>
-                      <span className="font-mono text-[11px] text-[#64748B]">
-                        Est. {seller.yearEstablished}
-                      </span>
+                      {seller.yearEstablished && (
+                        <span className="font-mono text-[11px] text-[#64748B]">
+                          Est. {seller.yearEstablished}
+                        </span>
+                      )}
                     </div>
 
                     <h3 className="mt-2.5 font-display text-base font-bold text-[#091729] line-clamp-2">
                       {seller.companyName}
                     </h3>
                     <p className="mt-1 text-xs text-[#64748B]">
-                      {seller.city}, {seller.state} · {seller.gstin}
+                      {seller.city}
+                      {seller.state ? `, ${seller.state}` : ''}
+                      {seller.gstin ? ` · ${seller.gstin}` : ''}
                     </p>
-                    <p className="mt-2 text-xs font-medium text-[#334155] line-clamp-2">
-                      {seller.businessType}
-                    </p>
+                    {seller.businessType && (
+                      <p className="mt-2 text-xs font-medium text-[#334155] line-clamp-2">
+                        {seller.businessType}
+                      </p>
+                    )}
 
                     {seller.categoriesHandled.length > 0 && (
                       <p className="mt-3 border-t border-[#E2E8F0] pt-2.5 text-xs text-[#64748B] line-clamp-2">
@@ -1113,7 +1308,7 @@ export const HomePage: React.FC = () => {
               </p>
             </div>
             <Link
-              to={user ? '/dashboard/buyer?tab=requirements' : '/register'}
+              to={rfqLinkTo}
               className="inline-flex h-10 items-center gap-2 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#1941B3] whitespace-nowrap"
             >
               <PlusCircle className="h-3.5 w-3.5" />
@@ -1177,7 +1372,7 @@ export const HomePage: React.FC = () => {
                         {req.buyerCompany}
                       </span>
                       <Link
-                        to={user ? '/marketplace?category=' + encodeURIComponent(req.categorySlug) : '/register'}
+                        to={getSupplyRfqLink(req.categorySlug)}
                         className="shrink-0 font-bold text-[#1E4FD6] hover:underline"
                       >
                         Supply Now →
@@ -1203,10 +1398,13 @@ export const HomePage: React.FC = () => {
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-white sm:text-[28px]">
                 International Business Opportunities
               </h2>
+              <p className="mt-1.5 font-display text-sm font-semibold tracking-[0.01em] text-[#E5D1A4] sm:text-[15px]">
+                {taglines.international}
+              </p>
               <p className="mt-2 text-sm leading-relaxed text-[#CBD5E1]">
-                Connect with verified exporters and overseas buyers across India, UAE, Saudi Arabia,
-                Europe, and Southeast Asia. Filter shipments by Incoterms (FOB, CIF, EXW, CFR, DDP),
-                HS Codes, MOQ, and multi-currency quotations (USD, EUR, AED, GBP, INR).
+                Connect with exporters, manufacturers, and overseas buyers across India, UAE, Saudi
+                Arabia, Europe, and Southeast Asia. Filter shipments by Incoterms (FOB, CIF, EXW,
+                CFR, DDP), HS Codes, MOQ, and multi-currency quotations (USD, EUR, AED, GBP, INR).
               </p>
             </div>
 
@@ -1223,17 +1421,62 @@ export const HomePage: React.FC = () => {
             </div>
           </div>
 
-          <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-            {exportReadyProducts.map((listing) => (
-              <ListingCard key={listing.id} listing={listing} />
+          {/* Country-Based Discovery Strip (Real Active Listing Counts) */}
+          <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-white/10 pb-4 text-xs">
+            <span className="font-semibold text-[#E5D1A4]">Discover by Country:</span>
+            {countryDiscoveryCounts.map((item) => (
+              <Link
+                key={`intl-${item.country}`}
+                to={`/marketplace?country=${encodeURIComponent(item.country)}`}
+                className="inline-flex items-center gap-1.5 text-[#CBD5E1] transition-colors hover:text-white"
+              >
+                <span>{item.country}</span>
+                <span className="font-mono text-[11px] text-[#93C5FD] tabular-nums">
+                  ({item.count})
+                </span>
+              </Link>
             ))}
           </div>
+
+          {exportReadyProducts.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-white/15 bg-white/5 p-8 text-center">
+              <p className="font-display text-base font-bold text-white">
+                No export-tagged listings published yet
+              </p>
+              <p className="mt-1.5 max-w-lg text-xs leading-relaxed text-[#CBD5E1]">
+                Listings tagged with international Incoterms (FOB, CIF, EXW, CFR, DDP), foreign
+                currencies (USD, EUR, AED, GBP), or overseas locations appear here automatically.
+              </p>
+              <div className="mt-4 flex flex-wrap justify-center gap-2.5">
+                <Link
+                  to="/post-ad"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white hover:bg-[#1941B3]"
+                >
+                  <PlusCircle className="h-3.5 w-3.5" />
+                  <span>Post Export Listing Free</span>
+                </Link>
+                <Link
+                  to="/marketplace"
+                  className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-white/25 px-4 text-xs font-semibold text-white hover:border-[#C9972C]"
+                >
+                  <span>Browse Full Catalogue</span>
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {exportReadyProducts.map((listing) => (
+                <ListingCard key={listing.id} listing={listing} />
+              ))}
+            </div>
+          )}
 
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/15 pt-5">
             <div className="flex items-center gap-2 text-xs text-[#CBD5E1]">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#E5D1A4]" />
               <span>
-                IEC-ready suppliers, HS Code classification, and multi-currency RFQs with zero platform fees during launch.
+                IEC-ready suppliers, HS Code classification, and multi-currency RFQs with zero
+                platform fees during our initial 2–3 month free launch.
               </span>
             </div>
             <div className="flex flex-wrap gap-3">
@@ -1258,19 +1501,24 @@ export const HomePage: React.FC = () => {
         </ScrollReveal>
       </section>
 
+      {/* Compact Institutional Vision & Mission */}
+      <VisionMissionSection variant="compact" />
+
       {/* 10. Official E-Auction Division Showcase (Platform Separation) */}
       <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 Separated Official Division · Global E-Auction Pvt. Ltd.
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
                 Enterprise E-Auction &amp; E-Procurement Services
               </h2>
               <p className="mt-1 max-w-3xl text-sm text-[#64748B]">
-                While GLOBAL E-MARKETPLACE handles open ₹0 classifieds and direct B2B deals, formal PSU, corporate, and SARFAESI bank auctions operate separately through our dedicated E-Auction engine.
+                While GLOBAL E-MARKETPLACE handles open ₹0 classifieds and direct B2B deals during
+                our initial 2–3 month free launch, formal PSU, corporate, and SARFAESI bank
+                auctions operate separately through our dedicated E-Auction engine.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
@@ -1285,7 +1533,7 @@ export const HomePage: React.FC = () => {
                 href={externalAuctionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#8A6518] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
+                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E5D1A4] bg-[#FBF6EA] px-4 text-xs font-semibold text-[#7A5912] transition-colors hover:border-[#B68A2D] whitespace-nowrap"
               >
                 <span>globaleauctions.in</span>
                 <ExternalLink className="h-3.5 w-3.5" />
@@ -1300,7 +1548,7 @@ export const HomePage: React.FC = () => {
                 className="flex h-full flex-col justify-between rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-5 transition-colors hover:border-[#B68A2D]/60 hover:bg-white"
               >
                 <div>
-                  <span className="font-mono text-[11px] font-bold text-[#B68A2D]">{srv.code}</span>
+                  <span className="font-mono text-[11px] font-bold text-[#7A5912]">{srv.code}</span>
                   <h3 className="mt-1.5 font-display text-base font-bold text-[#091729]">
                     {srv.title}
                   </h3>
@@ -1335,6 +1583,9 @@ export const HomePage: React.FC = () => {
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
                 How GLOBAL E-MARKETPLACE Works
               </h2>
+              <p className="mt-1 text-sm font-semibold text-[#7A5912]">
+                {taglines.registration}
+              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
@@ -1381,7 +1632,7 @@ export const HomePage: React.FC = () => {
                 className="flex flex-col justify-between rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-[0_1px_2px_rgba(9,23,41,0.03)]"
               >
                 <div>
-                  <span className="font-mono text-xs font-bold tracking-wider text-[#B68A2D]">
+                  <span className="font-mono text-xs font-bold tracking-wider text-[#7A5912]">
                     STEP {item.step}
                   </span>
                   <h3 className="mt-2 font-display text-base font-bold text-[#091729]">
@@ -1390,7 +1641,7 @@ export const HomePage: React.FC = () => {
                   <p className="mt-2 text-xs leading-relaxed text-[#64748B]">{item.desc}</p>
                 </div>
                 <div className="mt-4 border-t border-[#E2E8F0] pt-3 text-[11px] font-semibold text-[#091729]">
-                  100% Free Launch · Direct B2B Dealings
+                  Free Launch (First 2–3 Months) · Direct B2B Dealings
                 </div>
               </article>
             ))}
@@ -1399,7 +1650,7 @@ export const HomePage: React.FC = () => {
           {/* Buyer Enquiry Desk & Corporate Support */}
           <div className="mt-10 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
             <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_3px_rgba(9,23,41,0.04)] sm:p-7 lg:col-span-7">
-              <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+              <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 Buyer Enquiry Desk
               </p>
               <h3 className="mt-1 font-display text-xl font-bold tracking-tight text-[#091729] sm:text-2xl">
@@ -1407,7 +1658,7 @@ export const HomePage: React.FC = () => {
               </h3>
               <p className="mt-1.5 text-sm text-[#64748B]">
                 Tell us what machinery, metal scrap, electrical hardware, or export cargo your
-                company needs. Verified suppliers and our trade desk respond directly.
+                company needs. Registered suppliers and our trade desk respond directly.
               </p>
 
               {enqSuccessCode && (
@@ -1419,8 +1670,8 @@ export const HomePage: React.FC = () => {
                   <div>
                     <p className="font-bold">Buyer Requirement Submitted ({enqSuccessCode})</p>
                     <p className="mt-0.5 text-emerald-800">
-                      Your sourcing enquiry has been logged with Global E-Marketplace Desk. Verified
-                      sellers and our team will contact you shortly.
+                      Your sourcing enquiry has been logged with Global E-Marketplace Desk. Our
+                      trade desk and matching suppliers will contact you shortly.
                     </p>
                   </div>
                 </div>
@@ -1438,10 +1689,11 @@ export const HomePage: React.FC = () => {
               <form onSubmit={handleBuyerEnquirySubmit} className="mt-5 space-y-3.5">
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#091729]">
+                    <label htmlFor="home-enq-name" className="block text-xs font-semibold text-[#091729]">
                       Contact Name *
                     </label>
                     <input
+                      id="home-enq-name"
                       type="text"
                       required
                       value={enqName}
@@ -1451,10 +1703,11 @@ export const HomePage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#091729]">
+                    <label htmlFor="home-enq-company" className="block text-xs font-semibold text-[#091729]">
                       Company Name *
                     </label>
                     <input
+                      id="home-enq-company"
                       type="text"
                       required
                       value={enqCompany}
@@ -1467,10 +1720,11 @@ export const HomePage: React.FC = () => {
 
                 <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                   <div>
-                    <label className="block text-xs font-semibold text-[#091729]">
+                    <label htmlFor="home-enq-phone" className="block text-xs font-semibold text-[#091729]">
                       Phone / WhatsApp *
                     </label>
                     <input
+                      id="home-enq-phone"
                       type="tel"
                       required
                       value={enqPhone}
@@ -1480,10 +1734,11 @@ export const HomePage: React.FC = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-[#091729]">
+                    <label htmlFor="home-enq-email" className="block text-xs font-semibold text-[#091729]">
                       Business Email *
                     </label>
                     <input
+                      id="home-enq-email"
                       type="email"
                       required
                       value={enqEmail}
@@ -1495,10 +1750,11 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#091729]">
+                  <label htmlFor="home-enq-material" className="block text-xs font-semibold text-[#091729]">
                     Required Product / Material Category *
                   </label>
                   <input
+                    id="home-enq-material"
                     type="text"
                     required
                     value={enqMaterial}
@@ -1509,10 +1765,11 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-[#091729]">
+                  <label htmlFor="home-enq-message" className="block text-xs font-semibold text-[#091729]">
                     Quantity, Specifications &amp; Delivery Location *
                   </label>
                   <textarea
+                    id="home-enq-message"
                     rows={3}
                     required
                     value={enqMessage}
@@ -1524,7 +1781,7 @@ export const HomePage: React.FC = () => {
 
                 <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                   <span className="text-xs text-[#64748B]">
-                    Direct B2B sourcing · Zero platform brokerage during launch
+                    Direct B2B sourcing · Zero platform brokerage during initial 2–3 month launch
                   </span>
                   <button
                     type="submit"
@@ -1540,7 +1797,7 @@ export const HomePage: React.FC = () => {
 
             <div className="space-y-5 lg:col-span-5">
               <div className="rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#B68A2D] bg-white p-6 shadow-[0_1px_3px_rgba(9,23,41,0.04)]">
-                <p className="text-xs font-bold tracking-wide text-[#B68A2D] uppercase">
+                <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                   An Initiative of Global E-Auction Pvt. Ltd.
                 </p>
                 <h3 className="mt-1 font-display text-lg font-bold text-[#091729]">

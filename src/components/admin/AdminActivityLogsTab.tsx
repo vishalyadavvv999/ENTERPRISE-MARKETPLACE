@@ -1,9 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, CheckCircle2, Clock, RefreshCw, Search, Shield, XCircle } from 'lucide-react';
-import { ActivityLog, UserSession } from '../../types';
+import { ActivityLog, UserRole, UserSession } from '../../types';
 import { adminService } from '../../services/adminService';
 import { formatDateTime } from '../../utils/formatters';
 import { formatAppErrorMessage } from '../../firebase';
+import { ROLE_LABELS } from '../../utils/rbac';
+import { isAuthActivityEvent } from '../../utils/authSyncCoordinator';
 
 interface AdminActivityLogsTabProps {
   logs: ActivityLog[];
@@ -36,13 +38,25 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const hasServerFilterRef = useRef(false);
+  const onErrorRef = useRef(onError);
 
   useEffect(() => {
-    setLogs(initialLogs);
+    onErrorRef.current = onError;
+  }, [onError]);
+
+  useEffect(() => {
+    if (!hasServerFilterRef.current) {
+      setLogs(initialLogs);
+    }
   }, [initialLogs]);
 
   const loadSessionsAndLogs = useCallback(async () => {
     setRefreshing(true);
+    const hasFilter = Boolean(
+      companyFilter.trim() || activityTypeFilter.trim() || startDate || endDate
+    );
+    hasServerFilterRef.current = hasFilter;
     try {
       const [filteredLogs, sessionList] = await Promise.all([
         adminService.listFilteredActivityLogs({
@@ -58,20 +72,33 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
       setSessions(sessionList);
       await onRefresh();
     } catch (err) {
-      onError?.(formatAppErrorMessage(err, 'Unable to load user sessions and activity logs.'));
+      onErrorRef.current?.(formatAppErrorMessage(err, 'Unable to load user sessions and activity logs.'));
     } finally {
       setRefreshing(false);
     }
-  }, [companyFilter, activityTypeFilter, startDate, endDate, onRefresh, onError]);
+  }, [companyFilter, activityTypeFilter, startDate, endDate, onRefresh]);
 
   useEffect(() => {
-    adminService
-      .listSessions()
-      .then((list) => setSessions(list))
+    let mounted = true;
+    Promise.all([
+      adminService.listSessions(),
+      adminService.listActivityLogs(250),
+    ])
+      .then(([sessionList, freshLogs]) => {
+        if (!mounted) return;
+        setSessions(sessionList);
+        if (!hasServerFilterRef.current) {
+          setLogs(freshLogs);
+        }
+      })
       .catch((err) => {
-        onError?.(formatAppErrorMessage(err, 'Unable to load active user sessions.'));
+        if (!mounted) return;
+        onErrorRef.current?.(formatAppErrorMessage(err, 'Unable to load active user sessions and logs.'));
       });
-  }, [onError]);
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const activeSessions = useMemo(
     () => sessions.filter((s) => s.status === 'active'),
@@ -90,7 +117,11 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return logs.filter((log) => {
-      if (entityFilter !== 'all' && log.entityType !== entityFilter) return false;
+      if (entityFilter === 'auth') {
+        if (!isAuthActivityEvent(log)) return false;
+      } else if (entityFilter !== 'all' && log.entityType !== entityFilter) {
+        return false;
+      }
       if (
         companyFilter.trim() &&
         !(log.companyName || '').toLowerCase().includes(companyFilter.trim().toLowerCase())
@@ -106,11 +137,14 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
       if (!q) return true;
       return (
         log.actorName.toLowerCase().includes(q) ||
+        (log.actorId || '').toLowerCase().includes(q) ||
+        (log.userId || '').toLowerCase().includes(q) ||
         (log.companyName || '').toLowerCase().includes(q) ||
         log.action.toLowerCase().includes(q) ||
         (log.activityType || '').toLowerCase().includes(q) ||
         log.details.toLowerCase().includes(q) ||
-        log.entityId.toLowerCase().includes(q)
+        log.entityId.toLowerCase().includes(q) ||
+        (log.recordId || '').toLowerCase().includes(q)
       );
     });
   }, [logs, search, entityFilter, companyFilter, activityTypeFilter, startDate, endDate]);
@@ -168,7 +202,9 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
                         {s.userName || s.userEmail || s.userId}
                       </p>
                     </td>
-                    <td className="py-2.5 pr-3 capitalize text-[#475569]">{s.userRole}</td>
+                    <td className="py-2.5 pr-3 text-[#475569]">
+                      {ROLE_LABELS[s.userRole as UserRole] || s.userRole}
+                    </td>
                     <td className="py-2.5 pr-3">
                       {s.status === 'active' ? (
                         <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
@@ -325,8 +361,10 @@ export const AdminActivityLogsTab: React.FC<AdminActivityLogsTabProps> = ({
                         <p className="text-[11px] text-[#64748B]">{log.companyName}</p>
                       )}
                     </td>
-                    <td className="py-2.5 pr-3 capitalize text-[#475569]">
-                      {log.userRole || log.actorRole}
+                    <td className="py-2.5 pr-3 text-[#475569]">
+                      {ROLE_LABELS[(log.userRole || log.actorRole) as UserRole] ||
+                        log.userRole ||
+                        log.actorRole}
                     </td>
                     <td className="py-2.5 pr-3">
                       <span className="inline-block rounded bg-[#F4F6F9] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#1E4FD6]">

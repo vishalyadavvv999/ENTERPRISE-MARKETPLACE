@@ -380,7 +380,87 @@ export const INDUSTRIAL_CATEGORIES: Category[] = [
     imageUrl: '/src/assets/images/cat_packaging_materials_1797169923518.jpg',
     featuredSubcategories: ['FIBC Jumbo Bags & Drums', 'Export Corrugated Cartons', 'Pallet Stretch & Strapping'],
   },
+  {
+    id: 'cat-miscellaneous-products',
+    slug: 'miscellaneous-products',
+    name: 'Other Products / Miscellaneous Products',
+    primaryGroup: 'Other Industrial Products',
+    shortDesc: 'Custom industrial products, specialized tools, plant consumables, spare lots, and multi-industry stock.',
+    hsnChapter: '9999',
+    lotCount: 0,
+    motif: 'logistics',
+    listingType: 'surplus',
+    imageUrl: '/src/assets/images/surplus_warehouse_racking_1796367283209.jpg',
+    featuredSubcategories: [
+      'Custom Industrial Products',
+      'Plant MRO & Consumables',
+      'Specialized Spares & Lots',
+      'Unclassified Equipment',
+    ],
+  },
 ];
+
+export const MISCELLANEOUS_CATEGORY: Category =
+  INDUSTRIAL_CATEGORIES[INDUSTRIAL_CATEGORIES.length - 1];
+
+export const REQUIRED_SYSTEM_CATEGORIES: Category[] = [MISCELLANEOUS_CATEGORY];
+
+export function mergeSystemCategories(existingCategories: Category[]): Category[] {
+  const result = existingCategories.map((c) => ({ ...c }));
+  const seenIds = new Set(result.map((c) => String(c.id || '').toLowerCase()));
+  const seenSlugs = new Set(result.map((c) => String(c.slug || '').toLowerCase()));
+
+  for (const sysCat of REQUIRED_SYSTEM_CATEGORIES) {
+    const idKey = sysCat.id.toLowerCase();
+    const slugKey = sysCat.slug.toLowerCase();
+    if (!seenIds.has(idKey) && !seenSlugs.has(slugKey)) {
+      result.push({
+        ...sysCat,
+        featuredSubcategories: [...(sysCat.featuredSubcategories || [])],
+      });
+      seenIds.add(idKey);
+      seenSlugs.add(slugKey);
+    }
+  }
+  return result;
+}
+
+export function resolveCategoryFromList(
+  rawInput: string | undefined | null,
+  categories: Category[] = INDUSTRIAL_CATEGORIES
+): Category | undefined {
+  const pool = mergeSystemCategories(categories.length > 0 ? categories : INDUSTRIAL_CATEGORIES);
+  const raw = String(rawInput || '').trim();
+  if (!raw) return undefined;
+  const lower = raw.toLowerCase();
+  const slugified = lower
+    .replace(/&/g, 'and')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/(^-|-$)/g, '');
+
+  const exact = pool.find(
+    (c) =>
+      c.slug.toLowerCase() === lower ||
+      c.id.toLowerCase() === lower ||
+      c.name.toLowerCase() === lower ||
+      c.slug.toLowerCase() === slugified
+  );
+  if (exact) return exact;
+
+  if (
+    lower.includes('miscellaneous') ||
+    lower === 'misc' ||
+    lower.startsWith('misc ') ||
+    lower.includes('other products') ||
+    lower.includes('other product')
+  ) {
+    return pool.find((c) => c.slug === 'miscellaneous-products' || c.id === 'cat-miscellaneous-products');
+  }
+
+  return pool.find(
+    (c) => c.name.toLowerCase().includes(lower) || lower.includes(c.name.toLowerCase())
+  );
+}
 
 export const OFFICIAL_AUCTION_SERVICES: OfficialAuctionService[] = [
   {

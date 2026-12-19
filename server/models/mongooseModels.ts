@@ -820,6 +820,11 @@ const SiteConfigSchema = new Schema(
     idleTimeoutMinutes: { type: Number, default: 45 },
     financialModulesEnabled: { type: Boolean, default: false },
     externalAuctionUrl: { type: String, default: 'https://www.globaleauctions.in' },
+    brandTaglines: { type: Schema.Types.Mixed, default: undefined },
+    visionTitle: { type: String, default: undefined },
+    visionStatement: { type: String, default: undefined },
+    missionTitle: { type: String, default: undefined },
+    missionPoints: { type: [String], default: undefined },
     updatedAt: { type: String, required: true },
   },
   { timestamps: false }

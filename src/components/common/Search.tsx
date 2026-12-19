@@ -6,6 +6,7 @@ import {
   Clock,
   FolderOpen,
   Gavel,
+  Globe,
   MapPin,
   Package,
   Search as SearchIcon,
@@ -13,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { INDUSTRIAL_HUB_CITIES } from '../../data/categories';
-import { formatINR } from '../../utils/formatters';
+import { formatINR, formatMoney } from '../../utils/formatters';
+import { TRADE_COUNTRIES } from '../../utils/tradeUtils';
 
 export interface SearchProps {
   variant?: 'navbar' | 'header' | 'mobile';
@@ -86,6 +88,17 @@ export const Search: React.FC<SearchProps> = ({
     const q = trimmed.toLowerCase();
     return INDUSTRIAL_HUB_CITIES.filter(
       (c) => c.city.toLowerCase().includes(q) || c.state.toLowerCase().includes(q)
+    ).slice(0, 3);
+  }, [trimmed]);
+
+  const matchingCountries = useMemo(() => {
+    if (!trimmed) return [];
+    const q = trimmed.toLowerCase();
+    return TRADE_COUNTRIES.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.code.toLowerCase() === q ||
+        c.region.toLowerCase().includes(q)
     ).slice(0, 3);
   }, [trimmed]);
 
@@ -236,8 +249,8 @@ export const Search: React.FC<SearchProps> = ({
                 setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search machinery, CNC lathes, metal scrap, tools, cities..."
-              aria-label="Search products, categories, cities, or official auctions"
+              placeholder="Search machinery, CNC lathes, metal scrap, cities, countries..."
+              aria-label="Search products, categories, cities, countries, or official auctions"
               aria-expanded={open}
               aria-autocomplete="list"
               className="h-full w-full bg-transparent px-3 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
@@ -376,7 +389,7 @@ export const Search: React.FC<SearchProps> = ({
               : 'right-0 w-[440px] max-w-[92vw]'
           }`}
         >
-          {flatResults.length === 0 && matchingCities.length === 0 ? (
+          {flatResults.length === 0 && matchingCities.length === 0 && matchingCountries.length === 0 ? (
             <div className="px-4 py-6 text-center">
               <p className="text-xs font-medium text-[#0F172A]">
                 No products, categories, or catalogues match &ldquo;{trimmed}&rdquo;
@@ -444,6 +457,29 @@ export const Search: React.FC<SearchProps> = ({
                 </div>
               )}
 
+              {matchingCountries.length > 0 && (
+                <div className="p-2">
+                  <p className="px-2.5 py-1 text-[11px] font-semibold text-[#64748B]">
+                    Countries &amp; Trade Regions
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 px-2 py-1">
+                    {matchingCountries.map((c) => (
+                      <button
+                        key={c.code}
+                        type="button"
+                        onClick={() =>
+                          goToUrl(`/marketplace?country=${encodeURIComponent(c.name)}`, c.name)
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-medium text-[#0F172A] hover:border-[#2563EB]"
+                      >
+                        <Globe className="h-3 w-3 text-[#1E4FD6]" />
+                        {c.name}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
               {matchingListings.length > 0 && (
                 <div className="p-2">
                   <p className="px-2.5 py-1.5 text-[11px] font-semibold text-[#64748B]">
@@ -468,7 +504,10 @@ export const Search: React.FC<SearchProps> = ({
                                 {lst.listingCode}
                               </span>
                               <span className="text-[#94A3B8]">·</span>
-                              <span className="truncate text-[#64748B]">{lst.city}</span>
+                              <span className="truncate text-[#64748B]">
+                                {lst.city}
+                                {lst.country && lst.country !== 'India' ? `, ${lst.country}` : ''}
+                              </span>
                             </div>
                             <p className="mt-0.5 truncate text-xs font-semibold text-[#0F172A]">
                               {lst.title}
@@ -476,7 +515,9 @@ export const Search: React.FC<SearchProps> = ({
                           </div>
                           <div className="shrink-0 text-right">
                             <p className="font-mono text-xs font-semibold text-[#0F233C] tabular-nums">
-                              {formatINR(lst.price)}
+                              {lst.price > 0
+                                ? formatMoney(lst.price, lst.currency || 'INR')
+                                : 'Price on Request'}
                             </p>
                             <p className="text-[10px] text-[#64748B]">{lst.priceUnit}</p>
                           </div>

@@ -1,4 +1,4 @@
-import type { StaffPermission, StaffRole, User, UserRole } from '../types';
+import type { AccountStatus, StaffPermission, StaffRole, User, UserRole } from '../types';
 
 export const STAFF_ROLES: StaffRole[] = [
   'admin',
@@ -88,6 +88,65 @@ export const ROLE_LABELS: Record<UserRole, string> = {
   accounts_manager: 'Accounts Manager',
   support_staff: 'Support Staff',
 };
+
+const USER_ROLE_ALIASES: Record<string, UserRole> = {
+  buyer: 'buyer',
+  seller: 'seller',
+  both: 'both',
+  dual: 'both',
+  'dual trade': 'both',
+  dual_trade: 'both',
+  'dual-trade': 'both',
+  'buyer + seller': 'both',
+  'buyer+seller': 'both',
+  buyer_seller: 'both',
+  'buyer-seller': 'both',
+  'buyer/seller': 'both',
+  'buyer and seller': 'both',
+  'buyer & seller': 'both',
+  admin: 'admin',
+  'super admin': 'admin',
+  superadmin: 'admin',
+  super_admin: 'admin',
+  'super-admin': 'admin',
+  manager: 'manager',
+  catalogue_manager: 'catalogue_manager',
+  'catalogue manager': 'catalogue_manager',
+  'catalogue-manager': 'catalogue_manager',
+  auction_manager: 'auction_manager',
+  'auction manager': 'auction_manager',
+  'auction-manager': 'auction_manager',
+  accounts_manager: 'accounts_manager',
+  'accounts manager': 'accounts_manager',
+  'accounts-manager': 'accounts_manager',
+  support_staff: 'support_staff',
+  'support staff': 'support_staff',
+  'support-staff': 'support_staff',
+};
+
+export function normalizeUserRole(raw: unknown, fallback: UserRole = 'buyer'): UserRole {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.trim().toLowerCase().replace(/\s+/g, ' ');
+  return USER_ROLE_ALIASES[cleaned] || fallback;
+}
+
+export function normalizeSelfSelectableRole(raw: unknown): 'buyer' | 'seller' | 'both' {
+  const normalized = normalizeUserRole(raw, 'buyer');
+  if (normalized === 'seller' || normalized === 'both') return normalized;
+  return 'buyer';
+}
+
+export function normalizeAccountStatus(
+  raw: unknown,
+  fallback: AccountStatus = 'pending'
+): AccountStatus {
+  if (typeof raw !== 'string') return fallback;
+  const cleaned = raw.trim().toLowerCase();
+  if (cleaned === 'verified' || cleaned === 'active' || cleaned === 'approved') return 'verified';
+  if (cleaned === 'suspended' || cleaned === 'disabled' || cleaned === 'blocked') return 'suspended';
+  if (cleaned === 'pending') return 'pending';
+  return fallback;
+}
 
 export function isStaffRole(role?: UserRole | string | null): role is StaffRole {
   return Boolean(role && (STAFF_ROLES as string[]).includes(role));

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { VisualMotif } from '../../types';
+import { useResolvedMediaUrl } from '../../services/mediaResolver';
 
 interface AssetVisualProps {
   imageUrl?: string;
@@ -8,6 +9,7 @@ interface AssetVisualProps {
   auctionCode: string;
   hsnCode?: string;
   className?: string;
+  priority?: boolean;
 }
 
 const MOTIF_STYLES: Record<
@@ -142,16 +144,25 @@ export const AssetVisual: React.FC<AssetVisualProps> = ({
   auctionCode,
   hsnCode,
   className = '',
+  priority = false,
 }) => {
+  const { resolvedUrl } = useResolvedMediaUrl(imageUrl);
   const [imgFailed, setImgFailed] = useState(false);
   const spec = MOTIF_STYLES[motif] || MOTIF_STYLES.machinery;
 
-  if (imageUrl && !imgFailed) {
+  useEffect(() => {
+    setImgFailed(false);
+  }, [resolvedUrl, imageUrl]);
+
+  if (resolvedUrl && !imgFailed) {
     return (
       <div className={`relative overflow-hidden bg-slate-100 ${className}`}>
         <img
-          src={imageUrl}
+          src={resolvedUrl}
           alt={title}
+          loading={priority ? 'eager' : 'lazy'}
+          decoding="async"
+          fetchPriority={priority ? 'high' : 'auto'}
           referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
