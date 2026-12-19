@@ -11,6 +11,7 @@ interface FilterSidebarProps {
   selectedLocation: string;
   onLocationChange: (loc: string) => void;
   locations: string[];
+  categoryCounts?: Map<string, number>;
   onReset: () => void;
 }
 
@@ -23,6 +24,7 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
   selectedLocation,
   onLocationChange,
   locations,
+  categoryCounts,
   onReset,
 }) => {
   return (
@@ -121,9 +123,11 @@ export const FilterSidebar: React.FC<FilterSidebarProps> = ({
               }`}
             >
               <span className="truncate">{cat.name}</span>
-              <span className="ml-2 font-mono text-[11px] text-slate-400 tabular-nums">
-                {cat.lotCount}
-              </span>
+              {categoryCounts && (
+                <span className="ml-2 font-mono text-[11px] text-slate-400 tabular-nums">
+                  {categoryCounts.get(cat.slug) ?? 0}
+                </span>
+              )}
             </button>
           ))}
         </div>

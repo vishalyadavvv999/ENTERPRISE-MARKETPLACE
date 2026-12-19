@@ -48,12 +48,19 @@ export const CategoriesPage: React.FC = () => {
                 GLOBAL E-MARKETPLACE · Direct B2B Catalogue
               </p>
               <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight text-[#0F233C]">
-                {categories.length} Industrial Buy &amp; Sell Categories
+                {PRIMARY_CATEGORY_GROUPS.length} Main Categories · {categories.length} Product Verticals
               </h1>
               <p className="mt-2 max-w-2xl text-sm text-[#64748B]">
-                Browse all {categories.length} specialized industrial scrap, non-ferrous metal,
-                machinery, commercial vehicle, electrical, and factory equipment verticals — direct
-                buyer-to-seller contact with transparent specifications.
+                All 29 original industrial categories are preserved alongside 8 expanded B2B sectors
+                across {PRIMARY_CATEGORY_GROUPS.length} main categories. Sellers may also post custom
+                product names, specifications, and subcategories under{' '}
+                <Link
+                  to="/marketplace?category=miscellaneous-products"
+                  className="font-semibold text-[#1E4FD6] hover:underline"
+                >
+                  Any Other Products
+                </Link>
+                .
               </p>
             </div>
 
@@ -93,7 +100,7 @@ export const CategoriesPage: React.FC = () => {
                   : 'border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#1E4FD6]'
               }`}
             >
-              All {PRIMARY_CATEGORY_GROUPS.length} Industry Groups
+              All {PRIMARY_CATEGORY_GROUPS.length} Main Categories
             </button>
             {PRIMARY_CATEGORY_GROUPS.map((group) => (
               <button
@@ -110,6 +117,23 @@ export const CategoriesPage: React.FC = () => {
               </button>
             ))}
           </div>
+
+          {selectedGroup !== 'all' && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#DCE3ED] bg-white px-4 py-2.5 text-xs">
+              <span className="font-medium text-[#334155]">
+                Showing <strong className="text-[#0F233C]">{visibleCategories.length}</strong>{' '}
+                {visibleCategories.length === 1 ? 'category' : 'categories'} under{' '}
+                <strong className="text-[#0F233C]">{selectedGroup}</strong>
+              </span>
+              <Link
+                to={`/marketplace?group=${encodeURIComponent(selectedGroup)}`}
+                className="inline-flex items-center gap-1 font-semibold text-[#1E4FD6] hover:underline"
+              >
+                <span>Browse All {selectedGroup} Products</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
 
         {visibleCategories.length === 0 ? (

@@ -12,17 +12,19 @@ import {
 } from 'firebase/firestore';
 import { auth, db, handleFirestoreError, OperationType } from '../firebase';
 import {
-  INDUSTRIAL_CATEGORIES,
-  mergeSystemCategories,
+  ALL_MARKETPLACE_CATEGORIES,
+  mergeMarketplaceCategories,
   resolveCategoryFromList,
 } from '../data/categories';
 import {
   MAX_LISTING_PAYLOAD_BYTES,
+  buildListingSpecificationText,
   estimateJsonPayloadBytes,
   pickAllowedListingFields,
   sanitizeListingUpdatesForActor,
   validateListingPayloadSize,
 } from '../utils/listingUtils';
+import { isExportListing } from '../utils/tradeUtils';
 import type {
   AttachmentFile,
   Category,
@@ -51,6 +53,7 @@ export interface ListingFilterParams {
   subcategory?: string;
   materialType?: string;
   manufacturer?: string;
+  specification?: string;
   supplierType?: string;
   city?: string;
   state?: string;
@@ -177,11 +180,11 @@ async function isCurrentUserStaff(): Promise<boolean> {
 
 async function resolveCategoryMeta(slug: string): Promise<Category> {
   const cleanSlug = clampStr(slug, 80, 'machinery');
-  const catsSnap = await getDocs(query(collection(db, 'categories'), limit(80))).catch(() => null);
-  const categories: Category[] = mergeSystemCategories(
+  const catsSnap = await getDocs(query(collection(db, 'categories'), limit(120))).catch(() => null);
+  const categories: Category[] = mergeMarketplaceCategories(
     catsSnap && !catsSnap.empty
       ? catsSnap.docs.map((d) => d.data() as Category)
-      : INDUSTRIAL_CATEGORIES
+      : ALL_MARKETPLACE_CATEGORIES
   );
   return (
     resolveCategoryFromList(cleanSlug, categories) ||
@@ -220,7 +223,7 @@ function applyListingFilters(
     items = items.filter((item) => (item.moderationStatus || 'approved') === modFilter);
   }
 
-  if (!viewerIsStaff && !isOwner && statusFilter === 'active') {
+  if (!isOwner && statusFilter === 'active' && (!viewerIsStaff || modFilter === 'approved')) {
     items = items.filter((item) => !item.expiresAt || Date.parse(item.expiresAt) >= nowMs);
   }
 
@@ -247,20 +250,36 @@ function applyListingFilters(
     items = items.filter(
       (item) =>
         (item.manufacturer || '').toLowerCase().includes(mfg) ||
-        item.sellerCompany.toLowerCase().includes(mfg)
+        item.sellerCompany.toLowerCase().includes(mfg) ||
+        item.title.toLowerCase().includes(mfg)
     );
+  }
+  if (params.specification && params.specification.trim()) {
+    const specTokens = params.specification
+      .trim()
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean);
+    if (specTokens.length > 0) {
+      items = items.filter((item) => {
+        const hay = `${buildListingSpecificationText(item)} ${item.title} ${item.description}`.toLowerCase();
+        return specTokens.every((tok) => hay.includes(tok));
+      });
+    }
   }
   if (params.supplierType && params.supplierType !== 'all') {
     const st = params.supplierType.toLowerCase();
     items = items.filter((item) => (item.supplierType || '').toLowerCase().includes(st));
   }
   if (params.city && params.city !== 'all') {
-    const cityLower = params.city.toLowerCase();
-    items = items.filter(
-      (item) =>
-        item.city.toLowerCase().includes(cityLower) ||
-        item.location.toLowerCase().includes(cityLower)
-    );
+    const cityLower = params.city.trim().toLowerCase();
+    if (cityLower) {
+      items = items.filter(
+        (item) =>
+          item.city.toLowerCase().includes(cityLower) ||
+          item.location.toLowerCase().includes(cityLower)
+      );
+    }
   }
   if (params.state && params.state !== 'all') {
     const stateLower = params.state.toLowerCase();
@@ -268,7 +287,11 @@ function applyListingFilters(
   }
   if (params.country && params.country !== 'all') {
     const cLower = params.country.toLowerCase();
-    items = items.filter((item) => (item.country || 'India').toLowerCase().includes(cLower));
+    items = items.filter(
+      (item) =>
+        (item.country || 'India').toLowerCase().includes(cLower) ||
+        (item.countryOfOrigin || '').toLowerCase().includes(cLower)
+    );
   }
   if (params.currency && params.currency !== 'all') {
     items = items.filter((item) => (item.currency || 'INR') === params.currency);
@@ -277,9 +300,7 @@ function applyListingFilters(
     items = items.filter((item) => item.tradeTerms === params.tradeTerms);
   }
   if (params.exporterOnly) {
-    items = items.filter(
-      (item) => Boolean(item.tradeTerms && item.tradeTerms !== 'Local') || (item.country && item.country !== 'India')
-    );
+    items = items.filter((item) => isExportListing(item));
   }
   if (params.listingType && params.listingType !== 'all') {
     items = items.filter((item) => item.listingType === params.listingType);
@@ -343,10 +364,13 @@ function applyListingFilters(
         item.description,
         item.city,
         item.state,
+        item.location,
         item.country,
+        item.countryOfOrigin,
         item.sellerCompany,
         item.hsnCode,
         item.hsCode,
+        buildListingSpecificationText(item),
       ]
         .filter(Boolean)
         .join(' ')
@@ -643,6 +667,8 @@ export const listingService = {
       { ...updates, ...nextCategoryPatch },
       isStaff
     );
+    if (safeUpdates.showPhonePublicly === false) safeUpdates.sellerPhone = '';
+    if (safeUpdates.showEmailPublicly === false) safeUpdates.sellerEmail = '';
 
     const merged = stripUndefined(
       pickAllowedListingFields({

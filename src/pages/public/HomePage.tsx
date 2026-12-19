@@ -20,7 +20,13 @@ import {
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useAuth } from '../../context/AuthContext';
-import { INDUSTRIAL_HUB_CITIES, OFFICIAL_AUCTION_SERVICES } from '../../data/categories';
+import {
+  INDUSTRIAL_HUB_CITIES,
+  MAIN_CATEGORY_DEFINITIONS,
+  OFFICIAL_AUCTION_SERVICES,
+  PRIMARY_CATEGORY_GROUPS,
+  normalizePrimaryCategoryGroup,
+} from '../../data/categories';
 import { authService, VerifiedSellerSummary } from '../../services/authService';
 import { AssetVisual } from '../../components/common/AssetVisual';
 import { HeroCarousel } from '../../components/home/HeroCarousel';
@@ -33,101 +39,6 @@ import { formatDateShort, formatMoney } from '../../utils/formatters';
 import { isStaffRole } from '../../utils/rbac';
 import { getCountryCounts, isExportListing } from '../../utils/tradeUtils';
 
-interface SignatureVerticalSpec {
-  id: string;
-  label: string;
-  slug: string;
-  to: string;
-  imageUrl: string;
-  hsn: string;
-  isScrapAggregate?: boolean;
-}
-
-const SIGNATURE_VERTICALS: SignatureVerticalSpec[] = [
-  {
-    id: 'sig-machinery',
-    label: 'Industrial Machinery',
-    slug: 'machinery',
-    to: '/marketplace?category=machinery',
-    imageUrl: '/src/assets/images/asset_cnc_lathe_1796240690876.jpg',
-    hsn: '8458 / 8462',
-  },
-  {
-    id: 'sig-metal-scrap',
-    label: 'Metal Scrap',
-    slug: 'hms-scrap',
-    to: '/marketplace?type=scrap',
-    imageUrl: '/src/assets/images/scrap_ferrous_hms_1796366787578.jpg',
-    hsn: '7204 / 7404',
-    isScrapAggregate: true,
-  },
-  {
-    id: 'sig-electrical',
-    label: 'Electrical Equipment',
-    slug: 'electrical-items',
-    to: '/marketplace?category=electrical-items',
-    imageUrl: '/src/assets/images/asset_power_transformer_1796240691109.jpg',
-    hsn: '8504 / 8501',
-  },
-  {
-    id: 'sig-construction',
-    label: 'Construction Equipment',
-    slug: 'construction-equipment',
-    to: '/marketplace?category=construction-equipment',
-    imageUrl: '/src/assets/images/construction_heavy_machinery_1796746741442.jpg',
-    hsn: '8429 / 8430',
-  },
-  {
-    id: 'sig-factory',
-    label: 'Plant & Factory Equipment',
-    slug: 'factory-equipment',
-    to: '/marketplace?category=factory-equipment',
-    imageUrl: '/src/assets/images/factory_forklift_crane_1796367284991.jpg',
-    hsn: '8479 / 7308',
-  },
-  {
-    id: 'sig-surplus',
-    label: 'Surplus Materials',
-    slug: 'surplus-materials',
-    to: '/marketplace?category=surplus-materials',
-    imageUrl: '/src/assets/images/industrial_bearings_valves_surplus_1796747359802.jpg',
-    hsn: '7208 / 8482',
-  },
-  {
-    id: 'sig-ewaste',
-    label: 'E-Waste',
-    slug: 'e-waste',
-    to: '/marketplace?category=e-waste',
-    imageUrl: '/src/assets/images/scrap_ewaste_servers_1796367284953.jpg',
-    hsn: '8549',
-  },
-  {
-    id: 'sig-tools',
-    label: 'Industrial Tools',
-    slug: 'industrial-tools',
-    to: '/marketplace?category=industrial-tools',
-    imageUrl: '/src/assets/images/cat_industrial_tools_1797169922885.jpg',
-    hsn: '8207 / 8467',
-  },
-  {
-    id: 'sig-raw',
-    label: 'Raw Materials',
-    slug: 'raw-materials',
-    to: '/marketplace?category=raw-materials',
-    imageUrl: '/src/assets/images/cat_raw_materials_1797169923873.jpg',
-    hsn: '7207 / 3901',
-  },
-  {
-    id: 'sig-packaging',
-    label: 'Packaging Materials',
-    slug: 'packaging-materials',
-    to: '/marketplace?category=packaging-materials',
-    imageUrl: '/src/assets/images/cat_packaging_materials_1797169923518.jpg',
-    hsn: '4819 / 3923',
-  },
-];
-
-const SIGNATURE_SLUGS = new Set(SIGNATURE_VERTICALS.map((v) => v.slug));
 const SCRAP_Yard_IMAGE = '/src/assets/images/scrap_metal_yard_aerial_1796746741263.jpg';
 const WORKSHOP_VMC_IMAGE = '/src/assets/images/cnc_vmc_machining_center_1796747360684.jpg';
 const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
@@ -204,26 +115,29 @@ export const HomePage: React.FC = () => {
     );
   }, [listings]);
 
-  const signatureCategoriesWithCounts = useMemo(() => {
-    const catBySlug = new Map(categories.map((c) => [c.slug, c]));
-    return SIGNATURE_VERTICALS.map((spec) => {
-      const cat = catBySlug.get(spec.slug);
-      const count = spec.isScrapAggregate
-        ? activeListings.filter((l) => l.listingType === 'scrap').length
-        : activeListings.filter((l) => l.categorySlug === spec.slug).length;
+  const mainCategoriesWithCounts = useMemo(() => {
+    const slugsByGroup = new Map<string, Set<string>>();
+    const subCountByGroup = new Map<string, number>();
+    for (const cat of categories) {
+      const grp = normalizePrimaryCategoryGroup(cat.primaryGroup, cat.slug);
+      if (!slugsByGroup.has(grp)) slugsByGroup.set(grp, new Set());
+      slugsByGroup.get(grp)!.add(cat.slug);
+      subCountByGroup.set(grp, (subCountByGroup.get(grp) || 0) + 1);
+    }
+    return MAIN_CATEGORY_DEFINITIONS.map((def) => {
+      const slugs = slugsByGroup.get(def.name) || new Set([def.defaultCategorySlug]);
+      const count = activeListings.filter((l) => slugs.has(l.categorySlug)).length;
       return {
-        ...spec,
-        imageUrl: cat?.imageUrl || spec.imageUrl,
-        hsn: cat?.hsnChapter || spec.hsn,
+        ...def,
+        id: `main-${def.slug}`,
+        label: def.name,
+        to: `/marketplace?group=${encodeURIComponent(def.name)}`,
+        hsn: def.hsnChapter,
         count,
+        subCount: subCountByGroup.get(def.name) || 1,
       };
     });
   }, [categories, activeListings]);
-
-  const additionalCategories = useMemo(
-    () => categories.filter((c) => !SIGNATURE_SLUGS.has(c.slug)),
-    [categories]
-  );
 
   const rfqLinkTo = !user
     ? '/register'
@@ -423,38 +337,38 @@ export const HomePage: React.FC = () => {
       {/* 1. Signature 3-Column Desktop Hero Command Composition */}
       <section className="border-b border-[#E2E8F0] bg-[#EEF2F7] py-4 lg:py-5">
         <div className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
-            {/* Left Rail: Category Navigation */}
+          <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-[232px_minmax(0,1fr)_240px] xl:grid-cols-[260px_minmax(0,1fr)_268px]">
+            {/* Left Rail: 12 Main Categories Navigation */}
             <aside
-              aria-label="Industrial category quick navigation"
-              className="hidden flex-col justify-between overflow-hidden rounded-xl border border-[#DCE3ED] bg-white shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)] lg:col-span-3 lg:flex"
+              aria-label="Product category quick navigation"
+              className="hidden flex-col justify-between overflow-hidden rounded-xl border border-[#DCE3ED] bg-white shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)] lg:flex"
             >
               <div>
-                <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#091729] px-4 py-3 text-white">
+                <div className="flex items-center justify-between border-b border-[#E2E8F0] bg-[#091729] px-3.5 py-2.5 text-white">
                   <div className="flex items-center gap-2">
                     <Layers className="h-4 w-4 text-[#E5D1A4]" />
                     <span className="font-display text-xs font-bold tracking-wide uppercase">
-                      Industrial Categories
+                      Main Categories
                     </span>
                   </div>
                   <span className="font-mono text-[10px] font-semibold text-[#E5D1A4] tabular-nums">
-                    {categories.length}
+                    {PRIMARY_CATEGORY_GROUPS.length}
                   </span>
                 </div>
 
                 <ul className="divide-y divide-[#F1F5F9]">
-                  {signatureCategoriesWithCounts.map((cat) => (
+                  {mainCategoriesWithCounts.map((cat) => (
                     <li key={cat.id}>
                       <Link
                         to={cat.to}
-                        className="group flex items-center justify-between gap-2 px-4 py-2 text-[12.5px] font-medium text-[#1E293B] transition-colors hover:bg-[#F6F8FB] hover:text-[#1E4FD6]"
+                        className="group flex items-center justify-between gap-2 px-3.5 py-1.5 text-[12px] font-medium text-[#1E293B] transition-colors hover:bg-[#F6F8FB] hover:text-[#1E4FD6]"
                       >
                         <span className="truncate group-hover:font-semibold">{cat.label}</span>
-                        <span className="flex shrink-0 items-center gap-1.5">
-                          <span className="font-mono text-[11px] text-[#64748B] tabular-nums group-hover:text-[#1E4FD6]">
+                        <span className="flex shrink-0 items-center gap-1">
+                          <span className="font-mono text-[10.5px] text-[#64748B] tabular-nums group-hover:text-[#1E4FD6]">
                             {cat.count}
                           </span>
-                          <ChevronRight className="h-3.5 w-3.5 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1E4FD6]" />
+                          <ChevronRight className="h-3 w-3 text-[#94A3B8] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1E4FD6]" />
                         </span>
                       </Link>
                     </li>
@@ -464,20 +378,24 @@ export const HomePage: React.FC = () => {
 
               <Link
                 to="/categories"
-                className="flex items-center justify-between border-t border-[#E2E8F0] bg-[#F8FAFC] px-4 py-2.5 text-xs font-bold text-[#1E4FD6] transition-colors hover:bg-[#EFF6FF]"
+                className="flex items-center justify-between border-t border-[#E2E8F0] bg-[#F8FAFC] px-3.5 py-2.5 text-xs font-bold text-[#1E4FD6] transition-colors hover:bg-[#EFF6FF]"
               >
-                <span>All {categories.length} Industrial Verticals</span>
+                <span>All {categories.length} Categories</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </aside>
 
             {/* Center Column: 5-Slide Industrial Carousel */}
-            <div className="lg:col-span-6">
-              <HeroCarousel variant="embedded" banners={siteConfig.banners} />
+            <div className="min-w-0">
+              <HeroCarousel
+                variant="embedded"
+                banners={siteConfig.banners}
+                buyProductsTo={user ? rfqLinkTo : '#buyer-sourcing'}
+              />
             </div>
 
             {/* Right Rail: Quick Buyer/Seller Actions + Separated Official E-Auctions Access */}
-            <div className="flex flex-col justify-between gap-3.5 lg:col-span-3">
+            <div className="flex flex-col justify-between gap-3.5">
               {/* Quick Marketplace Desk */}
               <div className="flex flex-1 flex-col justify-between rounded-xl border border-[#DCE3ED] bg-white p-4 shadow-[0_2px_8px_-4px_rgba(9,23,41,0.08)]">
                 <div>
@@ -602,9 +520,9 @@ export const HomePage: React.FC = () => {
             </p>
           </div>
           <div className="px-5 py-3.5 sm:px-7">
-            <p className="text-xs font-medium text-[#64748B]">Industrial Categories</p>
+            <p className="text-xs font-medium text-[#64748B]">Product Categories</p>
             <p className="mt-0.5 font-mono text-base font-bold text-[#091729] tabular-nums sm:text-lg">
-              {categories.length} {categories.length === 1 ? 'Vertical' : 'Verticals'}
+              {PRIMARY_CATEGORY_GROUPS.length} Main · {categories.length} Total
             </p>
           </div>
           <div className="px-5 py-3.5 sm:px-7">
@@ -616,16 +534,16 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. 10 Signature Visual Industrial Categories */}
+      {/* 2. 12 Main B2B Product Categories */}
       <section className="border-b border-[#E2E8F0] bg-white py-10 lg:py-12">
         <ScrollReveal className="mx-auto max-w-[1440px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#E2E8F0] pb-4">
             <div>
               <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
-                Core Industrial Sectors
+                Comprehensive B2B &amp; Industrial Coverage
               </p>
               <h2 className="mt-1 font-display text-2xl font-bold tracking-tight text-[#091729] sm:text-[28px]">
-                Browse 10 Key Industrial Categories
+                Browse All {PRIMARY_CATEGORY_GROUPS.length} Main Categories
               </h2>
             </div>
             <Link
@@ -637,28 +555,35 @@ export const HomePage: React.FC = () => {
             </Link>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {signatureCategoriesWithCounts.map((cat) => (
+          <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {mainCategoriesWithCounts.map((cat) => (
               <Link
                 key={cat.id}
                 to={cat.to}
                 className="group flex flex-col overflow-hidden rounded-xl border border-[#E2E8F0] bg-white shadow-[0_1px_3px_rgba(9,23,41,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B68A2D]/70 hover:shadow-[0_12px_26px_-12px_rgba(9,23,41,0.16)]"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB]">
+                <div className="aspect-[16/10] w-full overflow-hidden border-b border-[#E2E8F0] bg-[#F6F8FB]">
                   <AssetVisual
                     imageUrl={cat.imageUrl}
                     title={cat.label}
-                    motif="machinery"
+                    motif={cat.motif}
                     auctionCode={`HSN ${cat.hsn}`}
                     className="h-full w-full transition-transform duration-300 group-hover:scale-105"
                   />
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-3.5">
-                  <p className="font-display text-[13.5px] font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-1">
-                    {cat.label}
-                  </p>
-                  <div className="mt-2 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="truncate font-mono text-[#64748B]">HSN {cat.hsn}</span>
+                  <div>
+                    <p className="font-display text-[13.5px] font-bold leading-snug text-[#091729] transition-colors group-hover:text-[#1E4FD6] line-clamp-2">
+                      {cat.label}
+                    </p>
+                    <p className="mt-1 text-[11.5px] leading-snug text-[#64748B] line-clamp-2">
+                      {cat.shortDesc}
+                    </p>
+                  </div>
+                  <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-[#F1F5F9] pt-2 text-[11px]">
+                    <span className="truncate font-mono text-[#64748B] tabular-nums">
+                      {cat.subCount} {cat.subCount === 1 ? 'vertical' : 'verticals'}
+                    </span>
                     <span className="shrink-0 font-mono font-semibold text-[#1E4FD6] tabular-nums">
                       {cat.count} {cat.count === 1 ? 'item' : 'items'}
                     </span>
@@ -668,12 +593,12 @@ export const HomePage: React.FC = () => {
             ))}
           </div>
 
-          {/* Hairline Index for Additional Verticals & Regional Hubs */}
+          {/* Hairline Index for All Preserved & Expanded Categories + Regional Hubs */}
           <div className="mt-8 grid grid-cols-1 gap-7 border-t border-[#E2E8F0] pt-6 lg:grid-cols-12">
             <div className="lg:col-span-8">
-              <div className="flex items-center justify-between gap-2 pb-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5">
                 <h3 className="font-display text-sm font-bold text-[#091729]">
-                  Specialized Scrap &amp; Machinery Sub-Verticals
+                  All {categories.length} Product Categories &amp; Sub-Verticals (Custom Products Allowed)
                 </h3>
                 <Link
                   to="/categories"
@@ -682,8 +607,8 @@ export const HomePage: React.FC = () => {
                   Full Directory →
                 </Link>
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3 md:grid-cols-4">
-                {additionalCategories.map((cat) => {
+              <div className="grid grid-cols-2 gap-x-5 gap-y-1 sm:grid-cols-3">
+                {categories.map((cat) => {
                   const count = activeListings.filter((l) => l.categorySlug === cat.slug).length;
                   return (
                     <Link
@@ -1569,6 +1494,28 @@ export const HomePage: React.FC = () => {
               </article>
             ))}
           </div>
+
+          {/* Future E-Auction Integration Roadmap Strip */}
+          <div className="mt-5 flex flex-col justify-between gap-3 rounded-xl border border-[#DCE3ED] border-l-4 border-l-[#C9972C] bg-[#F8FAFC] px-5 py-4 lg:flex-row lg:items-center">
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold tracking-wide text-[#7A5912] uppercase">
+                Future Integration Roadmap · Inactive Pending Management Approval
+              </p>
+              <p className="mt-1 text-xs leading-relaxed text-[#334155]">
+                Planned compatibility with <span className="font-semibold">globaleauctions.in</span>:{' '}
+                Forward Auctions · Reverse Auctions · Scrap Auctions · Industrial Surplus Auctions ·
+                Tendering and other auction formats. Paid auction, EMD, and payment modules are not
+                active during the initial 2–3 month free launch.
+              </p>
+            </div>
+            <Link
+              to="/auctions#roadmap"
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-[#091729] bg-white px-3.5 text-xs font-semibold text-[#091729] transition-colors hover:bg-[#091729] hover:text-white whitespace-nowrap"
+            >
+              <span>View Integration Roadmap</span>
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
         </ScrollReveal>
       </section>
 
@@ -1608,13 +1555,13 @@ export const HomePage: React.FC = () => {
             {[
               {
                 step: '01',
-                title: 'Register Free & Verify KYC',
-                desc: 'Create a Buyer, Seller, or Dual Buyer + Seller company account in minutes with GSTIN, PAN, and optional IEC export credentials.',
+                title: 'Register Free & Create Profile',
+                desc: 'Create a Buyer, Seller, or Dual Buyer + Seller company account with country, business category, and GST or Tax Registration wherever applicable.',
               },
               {
                 step: '02',
                 title: 'Post Free Products or Search',
-                desc: 'Sellers publish machinery, scrap, or surplus inventory with photos and MOQ at ₹0 cost. Buyers filter by city, price, condition, and manufacturer.',
+                desc: 'Sellers publish across all 12 main categories (or custom subcategories) with photos, PDFs, and MOQ at ₹0 cost. Buyers filter by name, manufacturer, country, location, and specifications.',
               },
               {
                 step: '03',
@@ -1648,7 +1595,7 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Buyer Enquiry Desk & Corporate Support */}
-          <div className="mt-10 grid grid-cols-1 items-start gap-7 lg:grid-cols-12">
+          <div id="buyer-sourcing" className="mt-10 grid scroll-mt-24 grid-cols-1 items-start gap-7 lg:grid-cols-12">
             <div className="rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-[0_1px_3px_rgba(9,23,41,0.04)] sm:p-7 lg:col-span-7">
               <p className="text-xs font-bold tracking-wide text-[#7A5912] uppercase">
                 Buyer Enquiry Desk

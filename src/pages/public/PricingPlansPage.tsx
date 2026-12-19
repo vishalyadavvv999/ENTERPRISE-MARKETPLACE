@@ -6,6 +6,7 @@ import {
   Check,
   CheckCircle2,
   CreditCard,
+  Lock,
   Megaphone,
   ShieldCheck,
   Sparkles,
@@ -54,6 +55,39 @@ const CATEGORY_TABS: { id: CategoryTab; label: string; matches: PlanCategory[] }
     id: 'enterprise',
     label: 'Business & Procurement',
     matches: ['business_membership', 'enterprise', 'procurement'],
+  },
+];
+
+const FUTURE_REVENUE_STREAMS = [
+  {
+    code: '01',
+    title: 'Premium product listings',
+    description:
+      'Optional priority placement, spotlight visibility, and featured boosts for approved supplier products after the free launch phase.',
+  },
+  {
+    code: '02',
+    title: 'Advertisements',
+    description:
+      'Corporate banner placements, category sponsorships, and featured company spotlights for domestic and international brands.',
+  },
+  {
+    code: '03',
+    title: 'Business subscriptions',
+    description:
+      'Optional tiered seller, buyer, and enterprise membership plans with expanded listing capacity and enhanced storefront tools.',
+  },
+  {
+    code: '04',
+    title: 'Lead generation services',
+    description:
+      'Structured access to verified buyer purchase requirements, targeted sourcing alerts, and assisted business matchmaking.',
+  },
+  {
+    code: '05',
+    title: 'Auction services',
+    description:
+      'Managed forward, reverse, scrap, surplus, and e-tendering services coordinated with Global E-Auction Pvt. Ltd. and globaleauctions.in.',
   },
 ];
 
@@ -168,7 +202,7 @@ export const PricingPlansPage: React.FC = () => {
     }
   };
 
-  if (monetizationSettings.freeLaunchPhase) {
+  if (monetizationSettings.freeLaunchPhase || monetizationSettings.financialModulesEnabled === false) {
     return (
       <div className="min-h-screen bg-[#F4F6F9] pb-16">
         <section className="bg-[#0F233C] py-12 text-white">
@@ -182,10 +216,10 @@ export const PricingPlansPage: React.FC = () => {
                 Zero Listing Fees, Zero Commissions for the First 2–3 Months
               </h1>
               <p className="mt-3 text-sm leading-relaxed text-[#C8D3E0]">
-                GLOBAL E-AUCTION PRIVATE LIMITED has opened the normal B2B Buy &amp; Sell Industrial
-                Marketplace completely free for the initial 2–3 months for buyers, scrap dealers,
-                machinery sellers, exporters, and plant procurement teams. No EMD or online payment
-                is required for marketplace listings or enquiries.
+                GLOBAL E-AUCTION PRIVATE LIMITED has opened GLOBAL E-MARKETPLACE completely free for
+                the initial 2–3 months for buyers, sellers, manufacturers, suppliers, and exporters
+                across all 12 main categories. Registration, product listings, and buyer-seller
+                interaction require no charges, EMD, or online payment.
               </p>
             </div>
           </div>
@@ -198,17 +232,17 @@ export const PricingPlansPage: React.FC = () => {
                 Included Free for All Buyers &amp; Sellers
               </h2>
               <p className="mt-1 text-xs text-[#64748B]">
-                No subscription fee, no per-listing charge, no EMD, and 0% commission on direct
-                marketplace deals during the initial 2–3 month free launch period.
+                Registration, product listings, and buyer-seller interaction are 100% free during
+                the initial 2–3 month launch period — no subscription fee, no EMD, and 0% commission.
               </p>
 
               <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {[
                   'Free Buyer & Seller Business Registration',
-                  'Unlimited Industrial Machinery & Scrap Listings',
-                  'Multi-Photo Product Uploads & Spec Tables',
-                  'Bulk Excel (.xlsx / .csv) Catalogue Upload',
-                  'Direct Seller Contact, Inquiries & GST Quotations',
+                  'Unlimited Product Listings Across All 12 Main Categories',
+                  'Multi-Photo Uploads, PDF Catalogues & Spec Tables',
+                  'Bulk CSV Catalogue Upload & Custom Product Entries',
+                  'Direct Seller Contact, Enquiries, Follow-Ups & Quotations',
                   'Open Buyer Purchase Requirements (RFQs)',
                   'Side-by-Side Product Comparison & Watchlists',
                   'Business KYC & Storefront Profile Pages',
@@ -228,7 +262,7 @@ export const PricingPlansPage: React.FC = () => {
                   to="/post-ad"
                   className="inline-flex h-11 items-center justify-center rounded-lg bg-[#1E4FD6] px-5 text-sm font-semibold text-white hover:bg-[#1941B3]"
                 >
-                  Post Free Industrial Ad
+                  Post Free Product
                 </Link>
                 <Link
                   to="/marketplace"
@@ -271,6 +305,65 @@ export const PricingPlansPage: React.FC = () => {
               </Link>
             </div>
           </div>
+
+          {/* Future Revenue Model (Inactive — Pending Management Approval) */}
+          <section
+            id="revenue-model"
+            className="mt-8 rounded-xl border border-[#E2E8F0] bg-white p-6 shadow-2xs sm:p-8"
+          >
+            <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 lg:flex-row lg:items-end">
+              <div className="max-w-3xl">
+                <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#1E4FD6]">
+                  Post-Launch Commercial Roadmap · Currently Disabled
+                </p>
+                <h2 className="mt-1 font-display text-xl font-bold text-[#0F233C] sm:text-2xl">
+                  Future Revenue Model (Inactive — Pending Management Approval)
+                </h2>
+                <p className="mt-1.5 text-xs leading-relaxed text-[#64748B] sm:text-sm">
+                  Following the initial 2–3 month free launch period, GLOBAL E-MARKETPLACE is
+                  structured to support five optional revenue streams. Every commercial stream below
+                  is currently inactive, with no checkout or billing enabled.
+                </p>
+              </div>
+              <p className="shrink-0 font-mono text-[11px] font-bold uppercase tracking-wide text-[#0F233C]">
+                All 5 Streams · Inactive · ₹0 Charged Today
+              </p>
+            </div>
+
+            <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+              {FUTURE_REVENUE_STREAMS.map((stream) => (
+                <div
+                  key={stream.code}
+                  className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+                >
+                  <div>
+                    <span className="font-mono text-[11px] font-bold text-[#1E4FD6]">
+                      {stream.code}
+                    </span>
+                    <h3 className="mt-1.5 font-display text-sm font-bold text-[#0F233C]">
+                      {stream.title}
+                    </h3>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">
+                      {stream.description}
+                    </p>
+                  </div>
+                  <p className="mt-4 border-t border-[#E2E8F0] pt-2.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                    Inactive · Pending Approval
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex items-start gap-2.5 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-4 py-3 text-xs text-[#334155]">
+              <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#0F233C]" />
+              <p className="leading-relaxed">
+                <strong className="text-[#0F233C]">Management Approval Required:</strong>{' '}
+                Registration, product listings, and buyer-seller interaction remain 100% free during
+                the initial 2–3 months. No charges are activated without management approval, and
+                online payment gateways remain switched off until formally authorized.
+              </p>
+            </div>
+          </section>
         </div>
       </div>
     );

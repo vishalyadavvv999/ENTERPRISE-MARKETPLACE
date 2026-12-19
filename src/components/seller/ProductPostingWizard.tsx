@@ -20,7 +20,11 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
-import { INDUSTRIAL_HUB_CITIES } from '../../data/categories';
+import {
+  INDUSTRIAL_HUB_CITIES,
+  PRIMARY_CATEGORY_GROUPS,
+  normalizePrimaryCategoryGroup,
+} from '../../data/categories';
 import { uploadService } from '../../services/uploadService';
 import { openOrDownloadMedia } from '../../services/mediaResolver';
 import { ResolvedImg } from '../common/ResolvedImg';
@@ -502,24 +506,39 @@ export const ProductPostingWizard: React.FC<ProductPostingWizardProps> = ({
                 }}
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
               >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.slug}>
-                    {c.name}
-                  </option>
-                ))}
+                {PRIMARY_CATEGORY_GROUPS.map((group) => {
+                  const groupCats = categories.filter(
+                    (c) => normalizePrimaryCategoryGroup(c.primaryGroup, c.slug) === group
+                  );
+                  if (groupCats.length === 0) return null;
+                  return (
+                    <optgroup key={group} label={group}>
+                      {groupCats.map((c) => (
+                        <option key={c.id} value={c.slug}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </optgroup>
+                  );
+                })}
               </select>
+              <p className="mt-1 text-[11px] text-[#64748B]">
+                Can&apos;t find your exact product? Choose &ldquo;Other Products / Miscellaneous Products&rdquo; under Any Other Products and enter any custom product name, subcategory, and specs.
+              </p>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[#0F233C]">Subcategory</label>
+              <label className="block text-xs font-semibold text-[#0F233C]">
+                Custom Subcategory / Product Type
+              </label>
               <input
                 list="wizard-subcategories"
                 value={subcategory}
                 onChange={(e) => setSubcategory(e.target.value)}
                 placeholder={
                   categorySlug === 'miscellaneous-products'
-                    ? 'Enter custom product type or subcategory...'
-                    : 'Select or type subcategory...'
+                    ? 'Enter any custom product type or subcategory...'
+                    : 'Select or type custom subcategory...'
                 }
                 className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
               />
@@ -532,7 +551,7 @@ export const ProductPostingWizard: React.FC<ProductPostingWizardProps> = ({
 
             {categorySlug === 'miscellaneous-products' && (
               <div className="sm:col-span-2 rounded-lg border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-[11px] text-[#0F233C]">
-                <strong>Other Products / Miscellaneous Products:</strong> Enter your custom product name and custom subcategory above, upload photos and optional brochures below, and add any custom technical specifications in Step 2 (HSN/HS Code is optional).
+                <strong>Any Other Products — Other Products / Miscellaneous Products:</strong> Enter your custom product name and custom subcategory above, upload product photographs and optional PDF catalogues below, and add any custom technical specifications in Step 2 (HSN/HS Code is optional).
               </div>
             )}
 

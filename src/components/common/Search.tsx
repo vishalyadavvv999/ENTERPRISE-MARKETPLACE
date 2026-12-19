@@ -249,8 +249,8 @@ export const Search: React.FC<SearchProps> = ({
                 setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search machinery, CNC lathes, metal scrap, cities, countries..."
-              aria-label="Search products, categories, cities, countries, or official auctions"
+              placeholder="Search products, manufacturers, specs, categories, countries..."
+              aria-label="Search products, manufacturers, specifications, categories, cities, countries, or official auctions"
               aria-expanded={open}
               aria-autocomplete="list"
               className="h-full w-full bg-transparent px-3 text-[13px] text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
@@ -292,8 +292,8 @@ export const Search: React.FC<SearchProps> = ({
                 setOpen(true);
               }}
               onKeyDown={handleKeyDown}
-              placeholder="Search products, scrap, machinery..."
-              aria-label="Search products, categories, cities, or official auctions"
+              placeholder="Search products, specs, brands..."
+              aria-label="Search products, manufacturers, specifications, categories, cities, countries, or official auctions"
               aria-expanded={open}
               aria-autocomplete="list"
               className="h-9 w-full rounded-lg border border-[#CBD5E1] bg-white pl-9 pr-8 text-xs text-[#0F172A] placeholder:text-[#64748B] transition-colors focus:border-[#2563EB] focus:outline-none"

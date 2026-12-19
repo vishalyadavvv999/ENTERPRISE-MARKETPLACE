@@ -9,6 +9,8 @@ import {
   Pause,
   Play,
   PlusCircle,
+  ShoppingBag,
+  UserPlus,
 } from 'lucide-react';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { useResolvedMediaUrl } from '../../services/mediaResolver';
@@ -90,6 +92,7 @@ const ENTERPRISE_EASE: [number, number, number, number] = [0.16, 1, 0.3, 1];
 interface HeroCarouselProps {
   banners?: WebsiteBannerSlide[];
   variant?: 'full' | 'embedded';
+  buyProductsTo?: string;
 }
 
 const HeroSlideBackground: React.FC<{
@@ -119,6 +122,7 @@ const HeroSlideBackground: React.FC<{
 export const HeroCarousel: React.FC<HeroCarouselProps> = ({
   banners,
   variant = 'full',
+  buyProductsTo = '/register?role=buyer',
 }) => {
   const { siteConfig } = useMarketplace();
   const [activeSlide, setActiveSlide] = useState(0);
@@ -234,7 +238,7 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
       onTouchEnd={handleTouchEnd}
       className={
         isEmbedded
-          ? 'relative flex h-full min-h-[380px] flex-col justify-between overflow-hidden rounded-xl border border-[#1B3554] bg-[#091729] text-white shadow-[0_14px_34px_-16px_rgba(9,23,41,0.45)] lg:min-h-[436px]'
+          ? 'relative flex h-full min-h-[420px] flex-col justify-between overflow-hidden rounded-xl border border-[#1B3554] bg-[#091729] text-white shadow-[0_14px_34px_-16px_rgba(9,23,41,0.45)] lg:min-h-[472px]'
           : 'relative overflow-hidden bg-[#091729] text-white'
       }
     >
@@ -275,11 +279,11 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
 
       {/* Left-Aligned Deep Navy Gradient Scrim */}
       <div
-        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-r from-[#091729]/90 via-[#091729]/68 to-[#091729]/22"
+        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-r from-[#091729]/92 via-[#091729]/74 to-[#091729]/28"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-[#091729]/75 via-transparent to-[#091729]/25"
+        className="pointer-events-none absolute inset-0 z-[3] bg-gradient-to-t from-[#091729]/82 via-transparent to-[#091729]/30"
         aria-hidden="true"
       />
 
@@ -324,13 +328,27 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
             : 'relative z-10 mx-auto w-full max-w-[1440px] px-4 pb-6 pt-8 sm:px-6 md:px-16 lg:px-20'
         }
       >
-        <div className={isEmbedded ? 'max-w-xl' : 'max-w-2xl'}>
-          <div className="mb-2.5 flex items-center gap-2.5">
+        <div className={isEmbedded ? 'max-w-2xl' : 'max-w-3xl'}>
+          <div className="mb-2 flex items-center gap-2.5">
             <span className="h-px w-6 shrink-0 bg-[#C9972C]" aria-hidden="true" />
             <p className="font-display text-xs font-semibold tracking-[0.015em] text-[#F3E1B8] sm:text-[13px]">
               {taglines.hero}
             </p>
           </div>
+
+          <h1
+            className={
+              isEmbedded
+                ? 'font-display text-[clamp(1.7rem,2.75vw,2.5rem)] font-extrabold leading-[1.06] tracking-tight text-white [text-wrap:balance]'
+                : 'font-display text-[clamp(2rem,3.4vw,3rem)] font-extrabold leading-[1.05] tracking-tight text-white [text-wrap:balance]'
+            }
+          >
+            GLOBAL E-MARKETPLACE
+          </h1>
+
+          <p className="mt-1.5 font-display text-sm font-semibold tracking-[0.01em] text-[#E5D1A4] sm:text-base">
+            Connecting Buyers and Sellers Across the World.
+          </p>
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
@@ -339,48 +357,67 @@ export const HeroCarousel: React.FC<HeroCarouselProps> = ({
               animate={prefersReducedMotion ? undefined : { opacity: 1 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0 }}
               transition={{ duration: 0.22, ease: ENTERPRISE_EASE }}
+              className="mt-3 border-l-2 border-[#C9972C]/75 pl-3"
             >
-              <p className="text-[11.5px] font-semibold tracking-wide text-[#93C5FD]">
+              <p className="text-[11px] font-semibold tracking-wide text-[#93C5FD]">
                 {currentSlide.themeLabel}
               </p>
 
-              <h1
-                className={
-                  isEmbedded
-                    ? 'mt-1.5 font-display text-[clamp(1.55rem,2.45vw,2.25rem)] font-extrabold leading-[1.12] tracking-tight text-white [text-wrap:balance]'
-                    : 'mt-2 font-display text-[clamp(1.85rem,3.2vw,2.8rem)] font-extrabold leading-[1.1] tracking-tight text-white [text-wrap:balance]'
-                }
-              >
+              <h2 className="mt-0.5 font-display text-sm font-bold leading-snug text-white sm:text-base [text-wrap:balance]">
                 {currentSlide.headline}
-              </h1>
+              </h2>
 
-              <p className="mt-2.5 max-w-lg text-[13.5px] leading-relaxed text-[#E2E8F0] sm:text-sm">
+              <p className="mt-1 max-w-xl text-xs leading-relaxed text-[#E2E8F0] line-clamp-2 sm:text-[13px]">
                 {currentSlide.description}
               </p>
             </motion.div>
           </AnimatePresence>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+          <div className="mt-5 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap sm:items-center">
             <Link
-              to={currentSlide.ctaTo}
-              className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#1E4FD6] px-4.5 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(30,79,214,0.55)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1941B3] whitespace-nowrap sm:text-[13px]"
+              to="/marketplace"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-[#1E4FD6] px-4 text-xs font-semibold text-white shadow-[0_6px_16px_-4px_rgba(30,79,214,0.55)] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#1941B3] whitespace-nowrap sm:text-[13px]"
             >
-              <span>{currentSlide.ctaLabel}</span>
+              <span>Explore Products</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link
               to="/post-ad"
-              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#E5D1A4]/50 bg-[#091729]/65 px-4 text-xs font-semibold text-white backdrop-blur-[2px] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#C9972C] hover:bg-[#091729]/90 whitespace-nowrap sm:text-[13px]"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-white px-4 text-xs font-semibold text-[#091729] transition-all duration-150 hover:-translate-y-0.5 hover:bg-[#F1F5F9] whitespace-nowrap sm:text-[13px]"
             >
-              <PlusCircle className="h-3.5 w-3.5 text-[#E5D1A4]" />
-              <span>Post Free Product</span>
+              <PlusCircle className="h-3.5 w-3.5 text-[#1E4FD6]" />
+              <span>Sell Products</span>
+            </Link>
+            {buyProductsTo.startsWith('#') ? (
+              <a
+                href={buyProductsTo}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/35 bg-[#091729]/65 px-4 text-xs font-semibold text-white backdrop-blur-[2px] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/70 hover:bg-[#091729]/90 whitespace-nowrap sm:text-[13px]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-[#93C5FD]" />
+                <span>Buy Products</span>
+              </a>
+            ) : (
+              <Link
+                to={buyProductsTo}
+                className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-white/35 bg-[#091729]/65 px-4 text-xs font-semibold text-white backdrop-blur-[2px] transition-all duration-150 hover:-translate-y-0.5 hover:border-white/70 hover:bg-[#091729]/90 whitespace-nowrap sm:text-[13px]"
+              >
+                <ShoppingBag className="h-3.5 w-3.5 text-[#93C5FD]" />
+                <span>Buy Products</span>
+              </Link>
+            )}
+            <Link
+              to="/register"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-[#E5D1A4]/70 bg-[#C9972C]/20 px-4 text-xs font-semibold text-[#F6E6BE] backdrop-blur-[2px] transition-all duration-150 hover:-translate-y-0.5 hover:border-[#E5D1A4] hover:bg-[#C9972C]/35 whitespace-nowrap sm:text-[13px]"
+            >
+              <UserPlus className="h-3.5 w-3.5 text-[#E5D1A4]" />
+              <span>Register Free</span>
             </Link>
             {!isEmbedded && (
               <a
                 href={externalAuctionUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-10 items-center gap-1.5 px-2 text-xs font-semibold text-[#E2E8F0] transition-colors hover:text-white whitespace-nowrap"
+                className="col-span-2 inline-flex h-10 items-center justify-center gap-1.5 px-2 text-xs font-semibold text-[#E2E8F0] transition-colors hover:text-white whitespace-nowrap sm:col-span-1"
               >
                 <span>Official E-Auctions</span>
                 <ExternalLink className="h-3.5 w-3.5 text-[#E5D1A4]" />

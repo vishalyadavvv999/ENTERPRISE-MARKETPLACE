@@ -23,13 +23,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
-import { INDUSTRIAL_HUB_CITIES, PRIMARY_CATEGORY_GROUPS } from '../../data/categories';
+import {
+  INDUSTRIAL_HUB_CITIES,
+  PRIMARY_CATEGORY_GROUPS,
+  normalizePrimaryCategoryGroup,
+} from '../../data/categories';
 import { listingService, ListingFilterParams } from '../../services/listingService';
 import { ListingCard } from '../../components/marketplace/ListingCard';
 import { Pagination } from '../../components/common/Pagination';
 import { ListingCondition, ListingType, MarketplaceListing } from '../../types';
 import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
 import { formatMoney } from '../../utils/formatters';
+import { buildListingSpecificationText, isPublicApprovedListing } from '../../utils/listingUtils';
 import {
   CURRENCY_META,
   getCountryCounts,
@@ -82,6 +87,7 @@ interface FilterState {
   condition: 'all' | ListingCondition;
   conditionGroup: 'all' | 'new' | 'used' | 'scrap';
   manufacturer: string;
+  specification: string;
   supplierType: string;
   verifiedOnly: boolean;
   savedOnly: boolean;
@@ -127,6 +133,7 @@ const buildFiltersFromParams = (params: URLSearchParams): FilterState => {
     condition: (params.get('condition') as 'all' | ListingCondition) || 'all',
     conditionGroup: validCondGroup,
     manufacturer: params.get('manufacturer') || '',
+    specification: params.get('spec') || '',
     supplierType: params.get('supplierType') || 'all',
     verifiedOnly: params.get('verified') === 'true',
     savedOnly: params.get('saved') === '1' || params.get('saved') === 'true',
@@ -153,6 +160,7 @@ const EMPTY_FILTERS: FilterState = {
   condition: 'all',
   conditionGroup: 'all',
   manufacturer: '',
+  specification: '',
   supplierType: 'all',
   verifiedOnly: false,
   savedOnly: false,
@@ -276,7 +284,7 @@ export const MarketplacePage: React.FC = () => {
       if (filters.productName.trim()) next.set('productName', filters.productName.trim());
       if (filters.country !== 'all') next.set('country', filters.country);
       if (filters.state !== 'all') next.set('state', filters.state);
-      if (filters.city !== 'all') next.set('city', filters.city);
+      if (filters.city !== 'all' && filters.city.trim()) next.set('city', filters.city.trim());
       if (filters.currency !== 'all') next.set('currency', filters.currency);
       if (filters.tradeTerms !== 'all') next.set('tradeTerms', filters.tradeTerms);
       if (filters.exporterOnly) next.set('exporterOnly', 'true');
@@ -284,6 +292,7 @@ export const MarketplacePage: React.FC = () => {
       if (filters.condition !== 'all') next.set('condition', filters.condition);
       if (filters.conditionGroup !== 'all') next.set('conditionGroup', filters.conditionGroup);
       if (filters.manufacturer.trim()) next.set('manufacturer', filters.manufacturer.trim());
+      if (filters.specification.trim()) next.set('spec', filters.specification.trim());
       if (filters.supplierType !== 'all') next.set('supplierType', filters.supplierType);
       if (filters.verifiedOnly) next.set('verified', 'true');
       if (filters.savedOnly) next.set('saved', '1');
@@ -304,13 +313,17 @@ export const MarketplacePage: React.FC = () => {
     const timer = window.setTimeout(() => {
       const apiParams: ListingFilterParams = {
         sort: sortBy,
+        status: 'active',
+        moderationStatus: 'approved',
       };
       if (searchQuery.trim()) apiParams.q = searchQuery.trim();
       if (appliedFilters.productName.trim()) apiParams.productName = appliedFilters.productName.trim();
       if (appliedFilters.category !== 'all') apiParams.category = appliedFilters.category;
       if (appliedFilters.subcategory !== 'all') apiParams.subcategory = appliedFilters.subcategory;
       if (appliedFilters.type !== 'all') apiParams.listingType = appliedFilters.type;
-      if (appliedFilters.city !== 'all') apiParams.city = appliedFilters.city;
+      if (appliedFilters.city !== 'all' && appliedFilters.city.trim()) {
+        apiParams.city = appliedFilters.city.trim();
+      }
       if (appliedFilters.state !== 'all') apiParams.state = appliedFilters.state;
       if (appliedFilters.country !== 'all') apiParams.country = appliedFilters.country;
       if (appliedFilters.currency !== 'all') apiParams.currency = appliedFilters.currency;
@@ -322,6 +335,9 @@ export const MarketplacePage: React.FC = () => {
       }
       if (appliedFilters.manufacturer.trim()) {
         apiParams.manufacturer = appliedFilters.manufacturer.trim();
+      }
+      if (appliedFilters.specification.trim()) {
+        apiParams.specification = appliedFilters.specification.trim();
       }
       if (appliedFilters.supplierType !== 'all') {
         apiParams.supplierType = appliedFilters.supplierType;
@@ -417,14 +433,18 @@ export const MarketplacePage: React.FC = () => {
   const draftGroupSlugsSet = useMemo(() => {
     if (draftFilters.group === 'all') return null;
     return new Set(
-      categories.filter((c) => c.primaryGroup === draftFilters.group).map((c) => c.slug)
+      categories
+        .filter((c) => normalizePrimaryCategoryGroup(c.primaryGroup, c.slug) === draftFilters.group)
+        .map((c) => c.slug)
     );
   }, [categories, draftFilters.group]);
 
   const appliedGroupSlugsSet = useMemo(() => {
     if (appliedFilters.group === 'all') return null;
     return new Set(
-      categories.filter((c) => c.primaryGroup === appliedFilters.group).map((c) => c.slug)
+      categories
+        .filter((c) => normalizePrimaryCategoryGroup(c.primaryGroup, c.slug) === appliedFilters.group)
+        .map((c) => c.slug)
     );
   }, [categories, appliedFilters.group]);
 
@@ -474,8 +494,11 @@ export const MarketplacePage: React.FC = () => {
           l.title.toLowerCase().includes(q) ||
           l.categoryName.toLowerCase().includes(q) ||
           l.listingCode.toLowerCase().includes(q) ||
+          (l.manufacturer || '').toLowerCase().includes(q) ||
           l.city.toLowerCase().includes(q) ||
-          l.sellerCompany.toLowerCase().includes(q)
+          (l.country || '').toLowerCase().includes(q) ||
+          l.sellerCompany.toLowerCase().includes(q) ||
+          buildListingSpecificationText(l).toLowerCase().includes(q)
       )
       .slice(0, 4);
     return { cats, cities, items };
@@ -486,6 +509,13 @@ export const MarketplacePage: React.FC = () => {
     const q = trimmedQuery.toLowerCase();
     const pName = appliedFilters.productName.trim().toLowerCase();
     const mfgNeedle = appliedFilters.manufacturer.trim().toLowerCase();
+    const specTokens = appliedFilters.specification
+      .trim()
+      .toLowerCase()
+      .split(/[\s,]+/)
+      .filter(Boolean);
+    const cityNeedle =
+      appliedFilters.city !== 'all' ? appliedFilters.city.trim().toLowerCase() : '';
     const minP = appliedFilters.minPrice ? Number(appliedFilters.minPrice) : 0;
     const cap = appliedFilters.maxPrice ? Number(appliedFilters.maxPrice) : 0;
     const minQ = appliedFilters.minQuantity ? Number(appliedFilters.minQuantity) : 0;
@@ -497,6 +527,7 @@ export const MarketplacePage: React.FC = () => {
     const nowMs = Date.now();
 
     const list = source.filter((item) => {
+      if (!isPublicApprovedListing(item, nowMs)) return false;
       if (appliedFilters.savedOnly && !watchlist.includes(item.id)) return false;
       if (appliedGroupSlugsSet && !appliedGroupSlugsSet.has(item.categorySlug)) return false;
       if (appliedFilters.category !== 'all' && item.categorySlug !== appliedFilters.category) {
@@ -518,9 +549,9 @@ export const MarketplacePage: React.FC = () => {
       }
       if (pName && !item.title.toLowerCase().includes(pName)) return false;
       if (
-        appliedFilters.city !== 'all' &&
-        !item.city.toLowerCase().includes(appliedFilters.city.toLowerCase()) &&
-        !item.location.toLowerCase().includes(appliedFilters.city.toLowerCase())
+        cityNeedle &&
+        !item.city.toLowerCase().includes(cityNeedle) &&
+        !item.location.toLowerCase().includes(cityNeedle)
       ) {
         return false;
       }
@@ -575,8 +606,12 @@ export const MarketplacePage: React.FC = () => {
         if (appliedFilters.conditionGroup === 'scrap' && !condLower.includes('scrap')) return false;
       }
       if (mfgNeedle) {
-        const hayMfg = `${item.manufacturer || ''} ${item.title} ${item.description}`.toLowerCase();
+        const hayMfg = `${item.manufacturer || ''} ${item.sellerCompany} ${item.title} ${item.description}`.toLowerCase();
         if (!hayMfg.includes(mfgNeedle)) return false;
+      }
+      if (specTokens.length > 0) {
+        const haySpec = `${buildListingSpecificationText(item)} ${item.title} ${item.description}`.toLowerCase();
+        if (!specTokens.every((tok) => haySpec.includes(tok))) return false;
       }
       if (
         appliedFilters.supplierType !== 'all' &&
@@ -595,9 +630,9 @@ export const MarketplacePage: React.FC = () => {
           item.subcategory || ''
         } ${item.materialType || ''} ${item.manufacturer || ''} ${item.supplierType || ''} ${
           item.city
-        } ${item.state} ${item.country || ''} ${item.tradeTerms || ''} ${item.sellerCompany} ${
-          item.description
-        }`.toLowerCase();
+        } ${item.state} ${item.location} ${item.country || ''} ${item.countryOfOrigin || ''} ${
+          item.tradeTerms || ''
+        } ${item.sellerCompany} ${item.description} ${buildListingSpecificationText(item)}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -835,6 +870,13 @@ export const MarketplacePage: React.FC = () => {
         onClear: () => applyImmediatePatch({ manufacturer: '' }),
       });
     }
+    if (appliedFilters.specification.trim()) {
+      tags.push({
+        key: 'spec',
+        label: `Spec: ${appliedFilters.specification.trim()}`,
+        onClear: () => applyImmediatePatch({ specification: '' }),
+      });
+    }
     if (appliedFilters.supplierType !== 'all') {
       tags.push({
         key: 'stype',
@@ -934,6 +976,22 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
+          <label className="block text-xs font-semibold text-[#0F233C]">
+            Product Specifications / Grade
+          </label>
+          <input
+            type="text"
+            value={draftFilters.specification}
+            onChange={(e) => setDraftFilters({ ...draftFilters, specification: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleApplyFilters();
+            }}
+            placeholder="e.g. 415V, SS 316L, 50 HP, Fanuc"
+            className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
           <label className="block text-xs font-semibold text-[#0F233C]">Supplier Type</label>
           <select
             value={draftFilters.supplierType}
@@ -1005,7 +1063,7 @@ export const MarketplacePage: React.FC = () => {
       {/* Category, Subcategory & Recency */}
       <div className="space-y-3 border-b border-[#E2E8F0] pb-4">
         <div>
-          <label className="block text-xs font-semibold text-[#0F233C]">Industry Group</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">Main Category</label>
           <select
             value={draftFilters.group}
             onChange={(e) =>
@@ -1018,7 +1076,7 @@ export const MarketplacePage: React.FC = () => {
             }
             className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
-            <option value="all">All {PRIMARY_CATEGORY_GROUPS.length} Industry Verticals</option>
+            <option value="all">All {PRIMARY_CATEGORY_GROUPS.length} Main Categories</option>
             {PRIMARY_CATEGORY_GROUPS.map((grp) => (
               <option key={grp} value={grp}>
                 {grp}
@@ -1031,22 +1089,50 @@ export const MarketplacePage: React.FC = () => {
           <label className="block text-xs font-semibold text-[#0F233C]">Product Category</label>
           <select
             value={draftFilters.category}
-            onChange={(e) =>
+            onChange={(e) => {
+              const nextSlug = e.target.value;
+              const matched = categories.find((c) => c.slug === nextSlug);
               setDraftFilters({
                 ...draftFilters,
-                category: e.target.value,
+                category: nextSlug,
                 subcategory: 'all',
-                group: 'all',
-              })
-            }
+                group:
+                  nextSlug === 'all'
+                    ? draftFilters.group
+                    : matched
+                    ? normalizePrimaryCategoryGroup(matched.primaryGroup, matched.slug)
+                    : draftFilters.group,
+              });
+            }}
             className="mt-1 h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] px-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
           >
-            <option value="all">All {categories.length} Categories</option>
-            {categories.map((cat) => (
-              <option key={cat.id} value={cat.slug}>
-                {cat.name} ({categoryCountMap.get(cat.slug) || 0})
-              </option>
-            ))}
+            <option value="all">
+              All{' '}
+              {draftFilters.group === 'all'
+                ? categories.length
+                : categories.filter(
+                    (c) => normalizePrimaryCategoryGroup(c.primaryGroup, c.slug) === draftFilters.group
+                  ).length}{' '}
+              Categories
+            </option>
+            {(draftFilters.group === 'all'
+              ? PRIMARY_CATEGORY_GROUPS
+              : [draftFilters.group]
+            ).map((grp) => {
+              const grpCats = categories.filter(
+                (c) => normalizePrimaryCategoryGroup(c.primaryGroup, c.slug) === grp
+              );
+              if (grpCats.length === 0) return null;
+              return (
+                <optgroup key={grp} label={grp}>
+                  {grpCats.map((cat) => (
+                    <option key={cat.id} value={cat.slug}>
+                      {cat.name} ({categoryCountMap.get(cat.slug) || 0})
+                    </option>
+                  ))}
+                </optgroup>
+              );
+            })}
           </select>
         </div>
 
@@ -1126,21 +1212,30 @@ export const MarketplacePage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-[#0F233C]">City / Industrial Hub</label>
+          <label className="block text-xs font-semibold text-[#0F233C]">City / Location</label>
           <div className="relative mt-1">
             <MapPin className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#64748B]" />
-            <select
-              value={draftFilters.city}
-              onChange={(e) => setDraftFilters({ ...draftFilters, city: e.target.value })}
-              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-2.5 text-xs font-semibold text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-            >
-              <option value="all">All Cities</option>
+            <input
+              type="text"
+              list="marketplace-city-options"
+              value={draftFilters.city === 'all' ? '' : draftFilters.city}
+              onChange={(e) =>
+                setDraftFilters({
+                  ...draftFilters,
+                  city: e.target.value.trim() ? e.target.value : 'all',
+                })
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleApplyFilters();
+              }}
+              placeholder="All cities or type any location..."
+              className="h-9 w-full rounded-md border border-[#E2E8F0] bg-[#F4F6F9] pl-8 pr-2.5 text-xs text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+            />
+            <datalist id="marketplace-city-options">
               {cityOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
+                <option key={c} value={c} />
               ))}
-            </select>
+            </datalist>
           </div>
         </div>
       </div>
@@ -1317,7 +1412,7 @@ export const MarketplacePage: React.FC = () => {
       </div>
 
       {/* Explicit Apply Filters & Clear All Controls */}
-      <div className="sticky bottom-2 space-y-2 rounded-md bg-white pt-1">
+      <div className="sticky bottom-0 z-10 -mx-5 -mb-5 space-y-2 rounded-b-lg border-t border-[#E2E8F0] bg-white px-5 pb-4 pt-3 shadow-[0_-6px_16px_rgba(15,35,60,0.06)]">
         <button
           type="button"
           onClick={handleApplyFilters}
@@ -1504,7 +1599,7 @@ export const MarketplacePage: React.FC = () => {
                     setSuggestionsOpen(false);
                   }
                 }}
-                placeholder="Search machinery, scrap, manufacturer, city, seller company, or code..."
+                placeholder="Search products, manufacturers, specs, categories, cities, countries, or code..."
                 aria-label="Search marketplace catalogue"
                 className="h-9 w-full text-sm text-[#0F172A] placeholder:text-[#64748B] focus:outline-none"
               />

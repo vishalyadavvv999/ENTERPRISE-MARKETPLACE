@@ -173,12 +173,26 @@ export const inquiryService = {
       const existing = snap.data() as ProductInquiry;
       const nextStatus = payload.status || 'replied';
       const replyMessage = clampStr(payload.replyMessage, 2000, existing.replyMessage || '');
-      await updateDoc(ref, {
-        replyMessage,
-        status: nextStatus,
-        repliedAt: nowIso,
-        updatedAt: nowIso,
-      });
+      try {
+        await updateDoc(ref, {
+          replyMessage,
+          status: nextStatus,
+          repliedAt: nowIso,
+          updatedAt: nowIso,
+        });
+      } catch (writeErr) {
+        const code = String((writeErr as { code?: string })?.code || '');
+        const msg = String((writeErr as { message?: string })?.message || '').toLowerCase();
+        if (code.includes('permission-denied') || msg.includes('missing or insufficient permissions')) {
+          await updateDoc(ref, {
+            replyMessage,
+            status: nextStatus,
+            repliedAt: nowIso,
+          });
+        } else {
+          throw writeErr;
+        }
+      }
 
       const actor = await hydrateUserFromFirestore(fbUser.uid, fbUser).catch(() => null);
       if (existing.buyerId && existing.buyerId !== fbUser.uid) {

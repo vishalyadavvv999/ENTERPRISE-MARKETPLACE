@@ -1,12 +1,45 @@
-import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertCircle, ArrowRight, CheckCircle2, Globe, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMarketplace } from '../../context/MarketplaceContext';
 import { BrandLogo } from '../../components/common/BrandLogo';
+import { PRIMARY_CATEGORY_GROUPS } from '../../data/categories';
 import { getDashboardPath } from '../../utils/rbac';
 import { getResolvedBrandTaglines } from '../../utils/brandingUtils';
+import { TRADE_COUNTRIES } from '../../utils/tradeUtils';
 import { formatAppErrorMessage } from '../../firebase';
+
+const INDIA_STATES = [
+  'Andhra Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Delhi NCR',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Maharashtra',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Tamil Nadu',
+  'Telangana',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Other State / UT',
+];
+
+const REGISTER_COUNTRY_OPTIONS = [
+  ...TRADE_COUNTRIES.map((c) => c.name),
+  'Other International',
+];
 
 interface RegisterLocationState {
   from?: string;
@@ -19,14 +52,22 @@ export const RegisterPage: React.FC = () => {
   const taglines = getResolvedBrandTaglines(siteConfig);
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const locationState = (location.state as RegisterLocationState | null) || null;
 
+  const parseRoleParam = (raw: string | null): 'buyer' | 'seller' | 'both' => {
+    const v = (raw || '').trim().toLowerCase();
+    if (v === 'seller' || v === 'both' || v === 'buyer') return v;
+    return 'buyer';
+  };
+
   const [form, setForm] = useState({
-    role: 'buyer' as 'buyer' | 'seller' | 'both',
+    role: parseRoleParam(searchParams.get('role')),
     name: '',
     email: '',
     phone: '',
     companyName: '',
+    businessCategory: '',
     businessType: '',
     gstin: '',
     pan: '',
@@ -43,23 +84,48 @@ export const RegisterPage: React.FC = () => {
   const [serverError, setServerError] = useState('');
   const [loading, setLoading] = useState(false);
 
+  useEffect(() => {
+    const paramRole = searchParams.get('role');
+    if (paramRole) {
+      const normalized = parseRoleParam(paramRole);
+      setForm((prev) => (prev.role === normalized ? prev : { ...prev, role: normalized }));
+    }
+  }, [searchParams]);
+
+  const isIndia = form.country === 'India';
+
+  const composeBusinessType = () => {
+    const parts = [form.businessCategory.trim(), form.businessType.trim()].filter(Boolean);
+    return parts.join(' — ').slice(0, 160);
+  };
+
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = 'Authorized contact name is required.';
-    if (!form.companyName.trim()) errs.companyName = 'Business / firm name is required.';
+    if (!form.companyName.trim()) errs.companyName = 'Business / company name is required.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email)) {
       errs.email = 'Valid corporate email address required.';
     }
-    if (!/^[+\d\s-]{10,16}$/.test(form.phone.trim())) {
-      errs.phone = 'Valid 10+ digit mobile number required.';
-    }
+    const cleanPhone = form.phone.trim();
+    const phoneDigits = cleanPhone.replace(/\D/g, '');
     if (
-      form.gstin.trim() &&
-      !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(form.gstin.trim())
+      !/^[+\d\s()-]{8,28}$/.test(cleanPhone) ||
+      phoneDigits.length < 8 ||
+      phoneDigits.length > 15
     ) {
-      errs.gstin = 'GSTIN must be 15 valid characters if entered (e.g. 27AABCA4412M1Z5).';
+      errs.phone = 'Enter a valid phone number (8–15 digits; include country code for international).';
     }
-    if (form.pan.trim() && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(form.pan.trim())) {
+    const cleanTaxId = form.gstin.trim();
+    if (cleanTaxId) {
+      if (isIndia) {
+        if (!/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(cleanTaxId)) {
+          errs.gstin = 'Indian GSTIN must be 15 valid characters (e.g. 27AABCA4412M1Z5).';
+        }
+      } else if (!/^[A-Z0-9\s-]{4,20}$/i.test(cleanTaxId)) {
+        errs.gstin = 'Tax Registration ID must be 4–20 letters, digits, or hyphens.';
+      }
+    }
+    if (isIndia && form.pan.trim() && !/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(form.pan.trim())) {
       errs.pan = 'PAN must be 10 valid characters if entered (e.g. AABCA4412M).';
     }
     if (!form.city.trim()) errs.city = 'City is required.';
@@ -81,6 +147,7 @@ export const RegisterPage: React.FC = () => {
 
     setLoading(true);
     try {
+      const combinedBusinessType = composeBusinessType();
       const created = await register({
         role: form.role,
         name: form.name.trim(),
@@ -88,14 +155,14 @@ export const RegisterPage: React.FC = () => {
         phone: form.phone.trim(),
         companyName: form.companyName.trim(),
         businessType:
-          form.businessType.trim() ||
+          combinedBusinessType ||
           (form.role === 'both'
-            ? 'Integrated Industrial Buyer & Seller'
+            ? 'Integrated B2B Buyer & Seller'
             : form.role === 'seller'
-            ? 'Industrial Machinery & Scrap Supplier'
-            : 'Industrial Raw Material & Machinery Buyer'),
-        gstin: form.gstin.trim().toUpperCase(),
-        pan: form.pan.trim().toUpperCase(),
+            ? 'B2B Manufacturer / Supplier'
+            : 'B2B Procurement Buyer'),
+        gstin: form.gstin.trim().toUpperCase().slice(0, 20),
+        pan: isIndia ? form.pan.trim().toUpperCase() : '',
         city: form.city.trim(),
         state: form.state.trim(),
         country: form.country.trim() || 'India',
@@ -133,12 +200,12 @@ export const RegisterPage: React.FC = () => {
         name: form.name.trim() || undefined,
         companyName: form.companyName.trim() || undefined,
         phone: form.phone.trim() || undefined,
-        gstin: form.gstin.trim().toUpperCase() || undefined,
-        pan: form.pan.trim().toUpperCase() || undefined,
+        gstin: form.gstin.trim().toUpperCase().slice(0, 20) || undefined,
+        pan: isIndia ? form.pan.trim().toUpperCase() || undefined : undefined,
         city: form.city.trim() || undefined,
         state: form.city.trim() ? form.state.trim() || undefined : undefined,
         country: form.country.trim() || 'India',
-        businessType: form.businessType.trim() || undefined,
+        businessType: composeBusinessType() || undefined,
         isExporter: form.isExporter || undefined,
         iecCode: form.iecCode.trim().toUpperCase() || undefined,
         exportMarkets: exportMarkets.length > 0 ? exportMarkets : undefined,
@@ -178,7 +245,7 @@ export const RegisterPage: React.FC = () => {
             {taglines.registration}
           </p>
           <p className="mt-1.5 text-sm text-[#64748B]">
-            Onboard your company for industrial machinery &amp; scrap sourcing, direct enquiries, RFQs, B2B quotations, and international trade.
+            Register free across domestic and international markets — create your company profile, list products, send enquiries, post purchase requirements, and request quotations.
           </p>
 
           {(Object.keys(errors).length > 0 || serverError || profileSyncError) && (
@@ -197,13 +264,14 @@ export const RegisterPage: React.FC = () => {
               <label className="block text-xs font-semibold text-[#0F233C]">Account Role *</label>
               <div className="mt-1.5 grid grid-cols-1 gap-2.5 sm:grid-cols-3">
                 {[
-                  { id: 'buyer', label: 'Buyer (Procure Scrap & Machines)' },
-                  { id: 'seller', label: 'Seller (Post Inventory & Lots)' },
+                  { id: 'buyer', label: 'Buyer (Search, Enquire & RFQ)' },
+                  { id: 'seller', label: 'Seller (Profile & List Products)' },
                   { id: 'both', label: 'Buyer + Seller (Dual Trade)' },
                 ].map((opt) => (
                   <button
                     key={opt.id}
                     type="button"
+                    aria-pressed={form.role === opt.id}
                     onClick={() =>
                       setForm({ ...form, role: opt.id as 'buyer' | 'seller' | 'both' })
                     }
@@ -217,6 +285,13 @@ export const RegisterPage: React.FC = () => {
                   </button>
                 ))}
               </div>
+              <p className="mt-2 border-l-2 border-[#1E4FD6] bg-[#F8FAFC] px-3 py-1.5 text-[11.5px] text-[#334155]">
+                {form.role === 'buyer'
+                  ? 'Buyers can search products, contact sellers, submit enquiries, post purchase requirements (RFQs), and request quotations.'
+                  : form.role === 'seller'
+                  ? 'Sellers can create a company profile, publish products with photos, PDFs, and specifications free, and reply to buyer enquiries.'
+                  : 'Dual Trade accounts can both publish products as a Seller and search, post RFQs, and request quotations as a Buyer from one dashboard.'}
+              </p>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -276,65 +351,26 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0F233C]">
-                  GSTIN (Required for E-Auctions &amp; GST Invoices)
-                </label>
-                <input
-                  type="text"
-                  maxLength={15}
-                  value={form.gstin}
-                  onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
-                  placeholder="27AABCA4412M1Z5"
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm uppercase text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                />
-                {errors.gstin && <p className="mt-1 text-xs text-red-600">{errors.gstin}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#0F233C]">
-                  PAN Number (Tax Compliance)
-                </label>
-                <input
-                  type="text"
-                  maxLength={10}
-                  value={form.pan}
-                  onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })}
-                  placeholder="AABCA4412M"
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm uppercase text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                />
-                {errors.pan && <p className="mt-1 text-xs text-red-600">{errors.pan}</p>}
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#0F233C]">City *</label>
-                <input
-                  type="text"
-                  value={form.city}
-                  onChange={(e) => setForm({ ...form, city: e.target.value })}
-                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
-                />
-                {errors.city && <p className="mt-1 text-xs text-red-600">{errors.city}</p>}
-              </div>
-
-              <div>
                 <label className="block text-xs font-semibold text-[#0F233C]">Country *</label>
                 <select
                   value={form.country}
-                  onChange={(e) => setForm({ ...form, country: e.target.value })}
+                  onChange={(e) => {
+                    const nextCountry = e.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      country: nextCountry,
+                      state:
+                        nextCountry === 'India'
+                          ? prev.state || 'Maharashtra'
+                          : INDIA_STATES.includes(prev.state)
+                          ? ''
+                          : prev.state,
+                      pan: nextCountry === 'India' ? prev.pan : '',
+                    }));
+                  }}
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                 >
-                  {[
-                    'India',
-                    'United Arab Emirates',
-                    'United States',
-                    'Germany',
-                    'United Kingdom',
-                    'Singapore',
-                    'Saudi Arabia',
-                    'Malaysia',
-                    'Japan',
-                    'Other International',
-                  ].map((c) => (
+                  {REGISTER_COUNTRY_OPTIONS.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -343,28 +379,16 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-[#0F233C]">State / Region</label>
-                {form.country === 'India' ? (
+                <label className="block text-xs font-semibold text-[#0F233C]">
+                  State / Region {isIndia ? '' : '(Optional)'}
+                </label>
+                {isIndia ? (
                   <select
                     value={form.state}
                     onChange={(e) => setForm({ ...form, state: e.target.value })}
                     className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                   >
-                    {[
-                      'Maharashtra',
-                      'Gujarat',
-                      'Karnataka',
-                      'Tamil Nadu',
-                      'Telangana',
-                      'Haryana',
-                      'Delhi NCR',
-                      'West Bengal',
-                      'Odisha',
-                      'Jharkhand',
-                      'Rajasthan',
-                      'Uttar Pradesh',
-                      'Punjab',
-                    ].map((st) => (
+                    {INDIA_STATES.map((st) => (
                       <option key={st} value={st}>
                         {st}
                       </option>
@@ -382,17 +406,81 @@ export const RegisterPage: React.FC = () => {
               </div>
 
               <div>
+                <label className="block text-xs font-semibold text-[#0F233C]">City *</label>
+                <input
+                  type="text"
+                  value={form.city}
+                  onChange={(e) => setForm({ ...form, city: e.target.value })}
+                  placeholder={isIndia ? 'e.g. Pune, Mumbai, New Delhi' : 'e.g. Dubai, Munich, Singapore'}
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+                {errors.city && <p className="mt-1 text-xs text-red-600">{errors.city}</p>}
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-[#0F233C]">
-                  Industry / Business Type (Optional)
+                  Business Category {form.role === 'buyer' ? '(Optional)' : ''}
+                </label>
+                <select
+                  value={form.businessCategory}
+                  onChange={(e) => setForm({ ...form, businessCategory: e.target.value })}
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                >
+                  <option value="">Select primary business category...</option>
+                  {PRIMARY_CATEGORY_GROUPS.map((grp) => (
+                    <option key={grp} value={grp}>
+                      {grp}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0F233C]">
+                  GST or Tax Registration (If Applicable)
+                </label>
+                <input
+                  type="text"
+                  maxLength={20}
+                  value={form.gstin}
+                  onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+                  placeholder={
+                    isIndia ? '27AABCA4412M1Z5 (Optional)' : 'VAT / TRN / EIN / Tax ID (Optional)'
+                  }
+                  className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm uppercase text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                />
+                {errors.gstin && <p className="mt-1 text-xs text-red-600">{errors.gstin}</p>}
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#0F233C]">
+                  Specific Business Activity / Sub-Sector (Optional)
                 </label>
                 <input
                   type="text"
                   value={form.businessType}
                   onChange={(e) => setForm({ ...form, businessType: e.target.value })}
-                  placeholder="e.g. Automotive Forging, Scrap Recycler, Exporter"
+                  placeholder="e.g. Manufacturer, OEM Distributor, Exporter, Trader"
                   className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 text-sm text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
                 />
               </div>
+
+              {isIndia && (
+                <div className="sm:col-span-2 sm:max-w-[calc(50%-0.5rem)]">
+                  <label className="block text-xs font-semibold text-[#0F233C]">
+                    PAN Number (Optional — India)
+                  </label>
+                  <input
+                    type="text"
+                    maxLength={10}
+                    value={form.pan}
+                    onChange={(e) => setForm({ ...form, pan: e.target.value.toUpperCase() })}
+                    placeholder="AABCA4412M"
+                    className="mt-1.5 h-10 w-full rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3 font-mono text-sm uppercase text-[#0F172A] focus:border-[#1E4FD6] focus:bg-white focus:outline-none"
+                  />
+                  {errors.pan && <p className="mt-1 text-xs text-red-600">{errors.pan}</p>}
+                </div>
+              )}
 
               <div className="sm:col-span-2 rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-3">
                 <label className="flex cursor-pointer items-center justify-between gap-3">
@@ -471,7 +559,7 @@ export const RegisterPage: React.FC = () => {
             <div className="flex items-center gap-2 rounded-lg border border-[#E2E8F0] bg-[#F4F6F9] px-3.5 py-2.5 text-xs text-[#64748B]">
               <ShieldCheck className="h-4 w-4 shrink-0 text-[#1E4FD6]" />
               <span>
-                You can upload GST certificates, PAN, and trade licenses right inside your portal&apos;s Document &amp; KYC section after registration.
+                You can update your company profile and upload optional GST/tax certificates or trade licenses inside your portal&apos;s Document &amp; KYC section after registration. Private KYC documents remain strictly confidential.
               </span>
             </div>
 

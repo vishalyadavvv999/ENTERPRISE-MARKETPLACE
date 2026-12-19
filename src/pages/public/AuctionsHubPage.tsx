@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import {
   ArrowRight,
   Building2,
@@ -60,9 +60,54 @@ const AUCTION_FORMATS_MATRIX = [
   },
 ];
 
+const FUTURE_AUCTION_ROADMAP = [
+  {
+    step: '01',
+    title: 'Forward Auctions',
+    summary:
+      'Upward competitive bidding for industrial assets, machinery, surplus inventory, and corporate disposals with reserve-price governance.',
+  },
+  {
+    step: '02',
+    title: 'Reverse Auctions',
+    summary:
+      'Downward price discovery enabling verified buyers and procurement teams to source bulk goods and industrial supplies competitively.',
+  },
+  {
+    step: '03',
+    title: 'Scrap Auctions',
+    summary:
+      'Structured disposal events for ferrous, non-ferrous, electronic, plastic, and factory arising scrap lots with lifting schedules.',
+  },
+  {
+    step: '04',
+    title: 'Industrial Surplus Auctions',
+    summary:
+      'Dedicated liquidation catalogues for idle plant assets, excess raw materials, MRO spares, and discontinued stock across sectors.',
+  },
+  {
+    step: '05',
+    title: 'Tendering and other auction formats',
+    summary:
+      'Sealed e-tenders, two-envelope technical and commercial evaluations, rank auctions, and specialized corporate or statutory formats.',
+  },
+];
+
 export const AuctionsHubPage: React.FC = () => {
+  const location = useLocation();
   const { auctions, siteConfig, monetizationSettings } = useMarketplace();
   const externalAuctionUrl = siteConfig.externalAuctionUrl || 'https://www.globaleauctions.in';
+
+  useEffect(() => {
+    if (!location.hash) return;
+    const id = location.hash.replace('#', '');
+    const target = document.getElementById(id);
+    if (target) {
+      window.requestAnimationFrame(() => {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+  }, [location.hash]);
   const financialDisabled =
     monetizationSettings.freeLaunchPhase ||
     !monetizationSettings.financialModulesEnabled ||
@@ -311,6 +356,9 @@ export const AuctionsHubPage: React.FC = () => {
           className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3 text-xs"
         >
           <div className="flex flex-wrap items-center gap-4 font-semibold text-[#0F233C]">
+            <a href="#roadmap" className="hover:text-[#1E4FD6]">
+              Future Roadmap
+            </a>
             <a href="#schedules" className="hover:text-[#1E4FD6]">
               Scheduled Lots ({publicAuctions.length})
             </a>
@@ -331,6 +379,87 @@ export const AuctionsHubPage: React.FC = () => {
             </span>
           )}
         </nav>
+
+        {/* Future E-Auction Integration Roadmap */}
+        <section
+          id="roadmap"
+          className="mt-8 scroll-mt-24 rounded-xl border border-[#E2E8F0] border-t-2 border-t-[#1E4FD6] bg-white p-6 shadow-[0_1px_2px_rgba(15,35,60,0.03)] sm:p-8"
+        >
+          <div className="flex flex-col justify-between gap-4 border-b border-[#E2E8F0] pb-5 lg:flex-row lg:items-end">
+            <div className="max-w-3xl">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#1E4FD6]">
+                Phase 2+ Integration · Compatible with globaleauctions.in
+              </p>
+              <h2 className="mt-1 font-display text-2xl font-bold text-[#091729]">
+                Future E-Auction Integration Roadmap
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-[#475569]">
+                During the initial 2–3 month free-launch phase, GLOBAL E-MARKETPLACE focuses
+                strictly on product listings and direct buyer-seller interaction. Full technical
+                compatibility with{' '}
+                <a
+                  href={externalAuctionUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-semibold text-[#1E4FD6] hover:underline"
+                >
+                  https://www.globaleauctions.in
+                </a>{' '}
+                is preserved for seamless future integration of the following five auction modules:
+              </p>
+            </div>
+            <div className="shrink-0 border-l-2 border-[#C9972C] pl-3 text-left lg:text-right lg:border-l-0 lg:border-r-2 lg:pl-0 lg:pr-3">
+              <p className="font-mono text-[11px] font-bold uppercase tracking-wide text-[#091729]">
+                Planned · Inactive Pending Management Approval
+              </p>
+              <p className="mt-0.5 text-xs text-[#64748B]">
+                No paid auction, EMD, or payment modules active
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
+            {FUTURE_AUCTION_ROADMAP.map((item) => (
+              <div
+                key={item.step}
+                className="flex flex-col justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4"
+              >
+                <div>
+                  <span className="font-mono text-[11px] font-bold text-[#B68A2D]">
+                    {item.step}
+                  </span>
+                  <h3 className="mt-1.5 font-display text-sm font-bold text-[#091729]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#475569]">{item.summary}</p>
+                </div>
+                <p className="mt-4 border-t border-[#E2E8F0] pt-2.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-[#64748B]">
+                  Planned · Inactive
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#E2E8F0] pt-4 text-xs text-[#475569]">
+            <p className="flex items-start gap-2">
+              <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#091729]" />
+              <span>
+                <strong className="text-[#091729]">Governance Control:</strong> Paid auction
+                workflows, Pre-Bid EMD collection, and online payment modules are kept disabled on
+                GLOBAL E-MARKETPLACE and will not be activated without explicit management approval.
+              </span>
+            </p>
+            <a
+              href={externalAuctionUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[#1E4FD6] hover:underline whitespace-nowrap"
+            >
+              <span>Visit globaleauctions.in</span>
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
+        </section>
 
         {/* Official Materials & Scheduled Lots */}
         <section id="schedules" className="mt-10 scroll-mt-24">

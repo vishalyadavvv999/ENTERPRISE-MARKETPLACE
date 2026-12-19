@@ -259,6 +259,12 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/pricing" className={FOOTER_LINK_CLASS}>
+                  <ChevronRight className="h-3 w-3 text-[#C9972C] opacity-80 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" />
+                  <span>Free Launch &amp; Pricing</span>
+                </Link>
+              </li>
+              <li>
                 <Link to="/contact" className={FOOTER_LINK_CLASS}>
                   <ChevronRight className="h-3 w-3 text-[#C9972C] opacity-80 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:opacity-100" />
                   <span>Contact Us</span>

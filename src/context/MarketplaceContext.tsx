@@ -41,7 +41,7 @@ import {
   UserRole,
   VerificationRequest,
 } from '../types';
-import { INDUSTRIAL_CATEGORIES, mergeSystemCategories } from '../data/categories';
+import { ALL_MARKETPLACE_CATEGORIES, mergeMarketplaceCategories } from '../data/categories';
 import { authService } from '../services/authService';
 import { useAuth } from './AuthContext';
 import {
@@ -607,7 +607,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const [auctions, setAuctions] = useState<AuctionLot[]>([]);
   const [auctionsLoading, setAuctionsLoading] = useState(true);
   const [auctionsError, setAuctionsError] = useState<string | null>(null);
-  const [categories, setCategories] = useState<Category[]>(INDUSTRIAL_CATEGORIES);
+  const [categories, setCategories] = useState<Category[]>(ALL_MARKETPLACE_CATEGORIES);
   const [categoriesError, setCategoriesError] = useState<string | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [emdRecords, setEmdRecords] = useState<EmdRecord[]>([]);
@@ -785,9 +785,9 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
     try {
       const cats = await adminService.listCategories();
       if (Array.isArray(cats) && cats.length > 0) {
-        setCategories(mergeSystemCategories(cats));
+        setCategories(mergeMarketplaceCategories(cats));
       } else {
-        setCategories([...INDUSTRIAL_CATEGORIES]);
+        setCategories([...ALL_MARKETPLACE_CATEGORIES]);
       }
     } catch (err) {
       setCategoriesError(formatAppErrorMessage(err, 'Unable to synchronize marketplace categories.'));
@@ -1130,16 +1130,33 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
           (!l.expiresAt || Date.parse(l.expiresAt) >= nowMs)
       );
       if (!q) return active;
-      return active.filter(
-        (l) =>
-          l.title.toLowerCase().includes(q) ||
-          l.categoryName.toLowerCase().includes(q) ||
-          l.categorySlug.toLowerCase().includes(q) ||
-          l.listingCode.toLowerCase().includes(q) ||
-          l.city.toLowerCase().includes(q) ||
-          l.state.toLowerCase().includes(q) ||
-          l.sellerCompany.toLowerCase().includes(q)
-      );
+      return active.filter((l) => {
+        const specText = Array.isArray(l.specifications)
+          ? l.specifications.map((s) => `${s.label || ''} ${s.value || ''}`).join(' ')
+          : '';
+        return [
+          l.title,
+          l.categoryName,
+          l.categorySlug,
+          l.subcategory || '',
+          l.manufacturer || '',
+          l.materialType || '',
+          l.listingCode,
+          l.hsnCode || '',
+          l.hsCode || '',
+          l.city,
+          l.state,
+          l.country || '',
+          l.countryOfOrigin || '',
+          l.location || '',
+          l.sellerCompany,
+          l.description || '',
+          specText,
+        ]
+          .join(' ')
+          .toLowerCase()
+          .includes(q);
+      });
     },
     [listings]
   );
@@ -1869,7 +1886,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({ c
   const initializeMiscellaneousCategory: MarketplaceContextValue['initializeMiscellaneousCategory'] =
     async () => {
       const res = await adminService.initializeMiscellaneousCategoryInFirestore();
-      setCategories((prev) => mergeSystemCategories([...prev, res.category]));
+      setCategories((prev) => mergeMarketplaceCategories([...prev, res.category]));
       return res;
     };
 

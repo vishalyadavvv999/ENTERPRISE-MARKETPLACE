@@ -26,7 +26,7 @@ import {
 } from '../../types';
 import { AdminMarketplaceOverview, adminService } from '../../services/adminService';
 import { UpdateListingPayload } from '../../services/listingService';
-import { PRIMARY_CATEGORY_GROUPS } from '../../data/categories';
+import { PRIMARY_CATEGORY_GROUPS, normalizePrimaryCategoryGroup } from '../../data/categories';
 import { AdminReportedListingsTab } from './AdminReportedListingsTab';
 import { formatDateTime, formatINR } from '../../utils/formatters';
 
@@ -133,7 +133,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
     subcategoriesText: string;
   }>({
     name: '',
-    primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery',
+    primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery & Equipment',
     hsnChapter: '8479',
     listingType: 'machinery',
     shortDesc: '',
@@ -283,7 +283,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
       }
       setCatForm({
         name: '',
-        primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery',
+        primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery & Equipment',
         hsnChapter: '8479',
         listingType: 'machinery',
         shortDesc: '',
@@ -610,7 +610,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-[#0F233C]">Primary Group</label>
+              <label className="block text-xs font-semibold text-[#0F233C]">Main Category</label>
               <select
                 value={catForm.primaryGroup}
                 onChange={(e) => setCatForm({ ...catForm, primaryGroup: e.target.value })}
@@ -685,7 +685,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
                     setEditingCategory(null);
                     setCatForm({
                       name: '',
-                      primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery',
+                      primaryGroup: PRIMARY_CATEGORY_GROUPS[0] || 'Industrial Machinery & Equipment',
                       hsnChapter: '8479',
                       listingType: 'machinery',
                       shortDesc: '',
@@ -703,7 +703,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
           <div className="rounded-xl border border-[#E2E8F0] bg-white p-5 lg:col-span-2">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="font-display text-sm font-bold text-[#0F233C]">
-                Active Industrial Categories ({categories.length})
+                Active Marketplace Categories ({categories.length})
               </h2>
               {onInitializeMiscCategory && (
                 <button
@@ -757,7 +757,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
                       </span>
                     </p>
                     <p className="text-[11px] text-[#64748B]">
-                      Group: {cat.primaryGroup || 'Industrial'} · Type: {cat.listingType}
+                      Main Category: {normalizePrimaryCategoryGroup(cat.primaryGroup, cat.slug)} · Type: {cat.listingType}
                     </p>
                     <p className="mt-1 text-[11px] text-[#475569]">
                       Subcategories:{' '}
@@ -771,7 +771,7 @@ export const AdminMarketplaceSection: React.FC<AdminMarketplaceSectionProps> = (
                         setEditingCategory(cat);
                         setCatForm({
                           name: cat.name,
-                          primaryGroup: cat.primaryGroup || PRIMARY_CATEGORY_GROUPS[0] || '',
+                          primaryGroup: normalizePrimaryCategoryGroup(cat.primaryGroup, cat.slug),
                           hsnChapter: cat.hsnChapter,
                           listingType: cat.listingType,
                           shortDesc: cat.shortDesc,

@@ -657,7 +657,7 @@ export const ListingDetailPage: React.FC = () => {
                     <dt className="font-medium text-[#64748B]">Available Quantity &amp; MOQ</dt>
                     <dd className="font-mono font-semibold text-[#0F233C] tabular-nums sm:col-span-2">
                       {listing.quantity} {listing.unit}
-                      {listing.moq && listing.moq > 1 ? ` · Min Order Qty: ${listing.moq} ${listing.unit}` : ''}
+                      {listing.moq && listing.moq >= 1 ? ` · Min Order Qty: ${listing.moq} ${listing.unit}` : ''}
                     </dd>
                   </div>
                   <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
@@ -677,10 +677,9 @@ export const ListingDetailPage: React.FC = () => {
                     </dd>
                   </div>
                   <div className="grid grid-cols-1 gap-1 bg-[#F4F6F9]/60 px-4 py-3 text-xs sm:grid-cols-3 sm:gap-4">
-                    <dt className="font-medium text-[#64748B]">Trade Terms &amp; Currency</dt>
+                    <dt className="font-medium text-[#64748B]">Delivery Details &amp; Trade Terms</dt>
                     <dd className="font-semibold text-[#0F172A] sm:col-span-2">
-                      {listing.tradeTerms || 'Local'} · {listing.currency || 'INR'}
-                      {listing.deliveryLeadTime ? ` · Dispatch: ${listing.deliveryLeadTime}` : ''}
+                      {listing.deliveryLeadTime || 'As agreed with seller'} · {listing.tradeTerms || 'Local'} · {listing.currency || 'INR'}
                     </dd>
                   </div>
                   {listing.materialType && (
@@ -732,7 +731,7 @@ export const ListingDetailPage: React.FC = () => {
               {listing.documents && listing.documents.length > 0 && (
                 <div className="mt-5 rounded-md border border-[#E2E8F0] bg-[#F4F6F9] p-4">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#0F233C]">
-                    Technical Datasheets &amp; Inspection Documents
+                    Product Catalogues, PDFs &amp; Technical Datasheets
                   </p>
                   <div className="mt-2.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {listing.documents.map((doc, idx) => (
@@ -939,8 +938,13 @@ export const ListingDetailPage: React.FC = () => {
                     <strong className="font-mono text-[#0F233C] tabular-nums">
                       {listing.quantity} {listing.unit}
                     </strong>
-                    {listing.moq && listing.moq > 1 ? ` · MOQ ${listing.moq}` : ''}
+                    {listing.moq && listing.moq >= 1 ? ` · MOQ ${listing.moq} ${listing.unit}` : ''}
                   </span>
+                  {listing.deliveryLeadTime && (
+                    <span>
+                      Delivery: <strong className="text-[#0F233C]">{listing.deliveryLeadTime}</strong>
+                    </span>
+                  )}
                 </div>
 
                 {/* Primary Direct B2B Actions */}

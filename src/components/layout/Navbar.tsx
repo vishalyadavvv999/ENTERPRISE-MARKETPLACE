@@ -510,7 +510,7 @@ export const Navbar: React.FC = () => {
                             GLOBAL E-MARKETPLACE · An Initiative of Global E-Auction Pvt. Ltd.
                           </p>
                           <p className="text-sm font-semibold text-[#091729]">
-                            Browse Scrap, Machinery, Electrical, Construction, Tools, Raw Materials &amp; International Export Lots
+                            Browse All {PRIMARY_CATEGORY_GROUPS.length} Main Categories — Machinery, Metals, Electrical, Automotive, Chemicals, Agriculture, IT, Scrap &amp; More
                           </p>
                         </div>
                         <div className="flex items-center gap-2.5">
@@ -533,14 +533,13 @@ export const Navbar: React.FC = () => {
                           const matchedCats = categories.filter(
                             (c) => c.primaryGroup === group
                           );
-                          const targetSlug = matchedCats[0]?.slug || 'machinery';
                           return (
                             <div
                               key={group}
                               className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3"
                             >
                               <Link
-                                to={`/marketplace?category=${encodeURIComponent(targetSlug)}`}
+                                to={`/marketplace?group=${encodeURIComponent(group)}`}
                                 className="text-xs font-bold text-[#0F233C] hover:text-[#1E4FD6]"
                               >
                                 {group}
@@ -786,6 +785,13 @@ export const Navbar: React.FC = () => {
                 className="rounded-md px-3 py-2.5 text-sm font-medium text-[#334155] hover:bg-[#F4F6F9]"
               >
                 About Us
+              </Link>
+              <Link
+                to="/pricing"
+                onClick={() => setMobileOpen(false)}
+                className="rounded-md px-3 py-2.5 text-sm font-medium text-[#334155] hover:bg-[#F4F6F9]"
+              >
+                Free Launch &amp; Pricing
               </Link>
               <Link
                 to="/contact"

@@ -216,6 +216,31 @@ export const SPEC_TEMPLATES: Record<string, SpecTemplate> = {
     label: 'Packaging Specs',
     fields: ['Material Type', 'Dimensions (L × W × H)', 'GSM / Thickness / Ply', 'Load Capacity', 'Color / Printing', 'Units per Bundle'],
   },
+  chemicals: {
+    id: 'chemicals',
+    label: 'Chemical & Paint Specs',
+    fields: ['CAS No. / Formula', 'Purity / Grade', 'Physical Form', 'Packaging (Drum / IBC / Bag)', 'Shelf Life', 'MSDS / COA Available'],
+  },
+  agriculture: {
+    id: 'agriculture',
+    label: 'Agri & Food Specs',
+    fields: ['Variety / Grade', 'Moisture Content', 'Crop Year / Origin', 'Shelf Life', 'Packaging Size', 'FSSAI / Phytosanitary Cert.'],
+  },
+  it_tech: {
+    id: 'it_tech',
+    label: 'IT & Hardware Specs',
+    fields: ['Brand / Model', 'Processor / Chipset', 'Memory / Storage', 'Connectivity / Ports', 'Condition / Refurb Grade', 'Warranty'],
+  },
+  automotive: {
+    id: 'automotive',
+    label: 'Automotive Specs',
+    fields: ['OEM / Part Number', 'Vehicle Compatibility', 'Material / Alloy', 'Dimensions / Weight', 'Finish / Coating', 'Certification'],
+  },
+  construction: {
+    id: 'construction',
+    label: 'Construction Specs',
+    fields: ['Grade / IS Standard', 'Size / Thickness / Diameter', 'Strength / Density', 'Brand / Mill', 'Packaging / Bundle Size', 'Test Certificate'],
+  },
   general: {
     id: 'general',
     label: 'General Specs',
@@ -226,19 +251,29 @@ export const SPEC_TEMPLATES: Record<string, SpecTemplate> = {
 export function getSpecTemplatesForCategory(categorySlug: string): SpecTemplate[] {
   const slug = (categorySlug || '').toLowerCase();
   let primary: SpecTemplate = SPEC_TEMPLATES.general;
-  if (
+  if (slug.includes('chemical') || slug.includes('paint')) {
+    primary = SPEC_TEMPLATES.chemicals;
+  } else if (slug.includes('agriculture') || slug.includes('food')) {
+    primary = SPEC_TEMPLATES.agriculture;
+  } else if (slug.includes('it-tech') || slug.includes('technology')) {
+    primary = SPEC_TEMPLATES.it_tech;
+  } else if (slug.includes('auto') || slug.includes('vehicle')) {
+    primary = SPEC_TEMPLATES.automotive;
+  } else if (slug.includes('construction-material')) {
+    primary = SPEC_TEMPLATES.construction;
+  } else if (
     slug.includes('scrap') ||
-    slug.includes('metal') ||
     slug.includes('copper') ||
     slug.includes('aluminium') ||
     slug.includes('brass') ||
-    slug.includes('steel') ||
     slug.includes('iron') ||
     slug.includes('plastic') ||
     slug.includes('paper') ||
     slug.includes('e-waste')
   ) {
     primary = SPEC_TEMPLATES.scrap;
+  } else if (slug.includes('steel') || slug.includes('metal') || slug.includes('mineral')) {
+    primary = SPEC_TEMPLATES.raw_materials;
   } else if (
     slug.includes('electrical') ||
     slug.includes('cable') ||
@@ -253,14 +288,14 @@ export function getSpecTemplatesForCategory(categorySlug: string): SpecTemplate[
     slug.includes('cnc') ||
     slug.includes('lathe') ||
     slug.includes('equipment') ||
-    slug.includes('vehicle') ||
     slug.includes('plant') ||
-    slug.includes('tool')
+    slug.includes('tool') ||
+    slug.includes('engineering')
   ) {
     primary = SPEC_TEMPLATES.machinery;
   } else if (slug.includes('packaging')) {
     primary = SPEC_TEMPLATES.packaging;
-  } else if (slug.includes('raw') || slug.includes('chemical') || slug.includes('surplus')) {
+  } else if (slug.includes('raw') || slug.includes('surplus')) {
     primary = SPEC_TEMPLATES.raw_materials;
   }
 
